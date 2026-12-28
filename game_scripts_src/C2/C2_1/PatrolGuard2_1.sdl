@@ -1,0 +1,72 @@
+InEvent DenyAccess {}
+InEvent DoorProtectOpen {}
+
+Script PatrolGuard2_1 extends PatrolGuard
+{
+    NativeImport
+    {
+        SceneRef rDoor1;
+        SceneRef rDoor2;
+    }
+
+    constructor()
+    {
+        if (rDoor1 != rNoTarget)
+            TrackLinkObj.SendCommand_r(rDoor1, "DoorProtect", iRefThis);
+
+        if (rDoor2 != rNoTarget)
+            TrackLinkObj.SendCommand_r(rDoor2, "DoorProtect", iRefThis);
+
+        EnableBreathing(1);
+    }
+
+    function PlayLocalDenyAccess()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.5:  { PlayAnim(aDenyAccess); }
+            upto 0.75: { PlayAnim(aDenyAccess02); }
+            upto 1.0:  { PlayAnim(aDenyAccess03); }
+        }
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (Bool(sSuit.contains("SoldierRussian")))
+        {
+            fRecognitionRadius = Float(iValue320);
+            fTrespassAnnoyance = 0.0;
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+
+        if (Bool(sSuit.contains("BodyguardMafiaRussian")))
+        {
+            fRecognitionRadius = Float(iValue320);
+            fTrespassAnnoyance = 0.0;
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent: { InheritedHandler(); }
+
+        DoorProtectOpen:
+        {
+            if (eagerOr(DistanceToHitman() < 300.0, bHitmanVisible))
+            {
+                if (AcceptSuit(LevelControl.getSuitName(iRefHitman)) && TrackLinkObj.IsWeaponAllowed())
+                    TryPushGoal(iValue250Alt, 510, rNoTarget);
+                else
+                    NewTarget(iRefHitman);
+            }
+        }
+
+        DenyAccess: { PlayLocalDenyAccess(); }
+    }
+}

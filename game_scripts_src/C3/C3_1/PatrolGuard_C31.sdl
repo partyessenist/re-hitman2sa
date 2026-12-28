@@ -1,0 +1,119 @@
+InEvent Greetings {}
+
+Script C3_1_PatrolGuard extends BaseGuard_C31
+{
+    NativeImport
+    {
+        SceneRef m_rWayPoint1;
+        SceneRef m_rWayPoint2;
+        SceneRef m_rPartner1;
+        SceneRef m_rPartner2;
+        int m_bWaitForPartnerAtWaypoint1;
+        int m_bWaitForPartnerAtWaypoint2;
+        int m_bWaitIndefinately;
+        float m_fChatTime;
+        float m_fWaitAloneTime;
+        float m_fWaitForPartnerTime;
+        SceneRef m_rChef;
+    }
+
+    SceneRef rWaypoint;
+    SceneRef rPartner;
+
+    constructor()
+    {
+        Actor.ReplaceMove("Walk", "Forward", aPatrolRelaxed);
+        rWaypoint = m_rWayPoint1;
+        SetStartState(Patrol);
+    }
+
+    function SelectPartner()
+    {
+        if (rWaypoint == m_rWayPoint1)
+            rPartner = m_rPartner1;
+        else
+            rPartner = m_rPartner2;
+    }
+
+    function SelectNextWaypoint()
+    {
+        if (rWaypoint == m_rWayPoint1)
+            rWaypoint = m_rWayPoint2;
+        else
+            rWaypoint = m_rWayPoint1;
+    }
+
+    function bool ShouldWaitForPartner()
+    {
+        if (eagerAnd(eagerAnd(rWaypoint == m_rWayPoint1, m_bWaitForPartnerAtWaypoint1), rPartner))
+            return 1;
+        else if (eagerAnd(eagerAnd(rWaypoint == m_rWayPoint2, m_bWaitForPartnerAtWaypoint2), rPartner))
+            return 1;
+
+        return 0;
+    }
+
+    state ChatWithPartner()
+    {
+        Sleep(m_fChatTime);
+        if (m_rChef)
+            Geom.sendScriptCommand(m_rChef, "Greetings");
+
+        SwitchState(Patrol);
+    }
+
+    state WaitForPartner()
+    {
+        float fUntil;
+
+        fUntil = Engine.getTime() + m_fWaitForPartnerTime + m_fChatTime;
+        while (eagerOr(m_bWaitIndefinately, Engine.getTime() < fUntil))
+        {
+            Geom.sendScriptCommand(rPartner, "Greetings");
+            Sleep(2.0);
+        }
+        SwitchState(Patrol);
+
+        HandleEvent(InEvent ev)
+        {
+            Greetings:
+            {
+                Geom.sendScriptCommand(rPartner, "Greetings");
+                SwitchState(ChatWithPartner);
+            }
+
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state Patrol()
+    {
+        bool bWait;
+
+        WalkToRefLocationWait(rWaypoint);
+        PlayAnimLoop(aDefaultRelaxed);
+        SelectPartner();
+        bWait = ShouldWaitForPartner();
+        SelectNextWaypoint();
+        if (bWait)
+            SwitchState(WaitForPartner);
+        else
+        {
+            Sleep(m_fWaitAloneTime);
+            SwitchState(Patrol);
+        }
+    }
+
+    state Guard()
+    {
+        if (!bUnderAttack)
+            SwitchState(Patrol);
+
+        ProcessGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

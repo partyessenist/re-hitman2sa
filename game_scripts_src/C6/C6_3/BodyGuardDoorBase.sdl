@@ -1,0 +1,224 @@
+InEvent CheckInsideEnterRestricted {}
+InEvent CheckInsideLeaveRestricted {}
+
+Script BodyGuardDoorBase extends BodyguardBase
+{
+    int iWarningStage;
+    float fWarningLevel;
+    bool bStageChanged, bInside;
+    String sVisitorSuit;
+    SceneRef rFoundItem;
+    String sRefusalLine;
+    float fRefusalRoll;
+    int iRefusalLine;
+
+    constructor()
+    {
+        iWarningStage = 0;
+        fWarningLevel = 0.0;
+        bInside = 0;
+        bStageChanged = 0;
+        PushGoal(10, 11, rNoTarget);
+        SetStartState(Relaxed);
+    }
+
+    function DispatchDoorGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 10: { SwitchState(ThreatenHitman); }
+            case 11: { SwitchState(GuardDoor); }
+            default: { DispatchBodyguardGoal(iGoal, rTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        DispatchDoorGoal(iGoal, rTarget);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit == "Patient_HMas")
+        {
+            fRecognitionRadius = Float(iValue250);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        else if (sSuit == "BodyguardIndia_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue450);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        else if (sSuit == "CultMemberMale_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue250);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        else if (sSuit == "Doctor_01_HMas")
+        {
+            fRecognitionRadius = 100.0;
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        fRecognitionRadius = Float(iValue600);
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function HolsterAtDoor()
+    {
+        HolsterWeaponNow();
+    }
+
+    function int HasAccess(SceneRef rUnused)
+    {
+        sVisitorSuit = LevelControl.getSuitName(iRefHitman);
+        if (sVisitorSuit == "Patient_HMas")
+            return 1;
+        if (sVisitorSuit == "Doctor_01_HMas")
+            return 1;
+        return 0;
+    }
+
+    function int HasItem(SceneRef rOwner, String sItem)
+    {
+        rFoundItem = Item.GetRef(rOwner, sItem);
+        if (rFoundItem)
+            return 1;
+        else
+            return 0;
+    }
+
+    function StartWarningTimer()
+    {
+        if (fWarningLevel <= 0.0)
+        {
+            fWarningLevel = 0.001;
+            iWarningStage = 0;
+            Fork(ThreatenHitmanFork);
+        }
+    }
+
+    function PlayRefusalLine()
+    {
+        if (!LevelControl.isDeadBody(iRefThis))
+        {
+            sRefusalLine = "/C6-3/Walk_Through_B/Soldiers/Refuse_Admission/";
+            fRefusalRoll = Engine.random() * 2.0;
+            iRefusalLine = Int(fRefusalRoll + 1.0);
+            sRefusalLine = sRefusalLine # iRefusalLine;
+            SpeakLine(sRefusalLine, 100.0, 1.5);
+        }
+        else {}  // Both paths jump to the same exit.
+    }
+
+    state ThreatenHitmanFork()
+    {
+        int iPreviousStage;
+
+        while (fWarningLevel >= 0.0)
+        {
+            iPreviousStage = iWarningStage;
+            if (bInside)
+                fWarningLevel += 0.05;
+            else
+                fWarningLevel -= 0.025;
+            iWarningStage = ReadInt(fWarningLevel);
+            if (iWarningStage != iPreviousStage)
+                bStageChanged = 1;
+            if (fWarningLevel > 4.0)
+            {
+                fWarningLevel = 0.0;
+                Terminate();
+            }
+            Sleep(0.5);
+        }
+        fWarningLevel = 0.0;
+        iWarningStage = -1;
+        Terminate();
+    }
+
+    state GuardDoor()
+    {
+        ReturnToGuardPoint();
+        iAlertMode = 0;
+        HolsterWeapon();
+        fGuardStart = Engine.getTime();
+        Sleep(5.0);
+        if (tFuzzyOut.fAlert > 0.2)
+            AlertLookout();
+        else
+            RelaxedLookout();
+
+        HandleEvent(InEvent ev)
+        {
+            CheckInsideEnter:
+            {
+                if (iAlertMode != 1)
+                {
+                    if (!HasAccess(iRefHitman))
+                    {
+                        fRunAnnoyance = 0.0;
+                        fSneakAnnoyance = 0.0;
+                        StartWarningTimer();
+                        PushGoalNow(100, 10, rNoTarget);
+                    }
+                }
+                bInside = 1;
+            }
+            CheckInsideLeave: { bInside = 0; }
+            CheckInsideEnterRestricted:
+            {
+                if (iAlertMode != 1)
+                {
+                    if (!HasAccess(iRefHitman))
+                    {
+                        NewTarget(iRefHitman);
+                        SwitchState(AttackTarget);
+                    }
+                }
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state ThreatenHitman()
+    {
+        PlayRefusalLine();
+        DenyAccess(iRefHitman, iWarningStage);
+        while (iWarningStage >= 0)
+        {
+            if (eagerAnd(bStageChanged, bInside))
+            {
+                bStageChanged = 0;
+                if (iWarningStage < 4)
+                {
+                    PlayRefusalLine();
+                    DenyAccess(iRefHitman, iWarningStage);
+                }
+                else
+                {
+                    NewTarget(iRefHitman);
+                    SwitchState(AttackTarget);
+                }
+            }
+            Sleep(1.0);
+        }
+        HolsterWeapon();
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Thread_ExamineHitman: {}
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

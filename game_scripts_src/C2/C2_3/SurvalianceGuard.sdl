@@ -1,0 +1,181 @@
+InEvent CameraAlarm { SceneRef rCamera; }
+InEvent RestrictedZoneEnter {}
+InEvent RestrictedZoneLeave {}
+
+Script SurvalianceGuard extends KGBHQGuard
+{
+    NativeImport
+    {
+        SceneRef rChair, rStickyChair;
+    }
+
+    int aImpatient, aLookScreen, aBored, aSitDown;
+    int iUnused6F4;
+    bool bCameraAlarm;
+    SceneRef rCamera;
+    float fAlarmTime, fAlarmDuration;
+    SceneRef rCurrentAlarm;
+    int iDebug;
+    String sSuitSeen;
+
+    constructor()
+    {
+        aImpatient = TrackLinkObj.getAnimHandle("UB_Sit_on_chair_Impatient");
+        aLookScreen = TrackLinkObj.getAnimHandle("UB_sit_lookscreen");
+        aBored = TrackLinkObj.getAnimHandle("UB_Sit_on_chair_Bored");
+        aSitDown = TrackLinkObj.getAnimHandle("Sit_On_Chair_Left");
+        bCameraAlarm = 0;
+        fAlarmDuration = 30.0;
+        SetStartState(Startup);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit.contains("Officer") || sSuit.contains("SoldierRussian"))
+        {
+            fXenophobia = 0.0;
+            fTrespassAnnoyance = 0.0;
+            fSuitFamiliarity = 1.0;
+            fRunAnnoyance = 0.5;
+            fProximityAnnoyance = 0.5;
+            fRecognitionRadius = Float(iValue320);
+            return 1;
+        }
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function WatchScreen()
+    {
+        Scene.CopyObjectPosDir(iRefThis, rStickyChair);
+        switchDist (Engine.random())
+        {
+            upto 0.2: { PlayAnimWait(aImpatient); }
+            upto 0.8: { PlayAnimWait(aLookScreen); }
+            upto 1.0: { PlayAnimWait(aBored); }
+        }
+    }
+
+    function HandleCameraGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 20: { SwitchAbsDerivedState(SitDown); }
+            case 21: { SwitchAbsDerivedState(Alarm); }
+            case 22: { SwitchAbsDerivedState(GuardStanding); }
+            default: { StartHeadquartersGoal(iGoal, rTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        HandleCameraGoal(iGoal, rTarget);
+    }
+
+    state Startup()
+    {
+        SwitchState(Normal);
+    }
+
+    state Normal()
+    {
+        if (rChair != rNoTarget)
+        {
+            PushGoal(800, 20, rNoTarget);
+            PushGoalNow(300, 500, rNoTarget);
+        }
+        PushGoalNow(300, 22, rNoTarget);
+    }
+
+    state SitDown()
+    {
+        if (rChair != rNoTarget)
+        {
+            WalkToRefLocationWait(rChair);
+            Actor.shootIntoGround(0);
+            PlayAnimWait(aSitDown);
+        }
+        else
+            WalkToRefLocationWait(GuardPoint);
+        FinishGoal();
+    }
+
+    state Guard()
+    {
+        WatchScreen();
+        if (bCameraAlarm && Engine.getTime() - fAlarmTime > fAlarmDuration)
+        {
+            bCameraAlarm = 0;
+            m_arbiter.SetSharedRef(rNoTarget);
+            m_arbiter.BroadcastMessage(iRefThis, "AlarmOff");
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state GuardStanding()
+    {
+        if (bCameraAlarm && Engine.getTime() - fAlarmTime > fAlarmDuration)
+        {
+            bCameraAlarm = 0;
+            m_arbiter.SetSharedRef(rNoTarget);
+            m_arbiter.BroadcastMessage(iRefThis, "AlarmOff");
+        }
+        RelaxedLookout_Var();
+        RelaxedLookout_Var();
+    }
+
+    state Alarm()
+    {
+        String sMessage;
+        sTargetSuit = LevelControl.getSuitName(iRefHitman);
+        if (sTargetSuit != String())
+            sMessage = "AllLevels/Info/SuspectBehaviour/" # sTargetSuit;
+        else
+            sMessage = "";
+        m_arbiter.BroadCastTargetMsg(iRefThis, iRefHitman, sTargetSuit, sMessage);
+        m_arbiter.BroadCastMessageClosestN(rCamera, "Alarm", 4);
+        fAlarmTime = Engine.getTime();
+        PushGoal(100, 500, rNoTarget);
+        FinishGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CameraAlarm:
+        {
+            rCurrentAlarm = m_arbiter.GetSharedRef();
+            if (rCurrentAlarm == rNoTarget)
+            {
+                rCamera = ev.rCamera;
+                iDebug = Engine.debug1(rCamera);
+                m_arbiter.SetSharedRef(rCamera);
+                bCameraAlarm = 1;
+                PopGoal();
+                PushGoalNow(305, 21, rNoTarget);
+            }
+        }
+        Msg_Sound_FootStep: {}
+        Thread_TurnAround: {}
+        Thread_TooClose: {}
+        RestrictedZoneEnter:
+        {
+            if (bHitmanVisible)
+            {
+                sSuitSeen = LevelControl.getSuitName(iRefHitman);
+                if (Bool(!sSuitSeen.contains("Officer")))
+                {
+                    NewTarget(iRefHitman);
+                    SwitchState(AttackTarget);
+                }
+            }
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

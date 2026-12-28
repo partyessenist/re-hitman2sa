@@ -1,0 +1,308 @@
+InEvent MSG_ELEVATOR_LOCATION { int Value; }
+InEvent HM2_ProjectileHit { float PosX; float PosY; float PosZ; float DirX; float DirY; float DirZ; int Damage; SceneRef Source; String Animation; int Bone; int Ammo; int Type; int Flag; }
+InEvent HitObject { SceneRef Object; float Value; }
+InEvent hitmanAiming {}
+InEvent LNKANIMEND { int Value; }
+InEvent ActorDead { String Text; }
+InEvent dialog_playing { int Value; }
+InEvent HITMAN_DEAD {}
+InEvent HITMAN_RESPAWN {}
+InEvent Hitman_ChangedClothes {}
+InEvent PATHERROR {}
+InEvent PATHFINISHED {}
+InEvent PATHCANCELED {}
+InEvent PATHREQUEST {}
+InEvent PATHOPENDOOR { SceneRef Object; }
+InEvent PATHCANCELEDLOCKEDDOOR { SceneRef Object; }
+InEvent MSG_REMOVEITEMFROMINVENTORY { SceneRef Object; }
+InEvent MSG_SOUNDNOTIFYSTOPPED { SceneRef Object; SoundRef Sound; }
+InEvent Msg_ChangeMusicToLocationMode {}
+InEvent Msg_ChangeMusicToPreActionMode {}
+InEvent Msg_ChangeMusicToActionMode {}
+InEvent MSG_UsePointerOption { String Text; }
+InEvent MSG_SendPointerOptions {}
+InEvent MSG_RequestPointerOptions { int Value; }
+InEvent MSG_ALARM_REFPOS { int Code; float X; float Y; float Z; }
+InEvent ObjectVisible { SceneRef Object; }
+InEvent ObjectNotVisible { SceneRef Object; }
+InEvent CheckInsideEnter { String Text; }
+InEvent CheckInsideLeave { String Text; }
+InEvent PauseScript {}
+InEvent UnpauseScript {}
+InEvent Msg_InstantDeath {}
+InEvent StartDialog { int Value; }
+InEvent DLG_ENTER {}
+InEvent MSG_OSDOK {}
+InEvent MSG_OSDCANCEL {}
+InEvent CutSequence_End { int Value; }
+InEvent CutSequence_Begin {}
+InEvent ReloadDone {}
+InEvent ReportNewTarget { SceneRef Object; String Text; }
+InEvent Msg_Sound_Shot { float X; float Y; float Z; float Distance; SceneRef Source; SceneRef Target; }
+InEvent Msg_Sound_Empty { float X; float Y; float Z; float Distance; SceneRef Source; SceneRef Target; }
+InEvent Msg_Sound_Pain { float X; float Y; float Z; float Distance; SceneRef Source; SceneRef Target; }
+InEvent Msg_Sound_FootStep { float X; float Y; float Z; float Distance; SceneRef Source; SceneRef Target; }
+InEvent Msg_Sound_Door { float X; float Y; float Z; float Distance; SceneRef Source; SceneRef Target; }
+InEvent Msg_Sound_Impact { float X; float Y; float Z; float Distance; SceneRef Source; SceneRef Target; }
+InEvent Msg_Sound_Die { float X; float Y; float Z; float Distance; SceneRef Source; SceneRef Target; }
+InEvent Msg_Sound_Strangulated { float X; float Y; float Z; float Distance; SceneRef Source; SceneRef Target; }
+InEvent Msg_Sound_SilentShot { float X; float Y; float Z; float Distance; SceneRef Source; SceneRef Target; }
+InEvent Msg_Sound_CutThroat { float X; float Y; float Z; float Distance; SceneRef Source; SceneRef Target; }
+InEvent Msg_StartAnimation { String Text; }
+InEvent Msg_HitmanThroughWindow {}
+InEvent MSG_ATTACHINGBOMB {}
+InEvent HelpRequest { float X; float Y; float Z; int Value; SceneRef Source; String Text; SceneRef Target; }
+InEvent HelpRequestAccepted { SceneRef Object; }
+InEvent Thread_TurnAround {}
+InEvent Thread_Angry {}
+InEvent Thread_Protective {}
+InEvent Thread_TooClose {}
+InEvent Msg_LightLevel { float Value; }
+InEvent VehicleNear { float X; float Y; float Z; float DX; float DY; float DZ; SceneRef Vehicle; }
+InEvent VehicleLastCall { float Distance; int Value; SceneRef Vehicle; }
+InEvent VehicleHit { float X; float Y; float Z; float DX; float DY; float DZ; float Speed; SceneRef Vehicle; }
+InEvent UnknownEvent {}
+
+Script C2_1_MissionHitmanArrive
+{
+    Geom_If Geom;
+    Scene_If Scene;
+    Engine_If Engine;
+    Dialog_If Dialog;
+    SceneRef rActorA, rActorB;
+    bool bRequest, bLeave;
+    String sRoot, sA, sB;
+    StateRef resume;
+    bool bDone;
+    SceneRef rOwner, rPartner;
+
+    constructor()
+    {
+        resume = StateRef(Normal);
+        SetStartState(Normal);
+    }
+
+    function LoadMission()
+    {
+        Scene.PopScene();
+        Scene.PushScene("C2-1/C2-1__LOAD");
+    }
+
+    function EndDialog()
+    {
+        Dialog.Leave();
+        SwitchState(resume);
+        return;
+    }
+
+    function RunDialog(String prefix, String suffixA, String suffixB, StateRef destination)
+    {
+        rActorA = rOwner;
+        rActorB = rPartner;
+        bRequest = 1;
+        bLeave = 1;
+        sRoot = String.fromValue(prefix);
+        sA = String.fromValue(suffixA);
+        sB = String.fromValue(suffixB);
+        resume = destination;
+        Dialog.DisableMapAndDrag();
+        Sleep(0.01);
+        SwitchState(DialogRun);
+    }
+
+    function WaitForText()
+    {
+        while (Bool(Dialog.IsShowingText()))
+        {
+            Sleep(0.01);
+        }
+    }
+
+    state DialogRun()
+    {
+        bool bPlaying;
+        bool bFirst;
+        int iLines;
+        SceneRef rController;
+        String sLine;
+        int iNumber;
+        float fDuration;
+        bool bEntered;
+        SceneRef rOSD;
+        bool bOK;
+        bDone = 0;
+        rController = Scene.GetSceneRef("LevelControl");
+        Geom.SendCommand_i(rController, "dialog_playing", 1);
+        Dialog.SetActorA(rActorA);
+        Dialog.SetActorB(rActorB);
+        Dialog.SetDlgController(rOwner);
+        iNumber = 1;
+        bPlaying = 1;
+        bFirst = 1;
+        sLine = sRoot # iNumber # sA;
+        if (Bool(!Dialog.ResourceExists(sLine)))
+        {
+            sLine = sRoot # iNumber # sA;
+            if (Bool(Dialog.ResourceExists(sLine)))
+            {
+                bFirst = 0;
+            }
+        }
+        if (bRequest)
+        {
+            bEntered = 0;
+            Dialog.RequestEnter();
+            WaitForCondition(bEntered);
+            if (bFirst)
+            {
+                Dialog.Enter();
+            } else {
+                Dialog.EnterToggle();
+            }
+        } else {
+            rOSD = Scene.GetSceneRef("rOSD");
+            Geom.SendCommand_r(rOSD, "MSG_OSDADDOWNER", rOwner);
+        }
+        bOK = 0;
+        if (Bool(Dialog.ResourceExists(sRoot)))
+        {
+            iLines++;
+            fDuration = Dialog.ShowText(sRoot);
+            WaitForText();
+        } else {
+            while (bPlaying)
+            {
+                bPlaying = 0;
+                sLine = sRoot # iNumber # sA;
+                if (Bool(Dialog.ResourceExists(sLine)))
+                {
+                    bPlaying = 1;
+                    if (!bFirst)
+                    {
+                        Dialog.ToggleCamera();
+                        bFirst = 1;
+                    }
+                    iLines++;
+                    fDuration = Dialog.ShowText(sLine);
+                    bOK = 0;
+                    WaitForText();
+                    Sleep(1.0);
+                }
+                sLine = sRoot # iNumber # sB;
+                if (Bool(Dialog.ResourceExists(sLine)))
+                {
+                    bPlaying = 1;
+                    if (bFirst)
+                    {
+                        Dialog.ToggleCamera();
+                        bFirst = 0;
+                    }
+                    iLines++;
+                    fDuration = Dialog.ShowText(sLine);
+                    bOK = 0;
+                    WaitForText();
+                    Sleep(1.0);
+                }
+                iNumber++;
+            }
+        }
+        if (bLeave)
+        {
+            Dialog.Leave();
+        }
+        bDone = 1;
+        if (Bool(!iLines))
+        {
+        }
+        Geom.SendCommand_i(rController, "dialog_playing", 0);
+        SwitchState(resume);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_End:
+            {
+                ParentHandler();
+            }
+            MSG_OSDCANCEL:
+            {
+                Geom.SendCommand_i(rController, "dialog_playing", 0);
+                if (bLeave)
+                {
+                    Dialog.Leave();
+                }
+                SwitchState(resume);
+            }
+            MSG_OSDOK:
+            {
+                bOK = 1;
+            }
+            DLG_ENTER:
+            {
+                bEntered = 1;
+            }
+            Msg_InstantDeath:
+            {
+                EndDialog();
+                ParentHandler();
+            }
+            HM2_ProjectileHit:
+            {
+                EndDialog();
+                ParentHandler();
+            }
+            ReportNewTarget:
+            {
+                EndDialog();
+                ParentHandler();
+            }
+            LNKANIMEND:
+            {
+                ParentHandler();
+            }
+            CheckInsideEnter:
+            {
+                ParentHandler(HANDLED);
+            }
+            CheckInsideLeave:
+            {
+                ParentHandler(HANDLED);
+            }
+        }
+    }
+
+    state Normal()
+    {
+        Sleep(1000.0);
+    }
+
+    state DialogSlut()
+    {
+        Sleep(1000.0);
+    }
+
+    state PlayMonolog()
+    {
+        rActorA = Geom.GetSceneRef();
+        bRequest = 0;
+        bLeave = 0;
+        sRoot = "C2-1/Arrival monologue/";
+        sA = "";
+        resume = StateRef(DialogSlut);
+        SwitchState(DialogRun);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CutSequence_End:
+        {
+            LoadMission();
+        }
+        MSG_OSDCANCEL:
+        {
+            LoadMission();
+        }
+        UnknownEvent:
+        {
+        }
+    }
+}

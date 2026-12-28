@@ -1,0 +1,11 @@
+Script CultMember6_2 extends Neutral62
+{
+    constructor()
+    {
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent: { ParentHandler(); }
+    }
+}

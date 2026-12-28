@@ -1,0 +1,52 @@
+InEvent MSG_EXPLODE;
+
+Script Bomb
+{
+    NativeImport
+    {
+        SceneRef rWall, rLevelControl, rSound;
+    }
+
+    Geom_If Geom;
+    Engine_If Engine;
+    LevelControl_if LevelControl;
+    Item_If Item;
+    int bExploded;
+    SceneRef rSelf;
+
+    constructor()
+    {
+        bExploded = 0;
+        rSelf = Geom.getSceneRef();
+        Geom.sendCommandRecursive_i(rSelf, "MSG_EXPLOSIVESETRANGE", 500);
+        SetStartState(Idle);
+    }
+
+    function int NearWall()
+    {
+        if (Geom.getDistanceToObject(rWall) < 700.0)
+            return 1;
+        else
+            return 0;
+    }
+
+    state Idle()
+    {
+        Sleep(10000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        MSG_EXPLODE:
+        {
+            if (eagerAnd(!bExploded, NearWall()))
+            {
+                bExploded = 1;
+                Geom.SendCommand(rSound, "MSG_SOUNDSEGMENTSTART");
+                Geom.SendScriptCommand(rLevelControl, "BombExploded");
+            }
+            else
+                LevelControl.MissionFailed();
+        }
+    }
+}

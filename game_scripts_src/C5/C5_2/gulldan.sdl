@@ -1,0 +1,116 @@
+Script gulldan extends man2
+{
+    NativeImport
+    {
+        SceneRef rRiffle, rLevelControl;
+    }
+
+    int aLookup, aHoldGun, aPose, aListen;
+    bool bDelivered, bNotifyDialogStop;
+    SceneRef rStandPoint;
+    float fTextDelay;
+
+    constructor()
+    {
+        aLookup = TrackLinkObj.getAnimHandle("UB_Lookup");
+        aHoldGun = TrackLinkObj.getAnimHandle("UB_Hold_Gun");
+        aPose = TrackLinkObj.getAnimHandle("Std_Pose");
+        aListen = TrackLinkObj.getAnimHandle("UB_Listening01");
+        iDNACode = 1;
+        bDelivered = 0;
+        bNotifyDialogStop = 0;
+        SetStartState(preIdle);
+        Item.addseeableItem(rRiffle);
+        rStandPoint = Actor.GetInitialRefPos();
+    }
+
+    function ShowMessage(String text)
+    {
+        fTextDelay = Dialog.ShowText(text);
+        WaitUntilTextHidden();
+        Dialog.RemoveText();
+    }
+
+    // No dispatch slot identified for this sequence.
+    function ShowMasoudLines()
+    {
+        ShowMessage("/C5-2/HM/Dialogue_Masoud/1a");
+        ShowMessage("/C5-2/HM/Dialogue_Masoud/2a");
+        ShowMessage("/C5-2/HM/Dialogue_Masoud/3b");
+    }
+
+    function IdlePose()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.3: { PlayAnimLoop(aStandRelaxedMan); }
+            upto 0.6: { PlayAnimLoop(aLookup); }
+            upto 0.9:
+            {
+                if (!bDelivered)
+                    PlayAnimLoop(aHoldGun);
+                else
+                    PlayAnimLoop(aListen);
+            }
+            upto 1.0: { PlayAnimLoop(aLookAround); }
+        }
+        Sleep(Engine.random() * 5.0 + 2.0);
+    }
+
+    state preIdle()
+    {
+        PlayAnim(aPose);
+        PlayAnim(aStandRelaxedMan);
+        SwitchState(Idle);
+    }
+
+    state Idle()
+    {
+        if (bNotifyDialogStop)
+        {
+            Geom.SendCommand(rLevelControl, "GulldanDialogStopped");
+            bNotifyDialogStop = 0;
+        }
+        IdlePose();
+        if (Geom.GetDistanceToObject(rStandPoint) > 50.0)
+            WalkToRefLocationWait(rStandPoint);
+    }
+
+    state delivergoods()
+    {
+        StateRef stAfter;
+        if (!bDelivered)
+        {
+            LookAt(iRefHitman);
+            TurnToObject(iRefHitman, 0);
+            FaceObject(iRefHitman);
+            bDelivered = 1;
+            bNotifyDialogStop = 1;
+            stAfter = StateRef(Idle);
+            BeginDialog("/C5-2/HM/Dialogue_Masoud/", "a", "b", stAfter);
+        }
+        SwitchState(Idle);
+    }
+
+    state walkToHitman()
+    {
+        TrackLinkObj.setStopDistance(1.0);
+        WalkToRefLocationWait(iRefHitman);
+        SwitchState(giveRiffle);
+    }
+
+    state giveRiffle()
+    {
+        Item.TransferItem(iRefThis, iRefHitman, rRiffle);
+        Item.setOwner(iRefHitman, rRiffle);
+        Item.AttachRHand(iRefHitman, rRiffle);
+        bDelivered = 1;
+        SwitchState(Idle);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckInsideEnter: { SwitchState(delivergoods); }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

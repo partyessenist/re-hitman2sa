@@ -1,0 +1,50 @@
+Script CultMemberGatePatrol extends CultMemberBase
+{
+    NativeImport
+    {
+        SceneRef rPoint1;
+        SceneRef rPoint2;
+    }
+
+    SceneRef rNextPoint;
+
+    constructor()
+    {
+        PopGoal();
+        Actor.ReplaceMove("Walk", "Forward", aPatrolRelaxed);
+        rNextPoint = rPoint1;
+
+        switchDist (Engine.random())
+        {
+            upto 0.4: { EnableWhistling(); }
+            upto 0.8: { EnableHumming(); }
+        }
+        SetStartState(PatrolGate);
+    }
+
+    state PatrolGate()
+    {
+        WalkToRefLocationWait(rNextPoint);
+
+        HandleEvent(InEvent ev)
+        {
+            PATHREQUEST:
+            {
+                if (rNextPoint == rPoint1)
+                    rNextPoint = rPoint2;
+                else
+                    rNextPoint = rPoint1;
+
+                SwitchState(TurnPatrol);
+            }
+
+            UnknownEvent: { ParentHandler(); }
+        }
+
+        state TurnPatrol()
+        {
+            PlayAnimWait(aPatrolRelaxedTurn180);
+            SwitchState(PatrolGate);
+        }
+    }
+}

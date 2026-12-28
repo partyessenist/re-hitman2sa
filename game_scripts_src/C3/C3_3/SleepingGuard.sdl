@@ -1,0 +1,276 @@
+Script SleepingGuard extends NinjaGuard
+{
+    NativeImport
+    {
+        SceneRef rAlarmPos;
+    }
+
+    int aSleep, aLookWatch, aTieShoelaces, aSleepUneasy;
+    bool bSleeping, bInside;
+    int iReserved6B4;
+    float fSleepTime;
+
+    constructor()
+    {
+        aSleep = TrackLinkObj.getAnimHandle("Sleep");
+        aLookWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        aTieShoelaces = TrackLinkObj.getAnimHandle("Tie_Shoelaces");
+        aSleepUneasy = TrackLinkObj.getAnimHandle("Sleep_Uneasy");
+        bSleeping = 1;
+        fSleepTime = 0.0;
+        SetStartState(Startup);
+    }
+
+    state Startup()
+    {
+        ClearGoals();
+        holsterWeapon();
+        PlayAnimWait(aSleep);
+        SwitchState(SleepInBed);
+    }
+
+    state GetUpFromLieDown()
+    {
+        float fDelay, fSleepRoll;
+        iAlertMode = 0;
+        fDelay = Engine.random();
+        Sleep(fDelay);
+        Actor.shootIntoGround(1);
+        PlayAnimWait(aRiseFromBack);
+        if (bHitmanVisible)
+        {
+            NewTarget(iRefHitman);
+            SwitchState(Guard2.AttackTarget);
+        }
+        fSleepRoll = Engine.random();
+        if (fSleepRoll > 0.5)
+        {
+            PlayAnimWait(aYawn);
+        }
+        if (bHitmanVisible)
+        {
+            NewTarget(iRefHitman);
+            SwitchState(Guard2.AttackTarget);
+        }
+        fSleepRoll = Engine.random();
+        if (fSleepRoll > 0.5)
+        {
+            PlayAnimWait(aScratchHead);
+        }
+        if (bHitmanVisible)
+        {
+            NewTarget(iRefHitman);
+            SwitchState(Guard2.AttackTarget);
+        }
+        fSleepRoll = Engine.random();
+        if (fSleepRoll > 0.5)
+        {
+            PlayAnimWait(aLookWatch);
+        }
+        if (bHitmanVisible)
+        {
+            NewTarget(iRefHitman);
+            SwitchState(Guard2.AttackTarget);
+        }
+        fSleepRoll = Engine.random();
+        if (fSleepRoll > 0.5)
+        {
+            PlayAnimWait(aTieShoelaces);
+        }
+        if (bHitmanVisible)
+        {
+            NewTarget(iRefHitman);
+            SwitchState(Guard2.AttackTarget);
+        }
+        SwitchState(Guard2.Guard);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent:
+            {
+                ParentHandler(HANDLED);
+            }
+        }
+    }
+
+    state GetUpFromLieDownQuick()
+    {
+        Actor.shootIntoGround(1);
+        PlayAnimWait(aRiseFromBack);
+        LookAt(iRefHitman);
+        if (bHitmanVisible)
+        {
+            TryPushGoal(260, 510, rNoTarget);
+        }
+        SwitchState(Guard2.Guard);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent:
+            {
+                ParentHandler(HANDLED);
+            }
+        }
+    }
+
+    state GetUpFromLieDownQuickAlarm()
+    {
+        Actor.shootIntoGround(1);
+        PlayAnimWait(aRiseFromBack);
+        if (bHitmanVisible)
+        {
+            TryPushGoal(260, 510, rNoTarget);
+        }
+        SwitchState(SpecialAlarm);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent:
+            {
+                ParentHandler(HANDLED);
+            }
+        }
+    }
+
+    state GetUpFromLieDownAttackVisibleHitman()
+    {
+        String suit;
+        Actor.shootIntoGround(1);
+        if (bHitmanVisible)
+        {
+            suit = LevelControl.getSuitName(iRefHitman);
+            if (AcceptSuit(suit))
+            {
+                StartNinjaCheck();
+            }
+            else
+            {
+                NewTarget(iRefHitman);
+                SwitchState(Guard2.AttackTarget);
+            }
+        }
+    }
+
+    state SleepInBed()
+    {
+        SceneRef rSource;
+        float fDistance;
+        PlayAnimLoop(aSleep);
+        Sleep(100000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep:
+            {
+                rSource = ev.rSource;
+                fDistance = Geom.GetDistanceToObject(rSource);
+                if (eagerAnd(bInside, fDistance <= 400.0))
+                {
+                    SwitchState(GetUpFromLieDownQuick);
+                }
+                else if (eagerAndFloat(LevelControl.isRunning(ev.rSource), fuzzy(fDistance < 1000.0)))
+                {
+                    SwitchState(GetUpFromLieDownAttackVisibleHitman);
+                }
+                else
+                {
+                    ParentHandler(HANDLED);
+                }
+            }
+
+            Msg_Sound_Strangulated:
+            {
+                SwitchState(GetUpFromLieDown);
+                ParentHandler(HANDLED);
+            }
+
+            Msg_Sound_Die:
+            {
+                SwitchState(GetUpFromLieDownAttackVisibleHitman);
+                ParentHandler(HANDLED);
+            }
+
+            Msg_Sound_Impact:
+            {
+                SwitchState(GetUpFromLieDownAttackVisibleHitman);
+                ParentHandler(HANDLED);
+            }
+
+            Msg_Sound_Pain:
+            {
+                SwitchState(GetUpFromLieDownAttackVisibleHitman);
+                ParentHandler(HANDLED);
+            }
+
+            Msg_Sound_Shot:
+            {
+                SwitchState(GetUpFromLieDownAttackVisibleHitman);
+                ParentHandler(HANDLED);
+            }
+
+            ObjectVisible:
+            {
+                if (ev.rObject == iRefHitman)
+                {
+                    rTarget = iRefHitman;
+                }
+                ParentHandler(HANDLED);
+            }
+
+            ObjectNotVisible:
+            {
+                ParentHandler(HANDLED);
+            }
+
+            HM2_ProjectileHit:
+            {
+                SwitchState(GetUpFromLieDownAttackVisibleHitman);
+                ParentHandler(HANDLED);
+            }
+
+            EnterAlarmState:
+            {
+                iAlarm = ev.Alarm;
+                SwitchState(GetUpFromLieDownQuickAlarm);
+            }
+
+            UnknownEvent:
+            {
+                ParentHandler(HANDLED);
+            }
+        }
+    }
+
+    state SpecialAlarm()
+    {
+        drawWeapon();
+        RunToRefLocationWait(rAlarmPos);
+        PlayAnimLoop(aStandTenseArmed);
+        Sleep(AlarmDelay());
+        SwitchState(Guard2.Alert.StandDown);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckInsideEnter:
+        {
+            bInside = 1;
+        }
+
+        CheckInsideLeave:
+        {
+            bInside = 0;
+        }
+
+        EnterAlarmState:
+        {
+            iAlarm = ev.Alarm;
+            SwitchState(SpecialAlarm);
+        }
+
+        UnknownEvent:
+        {
+            ParentHandler();
+        }
+    }
+}

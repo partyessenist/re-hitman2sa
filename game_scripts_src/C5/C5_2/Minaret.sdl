@@ -1,0 +1,77 @@
+InEvent HitmanHasGun;
+
+Script Minaret
+{
+    NativeImport
+    {
+        List_If soundList;
+        float PrayerDelay;
+        float PrayerLength;
+        ConditionList_If GuardList;
+    }
+
+    Geom_If GeomObj;
+    Engine_If Engine;
+    int iReserved;
+    SceneRef rMinaret;
+    int bPrayerStarted;
+    int iGuard;
+    SceneRef rGuard;
+    int nGuards;
+
+    constructor()
+    {
+        bPrayerStarted = 0;
+        rMinaret = GeomObj.GetSceneRef();
+        SetStartState(CallForPrayer);
+    }
+
+    function NotifyGuards(String command)
+    {
+        iGuard = 0;
+        nGuards = GuardList.getCount();
+        while (iGuard < nGuards)
+        {
+            rGuard = GuardList.getRefNr(iGuard);
+            GeomObj.sendScriptCommand(rGuard, command);
+            iGuard++;
+        }
+    }
+
+    function PlayCall()
+    {
+        soundList.SendCommandList("MSG_SOUNDSEGMENTSTART");
+    }
+
+    state CallForPrayer()
+    {
+        Sleep(PrayerDelay);
+        bPrayerStarted = 1;
+        PlayCall();
+        Sleep(15.0);
+        PlayCall();
+        NotifyGuards("ALLAAAAAH");
+        SwitchState(waitState);
+    }
+
+    state waitState()
+    {
+        Sleep(PrayerLength);
+        PlayCall();
+        NotifyGuards("HAAAAALLA");
+        Sleep(1000000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HitmanHasGun:
+        {
+            if (!bPrayerStarted)
+            {
+                PrayerDelay = 40.0;
+                SwitchState(CallForPrayer);
+            }
+        }
+        UnknownEvent: {}
+    }
+}

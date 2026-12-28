@@ -1,0 +1,133 @@
+Script Guard8_1 extends Guard2
+{
+    NativeImport
+    {
+        int On2ndFloor = 0;
+    }
+
+    int aWatch, aLookUp;
+    bool bUpperFloor;
+    SceneRef rStart;
+
+    constructor()
+    {
+        aWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        aLookUp = TrackLinkObj.getAnimHandle("UB_LookUp");
+        bUpperFloor = On2ndFloor;
+        fXenophobia = 1.0;
+        bSentry = 1;
+        fSentryRadius = 300.0;
+        rStart = Actor.GetInitialRefPos();
+        SetStartState(Startup);
+    }
+
+    function int AcceptSuit(String suit)
+    {
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    // Retail slot 115 has a different frame in the parent. No adapter is emitted.
+    function int Slot115() rebinds IsSuspicious
+    {
+        return 1;
+    }
+
+    function StandWatch(int count)
+    {
+        while (count)
+        {
+            switchDist (Engine.random())
+            {
+                upto 0.05:
+                {
+                    PlayAnimWait(aCough);
+                }
+                upto 0.22:
+                {
+                    PlayAnimWait(aWatch);
+                }
+                upto 0.25:
+                {
+                    PlayAnimWait(aScratchHead);
+                }
+                upto 0.27:
+                {
+                    PlayAnimWait(aScratchNose);
+                }
+                upto 0.3:
+                {
+                    PlayAnimWait(aYawn);
+                }
+                upto 1.0:
+                {
+                    PlayAnimWait(aStandRelaxedMan);
+                }
+            }
+            PlayAnimWait(aStandRelaxedMan);
+            count--;
+        }
+    }
+
+    function LookAround()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.3:
+            {
+                PlayAnimWait(aLookAround);
+            }
+            upto 0.85:
+            {
+                PlayAnimWait(aStandTenseArmed);
+            }
+            upto 1.0:
+            {
+                if (bUpperFloor)
+                {
+                    PlayAnimWait(aLookDown);
+                } else {
+                    PlayAnimWait(aLookUp);
+                }
+            }
+        }
+        PlayAnimWait(aStandTenseArmed);
+    }
+
+    function HandleChurchGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 1:
+            {
+                SwitchState(StandGuard);
+            }
+        }
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        HandleChurchGoal(goal, target);
+    }
+
+    state Startup()
+    {
+        PushGoalNow(300, 1, rNoTarget);
+        ProcessGoal();
+    }
+
+    state StandGuard()
+    {
+        StandWatch(5);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

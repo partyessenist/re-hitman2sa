@@ -1,0 +1,94 @@
+Script afghanPatrolGuard extends PatrolGuard
+{
+    int aWalk;
+    float fTextDelay;
+    String sObservedSuit;
+
+    constructor()
+    {
+        aWalk = TrackLinkObj.getAnimHandle("Walk");
+        Actor.ReplaceMove("Walk", "Forward", aPatrolRelaxed);
+        EnableWhistling();
+        EnableHumming();
+    }
+
+    function ShowMessage(String sMessage)
+    {
+        fTextDelay = Dialog.ShowText(sMessage);
+        WaitUntilTextHidden();
+        Dialog.ShowText(String());
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit == "ArmySheikSoldier_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue450);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        if (sSuit == "RegularAfghanmales_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue320);
+            fSuitFamiliarity = 1.0;
+            return 0;
+        }
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function int IsSuspicious(SceneRef rObject)
+    {
+        sObservedSuit = LevelControl.getSuitName(rObject);
+        if (!AcceptSuit(sObservedSuit))
+            return 1;
+        if (eagerOrFloat(fuzzy(eagerOrFloat(fuzzy(LevelControl.IsKilling(rObject)),
+                                           LevelControl.IsDraggingBody(rObject))),
+                         LevelControl.IsChangingClothes(rObject)))
+            return 1;
+        return 0;
+    }
+
+    function AggressiveLine()
+    {
+        switchDist (Engine.random() * 20.0)
+        {
+            upto 1.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/1", iRefThis, 100.0, 1.5); }
+            upto 2.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/2", iRefThis, 100.0, 1.5); }
+            upto 3.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/3", iRefThis, 100.0, 1.5); }
+            upto 4.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/4", iRefThis, 100.0, 1.5); }
+            upto 5.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/5", iRefThis, 100.0, 1.5); }
+            upto 6.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/6", iRefThis, 100.0, 1.5); }
+            upto 7.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/7", iRefThis, 100.0, 1.5); }
+            upto 8.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/8", iRefThis, 100.0, 1.5); }
+            upto 9.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/9", iRefThis, 100.0, 1.5); }
+            upto 10.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/10", iRefThis, 100.0, 1.5); }
+            upto 20.0: {}
+        }
+    }
+
+    function OnEndStandDown()
+    {
+        iAlertMode = 0;
+        Actor.ReplaceMove("Walk", "Forward", aPatrolRelaxed);
+        WalkToRefLocationWait(rPatrolPoint);
+        FinishGoal();
+    }
+
+    function OnAttackTarget()
+    {
+        Actor.ReplaceMove("Walk", "Forward", aWalk);
+        Fork(attackdialog);
+    }
+
+    state attackdialog()
+    {
+        AggressiveLine();
+        Terminate();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

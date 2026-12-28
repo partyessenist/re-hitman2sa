@@ -1,0 +1,206 @@
+InEvent Drive {}
+InEvent OnPath { int iNumber; }
+InEvent OffPath { int iNumber; }
+InEvent TruckMayContinue {}
+
+Script Van32a extends GenericCar
+{
+    NativeImport
+    {
+        SoundSetRef TruckSounds;
+        SceneRef rPath1;
+        SceneRef rPath2;
+        SceneRef rPath3;
+        SceneRef rPath4;
+        SceneRef rPath5;
+        SceneRef rPath6;
+        SceneRef rPath7;
+        SceneRef rPath8;
+        SceneRef rPath9;
+        SceneRef rPath10;
+        SceneRef rCheckPoint;
+        List_If rList;
+        int startPath;
+        SceneRef rShootIntoTruckPos;
+    }
+
+    LevelControl_if LevelControl;
+    int iUnused1, iUnused2, iPath, iPrevious;
+    int bOccupied[11];
+    bool bContinue;
+    float fStop, fStart;
+
+    constructor()
+    {
+        bContinue = 0;
+        bOccupied[0] = 0;
+        bOccupied[1] = 0;
+        bOccupied[2] = 0;
+        bOccupied[3] = 0;
+        bOccupied[4] = 0;
+        bOccupied[5] = 0;
+        bOccupied[6] = 0;
+        bOccupied[7] = 0;
+        bOccupied[8] = 0;
+        bOccupied[9] = 0;
+        bOccupied[10] = 0;
+        Car.SetMoveParams(750.0, 300.0, 200.0, 450.0);
+        SetupSounds();
+        iPrevious = -1;
+        iPath = startPath;
+        SelectPath();
+        Car.InitCarPosDir(1);
+        SetStartState(StartEngine);
+    }
+
+    function SetupSounds()
+    {
+        Car.SetMoveSoundParams(-10, 0.8);
+        Car.SetRollingSoundParams(-10, 0.4);
+        Car.SetSkidPitch(-300);
+        Car.SetSoundScramble(-6.0, 1.5, 3);
+    }
+
+    function SelectPath()
+    {
+        while ((bOccupied[iPath] == 1)) {
+            Sleep(0.1);
+        }
+        if ((iPrevious == 2)) {
+            if (!(LevelControl.isDeadBody(rCheckPoint))) {
+                bContinue = 0;
+                GeomObj.SendCommand_r(rCheckPoint, "ExamineThisTruck", rSpline);
+                WaitForCondition(bContinue);
+                GeomObj.SendCommand(rCheckPoint, "TruckIsLeaving");
+            } else {
+                Sleep(5.0);
+            }
+        } else {
+            if ((iPrevious != -1)) {
+                Sleep(5.0);
+            }
+        }
+        if ((iPrevious != -1)) {
+            rList.SendCommandList_i("OffPath", iPrevious);
+        }
+        rList.SendCommandList_i("OnPath", iPath);
+        iPrevious = iPath;
+        switch (iPath) {
+            case 0: {
+                Car.SetPath(rPath10, 0.0);
+                fStop = 1.0;
+                fStart = 0.0;
+            }
+            case 1: {
+                Car.SetPath(rPath9, 0.0);
+                fStop = 0.74;
+                fStart = 0.0;
+            }
+            case 2: {
+                Car.SetPath(rPath9, 0.74);
+                fStop = 1.0;
+                fStart = 0.74;
+            }
+            case 3: {
+                Car.SetPath(rPath8, 0.0);
+                fStop = 1.0;
+                fStart = 0.0;
+            }
+            case 4: {
+                Car.SetPath(rPath7, 0.0);
+                fStop = 1.0;
+                fStart = 0.0;
+            }
+            case 5: {
+                Car.SetPath(rPath6, 0.0);
+                fStop = 1.0;
+                fStart = 0.0;
+            }
+            case 6: {
+                Car.SetPath(rPath5, 0.0);
+                fStop = 1.0;
+                fStart = 0.0;
+            }
+            case 7: {
+                Car.SetPath(rPath4, 0.0);
+                fStop = 1.0;
+                fStart = 0.0;
+            }
+            case 8: {
+                Car.SetPath(rPath3, 0.0);
+                fStop = 1.0;
+                fStart = 0.0;
+            }
+            case 9: {
+                Car.SetPath(rPath2, 0.0);
+                fStop = 1.0;
+                fStart = 0.0;
+            }
+            case 10: {
+                Car.SetPath(rPath1, 0.0);
+                fStop = 1.0;
+                fStart = 0.0;
+            }
+        }
+    }
+
+    state StartEngine()
+    {
+        float fPosition;
+        fPosition = (fStart + 0.001);
+        DriveForwardAndWait(fPosition, 1);
+        Car.SoundEngineStart();
+        Sleep(0.2);
+        Car.StartMoveSound();
+        Sleep(1.0);
+        Car.SoundSpeedUp();
+        Sleep(0.8);
+        Car.SoundSpeedUp();
+        Sleep(0.8);
+        Car.SoundSpeedUp();
+        Sleep(0.8);
+        Car.SoundGearShift();
+        Sleep(0.2);
+        Car.StartRollingSound();
+        SwitchState(Drive);
+    }
+
+    state Drive()
+    {
+        DriveForwardAndWait(fStop, 1);
+        if ((iPath == 10)) {
+            iPath = 0;
+        } else {
+            iPath++;
+        }
+        SelectPath();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        OnPath:
+        {
+            bOccupied[ev.iNumber] = 1;
+        }
+        OffPath:
+        {
+            bOccupied[ev.iNumber] = 0;
+        }
+        Drive:
+        {
+            SwitchState(StartEngine);
+        }
+        TruckMayContinue:
+        {
+            bContinue = 1;
+        }
+        CheckInsideEnter:
+        {
+            Scene.setSceneRef("ShootIntoTruckPos", rShootIntoTruckPos);
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

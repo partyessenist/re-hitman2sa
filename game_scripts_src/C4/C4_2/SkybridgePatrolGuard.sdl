@@ -1,0 +1,49 @@
+Script SecurityGuardSkyBridge extends SecurityGuard
+{
+    NativeImport
+    {
+        SceneRef rPatrolPoint1;
+        SceneRef rPatrolPoint2;
+    }
+
+    int aStandFreezing;
+
+    constructor()
+    {
+        aStandFreezing = TrackLinkObj.getAnimHandle("Stand_Freezing");
+        PopGoal();
+        SetStartState(PatrolSkyBridge);
+    }
+
+    state PatrolSkyBridge()
+    {
+        SwitchState(WalkPatrolPoint1);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(); }
+        }
+
+        state WalkPatrolPoint1()
+        {
+            float fWait;
+
+            WalkToRefLocationWait(rPatrolPoint1);
+            PlayAnimLoop(aStandFreezing);
+            fWait = Engine.random() * 15.0 + 25.0;
+            Sleep(fWait);
+            SwitchState(WalkPatrolPoint2);
+        }
+
+        state WalkPatrolPoint2()
+        {
+            float fWait;
+
+            WalkToRefLocationWait(rPatrolPoint2);
+            PlayAnimLoop(aStandFreezing);
+            fWait = Engine.random() * 15.0 + 25.0;
+            Sleep(fWait);
+            SwitchState(WalkPatrolPoint1);
+        }
+    }
+}

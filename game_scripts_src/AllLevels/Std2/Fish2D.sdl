@@ -1,0 +1,136 @@
+InEvent HM2_ProjectileHit
+{
+    float PosX, PosY, PosZ;
+    float DirX, DirY, DirZ;
+    int Damage;
+    SceneRef Source;
+    String Animation;
+    int AmmoType, Bone, Type, Big;
+}
+
+InEvent LNKANIMEND { int AnimId; }
+InEvent CheckInsideEnter { String Name; }
+InEvent CheckInsideLeave { String Name; }
+
+Script Fish
+{
+    NativeImport
+    {
+        SceneRef rStayInsideBox;
+    }
+
+    Boid_If Boid;
+    Geom_If Geom;
+    Scene_If Scene;
+    Engine_If Engine;
+    int iUnused;
+    SceneRef rThis, rHitman;
+    int aRelaxed, aSwim, aFast;
+    bool bInside;
+
+    constructor()
+    {
+        aRelaxed = Boid.GetAnimHandle("Stand_Relaxed");
+        aSwim = Boid.GetAnimHandle("Swim");
+        aFast = Boid.GetAnimHandle("Swim_fast");
+        bInside = 0;
+        rThis = Geom.getSceneRef();
+        rHitman = Scene.getSceneRef("HitmanGround");
+        SetStartState(preNormal);
+    }
+
+    function TurnOver()
+    {
+        Geom.rotateZ(180.0);
+    }
+
+    function FloatUp()
+    {
+        Boid.disableAllBehaviors();
+        Boid.playAnim(aRelaxed);
+        Boid.EnableStayInBoxBehavior(rStayInsideBox, 1);
+        Boid.enableSeparationBehavior(10.0, 1);
+        Boid.UpdateLocalSpace(0);
+        Boid.applyConstantForce(0.0, 10.0, 0.0, 1);
+        Boid.setMinMaxForce(0.01, 10.0);
+        Boid.setMinMaxSpeed(0.01, 1.0);
+        TurnOver();
+    }
+
+    state preNormal()
+    {
+        Boid.disableAllBehaviors();
+        Boid.setMinMaxForce(0.0, 10.0);
+        Boid.setMinMaxSpeed(4.0, 10.0);
+        Boid.setForceConstraint(1.0, 0.0, 1.0);
+        Boid.enableBanking(0);
+        Boid.setVisionRangeAndAngle(200.0, 270.0);
+        Boid.enableWander2DBehavior(0.1, 20.0, 0.0, 25.0, 1);
+        Boid.EnableStayInBoxBehavior(rStayInsideBox, 1);
+        Boid.enableSeparationBehavior(100.0, 1);
+        Boid.enableCohesionBehavior(1);
+        Boid.enableAllignmentBehavior(1);
+        SwitchState(normal);
+    }
+
+    state normal()
+    {
+        while (1)
+        {
+            Boid.playAnimLoop(aSwim);
+            Sleep(Engine.random() * 5.0);
+            if (eagerAnd(Geom.getDistanceToObject(rHitman) < 300.0, bInside))
+                SwitchState(flee);
+        }
+    }
+
+    state flee()
+    {
+        Boid.disableAllBehaviors();
+        Boid.setMinMaxForce(0.0, 15.0);
+        Boid.setMinMaxSpeed(8.0, 15.0);
+        Boid.setForceConstraint(1.0, 0.0, 1.0);
+        Boid.enableBanking(0);
+        Boid.EnableStayInBoxBehavior(rStayInsideBox, 1);
+        Boid.enableWander2DBehavior(0.1, 20.0, 0.0, 25.0, 1);
+        Boid.enableSeparationBehavior(100.0, 1);
+        Boid.enableCohesionBehavior(0);
+        Boid.enableAllignmentBehavior(0);
+        Boid.EnableFleeBehavior(rHitman, 300.0, 1);
+        while (Geom.getDistanceToObject(rHitman) < 300.0)
+        {
+            Boid.playAnim(aFast);
+            WaitForEvent(lnkAnimEnd);
+        }
+        SwitchState(preNormal);
+    }
+
+    state dead()
+    {
+        FloatUp();
+        Boid.DisableBoid();
+        while (1)
+            Sleep(10000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckInsideEnter:
+        {
+            bInside = 1;
+            SwitchState(flee);
+        }
+        CheckInsideLeave:
+        {
+            bInside = 0;
+            SwitchState(preNormal);
+        }
+        HM2_ProjectileHit: { SwitchState(dead); }
+        UnknownEvent: {}
+    }
+}

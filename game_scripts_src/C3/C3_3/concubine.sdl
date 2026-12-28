@@ -1,0 +1,124 @@
+Script Concubine extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef rSeatPos;
+        SceneRef rServePos;
+    }
+
+    int aRelaxedAlt, aBow, aConcubineLookAround, aDryNails;
+    bool bSeated;
+    float fServeTime;
+
+    constructor()
+    {
+        aRelaxedAlt = TrackLinkObj.getAnimHandle("Stand_Relaxed_Alt01");
+        aBow = TrackLinkObj.getAnimHandle("Chinese_bow");
+        aConcubineLookAround = TrackLinkObj.getAnimHandle("UB_LookAround");
+        aDryNails = TrackLinkObj.getAnimHandle("UB_drynails");
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        bSeated = 0;
+        fServeTime = ((Engine.getTime() + 20.0) + (Engine.random() * 10.0));
+        SetStartState(startup);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit == "SoldierNinjaInside_01_HMas") {
+            fRecognitionRadius = Float(iValue250);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        } else {
+            if (sSuit == "SoldierNinjaOutside_01_HMas") {
+                fRecognitionRadius = Float(iValue250);
+                fSuitFamiliarity = 1.0;
+                return 1;
+            }
+        }
+        fRecognitionRadius = Float(iValue600);
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function HandleConcubineGoal(int iGoal, SceneRef rTargetRef)
+    {
+        switch (iGoal) {
+            case 3: {
+                SwitchState(ConcubineIdle);
+            }
+            case 4: {
+                SwitchState(StandIdle);
+            }
+            case 5: {
+                SwitchState(Bow);
+            }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTargetRef)
+    {
+        HandleConcubineGoal(iGoal, rTargetRef);
+    }
+
+    state startup()
+    {
+        PushGoal(300, 3, rNoTarget);
+        ProcessGoal();
+    }
+
+    state ConcubineIdle()
+    {
+        float fDelay;
+        fDelay = Engine.random();
+        switchDist (fDelay) {
+            upto 0.5: {
+                PlayAnimLoop(aStandRelaxedMan);
+                fDelay = (Engine.random() * 10.0);
+                Sleep(fDelay);
+            }
+            upto 1.0: {
+                PlayAnimLoop(aRelaxedAlt);
+                fDelay = (Engine.random() * 10.0);
+                Sleep(fDelay);
+            }
+        }
+        if ((fServeTime < Engine.getTime())) {
+            SwitchState(DoGoServePos);
+        }
+    }
+
+    state Bow()
+    {
+        PlayAnimWait(aBow);
+        FinishGoal();
+    }
+
+    state DoGoServePos()
+    {
+        ClearGoals();
+        PushGoal(199, 402, rServePos);
+        PushGoal(198, 5, rNoTarget);
+        PushGoal(197, 402, rSeatPos);
+        PushGoal(196, 4, rNoTarget);
+        PushGoal(195, 3, rNoTarget);
+        ProcessGoal();
+    }
+
+    state StandIdle()
+    {
+        PlayAnimLoop(aStandRelaxedMan);
+        PlayAnimWait(aConcubineLookAround);
+        PlayAnimWait(aDryNails);
+        FinishGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

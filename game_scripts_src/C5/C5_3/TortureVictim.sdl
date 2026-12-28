@@ -1,0 +1,95 @@
+InEvent beating {}
+InEvent Donebeating {}
+InEvent GuardDead {}
+
+Script TortureVictim extends man2
+{
+    NativeImport
+    {
+        SceneRef rLT;
+        SceneRef rLTGround;
+        SceneRef rOutside1;
+        SceneRef rOutside2;
+        SceneRef rOutside3;
+        SceneRef tGuard1;
+        SceneRef tGuard2;
+    }
+
+    int aGettingBeat, aSuffering;
+    int bCaptive;
+
+    constructor()
+    {
+        aGettingBeat = TrackLinkObj.getAnimHandle("Friend_getting_beat");
+        aSuffering = TrackLinkObj.getAnimHandle("Friend_Getting_Beat2");
+        bCaptive = 1;
+        iDNACode = 1;
+        SetStartState(suffering);
+    }
+
+    function OnDeathCleanup()
+    {
+        GUI.displayInfo("C5-3/Info/TortureVictim");
+    }
+
+    state suffering()
+    {
+        PlayAnimWait(aSuffering);
+        while (1)
+            Sleep(100.0);
+    }
+
+    state gettingBeat()
+    {
+        PlayAnimWait(aGettingBeat);
+        SwitchState(suffering);
+    }
+
+    state fleeBase()
+    {
+        TrackLinkObj.MakeActorVisible();
+        Sleep(Engine.random() * 4.0);
+        PlayAnimWait(aRiseFromBack);
+        TurnToObject(iRefHitman, 1);
+
+        if (!LevelControl.isDeadBody(rLTGround))
+        {
+            PlayAnimWait(aTalking03);
+            GUI.displayInfo("AllLevels/Info/RevealLT");
+            TrackLinkObj.SendCommand_i(rLT, "ShowMapIcon", 1);
+        }
+        TrackLinkObj.sendScriptCommand(tGuard1, "tortureVictimEscaped");
+        TrackLinkObj.sendScriptCommand(tGuard2, "tortureVictimEscaped");
+        bCaptive = 0;
+        RunToRefLocationWait(rOutside1);
+        RunToRefLocationWait(rOutside2);
+        RunToRefLocationWait(rOutside3);
+        SwitchState(idle);
+    }
+
+    state idle()
+    {
+        Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        GuardDead: { SwitchState(fleeBase); }
+        beating:
+        {
+            if (bCaptive)
+                SwitchState(gettingBeat);
+        }
+        Donebeating:
+        {
+            if (bCaptive)
+                SwitchState(suffering);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

@@ -1,0 +1,6 @@
+#ifndef REH2_ZSTL_VECTOR
+#define REH2_ZSTL_VECTOR
+
+#include "engine/zstl/zstl_stl_vector.h"
+
+#endif

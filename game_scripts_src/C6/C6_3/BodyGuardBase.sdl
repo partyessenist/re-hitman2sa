@@ -1,0 +1,216 @@
+InEvent Alarm {}
+InEvent LightsOn {}
+InEvent LightsOff {}
+
+Script BodyguardBase extends Guard2
+{
+    NativeImport
+    {
+        List_If m_AlarmList;
+    }
+
+    int aRise, aWalkAlt, aWalkTurn;
+    SceneRef rAlarmPos;
+    float fAlarmEnd;
+    int iUnused;
+    bool bLightsOn;
+    SceneRef rRightHand;
+    String sRightHandItem;
+
+    constructor()
+    {
+        aRise = TrackLinkObj.getAnimHandle("Crouch_Rise");
+        aWalkAlt = TrackLinkObj.getAnimHandle("Walk_Alt01");
+        aWalkTurn = TrackLinkObj.getAnimHandle("Walk_Turn180");
+        fAlarmEnd = 0.0;
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        bLightsOn = 0;
+        TrackLinkObj.SetVisRangeSpeed(5000.0, fRelaxedVisSpeed);
+    }
+
+    function DispatchBodyguardGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 1: { SwitchState(AlarmMode); }
+            case 100: { SwitchState(Blind); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        DispatchBodyguardGoal(iGoal, rTarget);
+    }
+
+    function ChooseAlarmPosition()
+    {
+        rAlarmPos = m_AlarmList.GetRndLocationEx(rAlarmPos);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (!bLightsOn)
+        {
+            fRecognitionRadius = 1.0;
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        if (sSuit == "Patient_HMas")
+        {
+            if (Bool(LevelControl.IsCharacterArmed(iRefHitman)))
+            {
+                fRecognitionRadius = Float(iValue600);
+                fSuitFamiliarity = 0.0;
+                return 0;
+            }
+            else
+            {
+                fRecognitionRadius = Float(iValue250);
+                fSuitFamiliarity = 1.0;
+                return 1;
+            }
+        }
+        else if (sSuit == "BodyguardIndia_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue320);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        else if (sSuit == "CultMemberMale_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue250);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        else if (sSuit == "Doctor_01_HMas")
+        {
+            if (Bool(LevelControl.IsCharacterArmed(iRefHitman)))
+            {
+                rRightHand = Item.GetRHandItem(iRefHitman);
+                sRightHandItem = Item.GetName(rRightHand);
+                if (sRightHandItem == "CloseCombatScalpel")
+                {
+                    fRecognitionRadius = Float(iValue250);
+                    fSuitFamiliarity = 1.0;
+                    return 1;
+                }
+                else
+                {
+                    fRecognitionRadius = Float(iValue600);
+                    fSuitFamiliarity = 0.0;
+                    return 0;
+                }
+            }
+            else
+            {
+                fRecognitionRadius = Float(iValue250);
+                fSuitFamiliarity = 1.0;
+            }
+            return 1;
+        }
+        fRecognitionRadius = Float(iValue600);
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function OnWake()
+    {
+        ProcessGoal();
+    }
+
+    state AlarmMode()
+    {
+        iAlertMode = 2;
+        DrawWeapon();
+        fAlarmEnd = Engine.getTime() + 180.0;
+        SwitchState(RunToAlarmPos);
+
+        state RunToAlarmPos()
+        {
+            ChooseAlarmPosition();
+            RunToRefLocationWait(rAlarmPos);
+            SwitchState(DoAlarmStuff);
+        }
+
+        state DoAlarmStuff()
+        {
+            if (Engine.random() > 0.5)
+                PlayAnimWait(aTurn180QuickLeft);
+            else
+                PlayAnimWait(aTurn180QuickRight);
+            PlayAnimWait(aStandAlert);
+            if (Engine.random() > 0.5)
+                PlayAnimWait(aTurn180QuickLeft);
+            else
+                PlayAnimWait(aTurn180QuickRight);
+            if (Engine.getTime() > fAlarmEnd)
+                SwitchState(StandDown);
+            SwitchState(RunToAlarmPos);
+        }
+
+        state StandDown()
+        {
+            PlayAnimWait(aScratchHead);
+            HolsterWeapon();
+            FinishGoal();
+        }
+    }
+
+    state Blind()
+    {
+        SetVisibilityMultiplier(0.01);
+        while (!bLightsOn)
+        {
+            switchDist (Engine.random())
+            {
+                upto 0.1:
+                {
+                    PlayAnimWait(aHideCrouch);
+                    PlayAnimWait(aRise);
+                }
+                upto 0.2: { PlayAnimWait(aTurn180Slow); }
+                upto 0.4: { CheckPlayAnimWait(aTurn135Right); }
+                upto 0.55: { CheckPlayAnimWait(aTurn135Left); }
+                upto 0.8: { CheckPlayAnimWait(aWalkAlt); }
+                upto 1.0: { CheckPlayAnimWait(aWalkTurn); }
+            }
+        }
+        SetVisibilityMultiplier(1.0);
+        FinishGoal();
+        Sleep(10000000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            LightsOn:
+            {
+                SetVisibilityMultiplier(1.0);
+                bLightsOn = 1;
+            }
+            ObjectVisible: { ParentHandler(HANDLED); }
+            HM2_ProjectileHit:
+            {
+                SetVisibilityMultiplier(1.0);
+                ParentHandler();
+            }
+            Thread_Angry: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Alarm:
+        {
+            if (iAlertMode != 2)
+                PushGoalNow(200, 1, rNoTarget);
+        }
+        LightsOff:
+        {
+            bLightsOn = 0;
+            PushGoalNow(1000, 100, rNoTarget);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

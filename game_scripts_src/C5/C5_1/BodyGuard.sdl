@@ -1,0 +1,322 @@
+InEvent Greetings {}
+InEvent Goodbye {}
+InEvent WaitForHitman {}
+InEvent SaySomething {}
+InEvent ProtectColonel {}
+InEvent KilledInAction {}
+
+Script BodyGuard extends BaseGuard5_1
+{
+    NativeImport
+    {
+        ConditionList_If Merchants, Positions;
+        SceneRef Lieutenant, SmokePoint, WptToHouse1, WptToHouse2;
+        SceneRef Colonel, ColonelSmokePoint;
+        ConditionList_If LookForColonelPositions;
+    }
+
+    SceneRef rMerchant, rCollectPoint, rSearchPoint;
+    int iCollections, iSearchCount;
+    bool bProtectColonel, bUnused;
+    String sBodyName;
+
+    constructor()
+    {
+        iCollections = 0;
+        iSearchCount = 0;
+        bProtectColonel = 0;
+        bUnused = 1;
+        rMerchant = Merchants.GetSeqLocation(rMerchant);
+        rCollectPoint = Positions.GetSeqLocation(rCollectPoint);
+        SetStartState(Guard);
+        iValue200 = 350;
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 100: { SwitchAbsDerivedState(Collect); }
+            case 101: { SwitchAbsDerivedState(SearchForColonel); }
+            case 102: { SwitchAbsDerivedState(AlertLieutenant); }
+            // Retail calls the inherited dispatcher without pushing either argument.
+            default: { CallOnStack(DispatchHouseGoal); }
+        }
+    }
+
+    function OnAttackTarget()
+    {
+        PushGoalNow(100, 102, rNoTarget);
+        bProtectColonel = 1;
+    }
+
+    function UnknownHook18B2()
+    {
+        bProtectColonel = 1;
+        TrackLinkObj.EraseGoal(512);
+        TrackLinkObj.EraseGoal(502);
+        TrackLinkObj.EraseGoal(511);
+        TrackLinkObj.EraseGoal(101);
+        TrackLinkObj.EraseGoal(100);
+        PushGoal(100, 102, rNoTarget);
+    }
+
+    function OnEndStandDown()
+    {
+        iAlertMode = 0;
+        bWarned = 0;
+        fAccumulatedAnger = 0.5;
+        TrackLinkObj.EraseGoal(512);
+        TrackLinkObj.EraseGoal(502);
+        TrackLinkObj.EraseGoal(511);
+        TrackLinkObj.EraseGoal(101);
+        TrackLinkObj.EraseGoal(100);
+        bProtectColonel = 1;
+        PushGoalNow(100, 102, rNoTarget);
+        ProcessGoal();
+        return;
+    }
+
+    function EndCollection() {}
+
+    function OnBodySearchFinished()
+    {
+        sBodyName = Scene.NameForParentObject(rDeadBody);
+        if (sBodyName == "ArmySheikColonel")
+            PushGoalNow(1200, 102, rNoTarget);
+        PushGoalNow(100, 102, rNoTarget);
+    }
+
+    state AlertLieutenant()
+    {
+        float fDistance;
+        RunToRefLocation(WptToHouse1);
+        fDistance = TrackLinkObj.GetDistanceToObject(WptToHouse1);
+        while (fDistance > 500.0)
+        {
+            Sleep(1.0);
+            fDistance = TrackLinkObj.GetDistanceToObject(WptToHouse1);
+        }
+        RunToRefLocation(WptToHouse2);
+        fDistance = TrackLinkObj.GetDistanceToObject(WptToHouse2);
+        while (fDistance > 500.0)
+        {
+            Sleep(1.0);
+            fDistance = TrackLinkObj.GetDistanceToObject(WptToHouse2);
+        }
+        TrackLinkObj.setStopDistance(2.0);
+        RunToRefLocationWait(Lieutenant);
+        Geom.sendScriptCommand(Lieutenant, "ColonelDead");
+        PopGoal();
+        StartHouseDefense();
+    }
+
+    state Guard()
+    {
+        if (!bProtectColonel)
+        {
+            PushGoal(75, 402, rCollectPoint);
+            PushGoal(74, 100, rNoTarget);
+        }
+        ProcessGoal();
+        while (1)
+            Sleep(10.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    state CollectEnd()
+    {
+        rMerchant = Merchants.GetSeqLocation(rMerchant);
+        rCollectPoint = Positions.GetSeqLocation(rCollectPoint);
+        iCollections++;
+        if (iCollections > 6)
+        {
+            iCollections = 0;
+            PopGoal();
+            SwitchAbsDerivedState(GoSmoke);
+        }
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    state Collect()
+    {
+        LookAt(rMerchant);
+        TurnToObject(rMerchant, 0);
+        PlayAnimLoop(aDefaultTense);
+        while (1)
+            Sleep(2.0);
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround:
+            {
+                TrackLinkObj.sendScriptCommand(Colonel, "WaitForHitman");
+                SwitchState(WaitForHitmanToGoAway);
+            }
+            SaySomething: { SwitchState(PunchMerchant); }
+            Goodbye: { SwitchState(CollectEnd); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state PunchMerchant()
+    {
+        Punch();
+        Sleep(0.3);
+        Punch();
+        Sleep(3.0);
+        PlayAnimLoop(aDefaultTense);
+        while (1)
+            Sleep(2.0);
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround:
+            {
+                TrackLinkObj.sendScriptCommand(Colonel, "WaitForHitman");
+                SwitchState(WaitForHitmanToGoAway);
+            }
+            Goodbye: { SwitchState(CollectEnd); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state WaitForHitmanToGoAway()
+    {
+        while (tFuzzyOut.fOutput5 > 0.01)
+        {
+            PlayAnimWait(aStandTenseArmed);
+            switchDist (Engine.random())
+            {
+                upto 0.4:
+                {
+                    LookAt(iRefHitman);
+                    Sleep(0.5);
+                }
+                upto 0.6:
+                {
+                    LookAt(iRefHitman);
+                    PlayAnimWait(aScratchHead);
+                }
+                upto 0.8:
+                {
+                    LookAt(rNoTarget);
+                    PlayAnimWait(aLookAround);
+                }
+                upto 1.0:
+                {
+                    LookAt(iRefHitman);
+                    PlayAnimWait(aGrumble);
+                }
+            }
+        }
+        Sleep(5.0);
+        LookAt(rNoTarget);
+        EndCollection();
+        SwitchState(CollectEnd);
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state LookForColonel()
+    {
+        TrackLinkObj.sendScriptCommand(Colonel, "KilledInAction");
+        Sleep(2.0);
+        TurnToObject(ColonelSmokePoint, 0);
+        WalkToRefLocationWait(ColonelSmokePoint);
+        PlayAnimWait(aTurn180QuickLeft);
+        PlayAnimWait(aStandTenseArmed);
+        PlayAnimWait(aTurn180QuickRight);
+        PushGoalNow(99, 101, rNoTarget);
+
+        HandleEvent(InEvent ev)
+        {
+            KilledInAction: { SwitchState(GoSmoke); }
+            Goodbye: { SwitchState(Guard); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state SearchForColonel()
+    {
+        int iTurns;
+        while (iSearchCount < 8)
+        {
+            rSearchPoint = LookForColonelPositions.GetSeqLocation(rSearchPoint);
+            WalkToRefLocationWait(rSearchPoint);
+            iSearchCount++;
+            iTurns = 0;
+            while (iTurns < 3)
+            {
+                PlayAnimWait(aStandTenseArmed);
+                switchDist (Engine.random())
+                {
+                    upto 0.5: { PlayAnimWait(aTurn180QuickLeft); }
+                    upto 1.0: { PlayAnimWait(aTurn180QuickRight); }
+                }
+                iTurns++;
+            }
+        }
+        PushGoalNow(100, 102, rNoTarget);
+        ProcessGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_SilentShot:
+            {
+                if (eagerAnd(ev.fDistance < 5.0, ev.rSource == iRefHitman))
+                {
+                    FinishGoal();
+                    TrackLinkObj.sendScriptCommand(iRefThis, "ProtectColonel");
+                }
+            }
+            Msg_Sound_Shot:
+            {
+                FinishGoal();
+                TrackLinkObj.sendScriptCommand(iRefThis, "ProtectColonel");
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state GoSmoke()
+    {
+        WalkToRefLocationWait(SmokePoint);
+        PlayAnimLoop(aStandRelaxedMan);
+        Sleep(120.0);
+        SwitchState(LookForColonel);
+
+        HandleEvent(InEvent ev)
+        {
+            Goodbye: { SwitchState(Guard); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ProtectColonel:
+        {
+            bProtectColonel = 1;
+            TrackLinkObj.EraseGoal(100);
+            TrackLinkObj.EraseGoal(101);
+            PushGoal(100, 102, rNoTarget);
+            SwitchState(Alert.Attacked);
+        }
+        WaitForHitman: { SwitchState(WaitForHitmanToGoAway); }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

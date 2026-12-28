@@ -1,0 +1,329 @@
+InEvent CharacterKilled { SceneRef Victim; }
+InEvent ShotTheHeart {}
+InEvent SergeiLoosesIt {}
+InEvent CutSequence_LastFrame {}
+InEvent CutSequence_Cancel {}
+InEvent SubtitlesClear {}
+
+Script LevelControl extends LevelControlBase
+{
+    NativeImport
+    {
+        SceneRef rHMArriveCS;
+        SceneRef rShowDownCS;
+        SceneRef rHMExitCS;
+        SceneRef rShedDoor;
+        SceneRef rSergeiGetsItCS;
+        SceneRef rTheHeartCS;
+        SceneRef rTheHeartNoShotCS;
+        SceneRef rCardboardBox;
+        SceneRef rConfessionDoor;
+        SceneRef rMainGate;
+        SceneRef rSergei;
+        SceneRef rVittorio;
+        SceneRef rConfessionBooth;
+        SceneRef rTheHeart;
+        ConditionList_If rGardenGuards;
+        int iNumBodyguards;
+        SceneRef rChurchBell;
+        SoundRef churchBellSound;
+        SceneRef rDoor1;
+        SceneRef rDoor2;
+        SceneRef rDoor3;
+        SceneRef rDoor4;
+        SceneRef rDoor5;
+        SceneRef rBrokenBooth;
+    }
+
+    Engine_If MissionEngine;
+    LevelControl_if Mission;
+    SceneRef rHitman, rUnused694, rThis;
+    int iBell;
+    bool bSergeiDead;
+    int iBodyguardsKilled, iChurchCount;
+    bool bCalledToChurch;
+    float fBellTime, fDuration;
+    SceneRef rVictim;
+    String sVictim;
+
+    constructor()
+    {
+        bSergeiDead = 0;
+        iBodyguardsKilled = 0;
+        iChurchCount = 0;
+        bCalledToChurch = 0;
+        fBellTime = 100000.0;
+        SetLocaleFolder("C8-1");
+        SetObjective(1, "C8-1/Laptop/1");
+        SetObjective(2, "C8-1/Laptop/2");
+        rHitman = Scene.GetSceneRef("HitmanGround");
+        rThis = Geom.GetSceneRef();
+        ChangeMode(iAmbientMode);
+        Geom.SendCommand(rShedDoor, "MSG_UNLOCKDOOR");
+        Geom.SendCommand(rConfessionDoor, "MSG_LOCKDOOR");
+        Scene.makeInActive(rCardboardBox);
+        Scene.makeInActive(rMainGate);
+        fBellTime = (MissionEngine.getTime() + 20.0);
+        StartBells();
+        SetStartState(PlayArriveCS);
+    }
+
+    function ShowLine(String text)
+    {
+        fDuration = Dialog.ShowText(text);
+        WaitForDialog();
+        Dialog.RemoveText();
+    }
+
+    function StartBells()
+    {
+        Fork(Bells);
+    }
+
+    function ScheduleSubtitleClear()
+    {
+        Fork(DeleteSubtitle);
+    }
+
+    state DeleteSubtitle()
+    {
+        SceneRef rUI;
+        Sleep(50.0);
+        rUI = Scene.GetSceneRef("CUI");
+        Geom.SendCommand_s(rUI, "MSG_WRITESUBTITLE", String());
+        MissionEngine.print("REMOVING TEXT NOW!!!");
+        Terminate();
+    }
+
+    state PlaySergeiGetsItCS()
+    {
+        int iStage;
+        bool bUnused;
+        iStage = 0;
+        bUnused = 0;
+        Geom.sendCommand_r(rSergeiGetsItCS, "CutSequence_start", rThis);
+        Sleep(10000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_LastFrame:
+            {
+                switch (iStage)
+                {
+                    case 0:
+                    {
+                        MissionEngine.print("LastFrame! 0");
+                        iStage = 1;
+                        Geom.sendCommand_r(rShowDownCS, "CutSequence_start", rThis);
+                    }
+                    case 1:
+                    {
+                        MissionEngine.print("LastFrame! 1");
+                        iStage = 2;
+                        Geom.sendCommand_r(rHMExitCS, "CutSequence_start", rThis);
+                        ScheduleSubtitleClear();
+                    }
+                    case 2:
+                    {
+                        MissionEngine.print("LastFrame! 2");
+                        Mission.MissionCompleted();
+                    }
+                }
+            }
+            CutSequence_Cancel:
+            {
+                Dialog.RemoveText();
+                ParentHandler();
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state PlayArriveCS()
+    {
+        bool bDone;
+        bDone = 0;
+        Geom.sendCommand_r(rHMArriveCS, "CutSequence_start", rThis);
+        waitForCondition(bDone);
+        Geom.sendScriptCommand(rSergei, "CutSequence_End");
+        Geom.sendScriptCommand(rVittorio, "CutSequence_End");
+        SwitchState(RunLevel);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_LastFrame:
+            {
+                bDone = 1;
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state RunLevel()
+    {
+        Sleep(10000.0);
+    }
+
+    state callToChurch()
+    {
+        int i;
+        int iCount;
+        SceneRef rGuard;
+        i = 0;
+        iCount = rGardenGuards.getCount();
+        while (i < iCount)
+        {
+            rGuard = rGardenGuards.getRefNr(i);
+            Geom.sendScriptCommand(rGuard, "GoToChurch");
+            i++;
+        }
+        SwitchState(RunLevel);
+    }
+
+    state Bells()
+    {
+        int i;
+        if ((MissionEngine.getTime() > fBellTime))
+        {
+            i = 0;
+            while (i < 12)
+            {
+                iBell = Sound.Play3DSound(churchBellSound, rChurchBell);
+                Sleep(1.4);
+                i++;
+            }
+            Terminate();
+        }
+        Sleep(1.0);
+    }
+
+    state PlayTheHeartCS()
+    {
+        bool bDone;
+        bDone = 0;
+        Geom.sendCommand_r(rTheHeartCS, "CutSequence_start", rThis);
+        Scene.makeInActive(rConfessionBooth);
+        Scene.makeInActive(rTheHeart);
+        waitForCondition(bDone);
+        Scene.MakeActive(rBrokenBooth);
+        Geom.sendScriptCommand(rSergei, "SergeiFreaks");
+        SwitchState(RunLevel);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_End:
+            {
+                bDone = 1;
+                ParentHandler();
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state PlaySergeiLoosesItCS()
+    {
+        bool bDone;
+        bDone = 0;
+        Geom.sendCommand_r(rTheHeartNoShotCS, "CutSequence_start", rThis);
+        Scene.makeInActive(rConfessionBooth);
+        waitForCondition(bDone);
+        Scene.MakeActive(rBrokenBooth);
+        Geom.sendScriptCommand(rSergei, "SergeiFreaks");
+        SwitchState(RunLevel);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_End:
+            {
+                bDone = 1;
+                ParentHandler();
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CharacterKilled:
+        {
+            rVictim = ev.Victim;
+            sVictim = Scene.NameForParentObject(rVictim);
+            if (Bool(sVictim.contains("Sergei")))
+            {
+                CompleteObjective(2);
+                bSergeiDead = 1;
+                StopCurrent();
+                ResetPlayback();
+                SwitchState(PlaySergeiGetsItCS);
+            } else {
+                if (eagerAnd(!bCalledToChurch, (!sVictim.contains("MG") || !sVictim.contains("CY"))))
+                {
+                    iChurchCount++;
+                    if (iChurchCount >= 7)
+                    {
+                        bCalledToChurch = 1;
+                        SwitchState(callToChurch);
+                    }
+                }
+                iBodyguardsKilled++;
+                if (iBodyguardsKilled == iNumBodyguards)
+                {
+                    CompleteObjective(1);
+                    Geom.sendScriptCommand(rSergei, "AllDead");
+                }
+            }
+        }
+        CheckInsideEnter:
+        {
+            Geom.SendCommand(rDoor1, "MSG_UNLOCKDOOR");
+            Geom.SendCommand(rDoor2, "MSG_UNLOCKDOOR");
+            Geom.SendCommand(rDoor3, "MSG_UNLOCKDOOR");
+            Geom.SendCommand(rDoor4, "MSG_UNLOCKDOOR");
+            Geom.SendCommand(rDoor5, "MSG_UNLOCKDOOR");
+        }
+        CheckInsideLeave:
+        {
+            Geom.SendCommand(rDoor1, "MSG_LOCKDOOR");
+            Geom.SendCommand(rDoor2, "MSG_LOCKDOOR");
+            Geom.SendCommand(rDoor3, "MSG_LOCKDOOR");
+            Geom.SendCommand(rDoor4, "MSG_LOCKDOOR");
+            Geom.SendCommand(rDoor5, "MSG_LOCKDOOR");
+        }
+        ShotTheHeart:
+        {
+            SwitchState(PlayTheHeartCS);
+        }
+        SergeiLoosesIt:
+        {
+            SwitchState(PlaySergeiLoosesItCS);
+        }
+        SubtitlesClear:
+        {
+            MissionEngine.print("SubtitlesClear!!!");
+            Dialog.RemoveText();
+        }
+        MSG_SOUNDNOTIFYSTOPPED:
+        {
+            if (!bSergeiDead)
+            {
+                InheritedHandler();
+            }
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

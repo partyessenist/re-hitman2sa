@@ -1,0 +1,220 @@
+InEvent GoToChurch {}
+
+Script Sniper extends Guard8_1
+{
+    NativeImport
+    {
+        SceneRef SniperLookPosition;
+        SceneRef rChurchPos;
+        SceneRef rGardenSpawn;
+    }
+
+    float fUnused684;
+    SceneRef rWatch;
+    bool bStarted;
+
+    constructor()
+    {
+        fUnused684 = 1000000.0;
+        rWatch = SniperLookPosition;
+        bStarted = 0;
+        bBusy = 1;
+        SetStartState(Startup);
+    }
+
+    function OnAttackTarget()
+    {
+        if (!bStarted)
+        {
+            bStarted = 1;
+            PushGoal(1010, 2, rNoTarget);
+            ProcessGoal();
+        }
+    }
+
+    function HandleSniperGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 1:
+            {
+                SwitchState(StandGuard);
+            }
+            case 2:
+            {
+                SwitchState(AimForHitman);
+            }
+            case 3:
+            {
+                SwitchState(ShootHitman);
+            }
+            case 4:
+            {
+                SwitchState(LookForHitmanTense);
+            }
+            case 5:
+            {
+                SwitchState(RunToChurch);
+            }
+            case 6:
+            {
+                SwitchState(StayInChurch);
+            }
+            default:
+            {
+                HandleGuardGoal(goal, target);
+            }
+        }
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        HandleSniperGoal(goal, target);
+    }
+
+    state Startup()
+    {
+        drawWeapon();
+        PushGoalNow(300, 1, rNoTarget);
+        ProcessGoal();
+    }
+
+    state StandGuard()
+    {
+        if ((TrackLinkObj.GetDistanceToObject(rStart) > 50.0))
+        {
+            WalkToRefLocationWait(rStart);
+        }
+        LockAim(rWatch);
+        Actor.LookAt(rWatch);
+        StandWatch(5);
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround:
+            {
+            }
+            Thread_TooClose:
+            {
+            }
+            Msg_Sound_FootStep:
+            {
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state AimForHitman()
+    {
+        Actor.LookAt(iRefHitman);
+        LockAim(iRefHitman);
+        Sleep(1.5);
+        if ((TrackLinkObj.IsAimingAtTarget(rTarget) && bHitmanVisible))
+        {
+            PushGoalNow(1009, 3, rNoTarget);
+        } else {
+            PushGoalNow(1009, 4, rNoTarget);
+        }
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround:
+            {
+            }
+            Thread_TooClose:
+            {
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state ShootHitman()
+    {
+        int iShots;
+        if (!bHitmanVisible)
+        {
+            PushGoalNow(1009, 4, rNoTarget);
+            FinishGoal();
+        }
+        iShots = Int(((Engine.random() * 5.0) + 2.0));
+        fireshot();
+        Sleep(1.0);
+        fireshot();
+        iShots--;
+        if (iShots == 0)
+        {
+            FinishGoal();
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround:
+            {
+            }
+            Thread_TooClose:
+            {
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state LookForHitmanTense()
+    {
+        TryWalkLeftOrRight();
+        Sleep(2.0);
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround:
+            {
+            }
+            Thread_TooClose:
+            {
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state RunToChurch()
+    {
+        LockAim(rNoTarget);
+        Actor.LookAt(rNoTarget);
+        Scene.CopyObjectPosDir(iRefThis, rGardenSpawn);
+        RunToRefLocationWait(rChurchPos);
+        PushGoal(300, 6, rNoTarget);
+        FinishGoal();
+    }
+
+    state StayInChurch()
+    {
+        AlertLookout_var();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        GoToChurch:
+        {
+            PopGoal();
+            PushGoal(1000, 5, rNoTarget);
+            ProcessGoal();
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

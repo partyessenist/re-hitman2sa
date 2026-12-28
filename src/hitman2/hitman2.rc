@@ -1,0 +1,39 @@
+// The executable has Danish version information and a neutral Unicode string table.
+LANGUAGE 6, 1
+1 VERSIONINFO
+ FILEVERSION 1,0,0,271
+ PRODUCTVERSION 1,0,0,271
+ FILEFLAGSMASK 0x3fL
+ FILEFLAGS 0
+ FILEOS 0x40004L
+ FILETYPE 0
+ FILESUBTYPE 0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "000004b0"
+        BEGIN
+            VALUE "Comments", ""
+            VALUE "CompanyName", "IO Interactive\0"
+            VALUE "FileDescription", ""
+            VALUE "FileVersion", "1, 0, 0, 271\0"
+            VALUE "InternalName", ""
+            VALUE "LegalCopyright", "Copyright \251 2002\0"
+            VALUE "LegalTrademarks", ""
+            VALUE "OriginalFilename", "Hitman2.exe\0"
+            VALUE "PrivateBuild", ""
+            VALUE "ProductName", "Hitman 2: Silent Assassin\0"
+            VALUE "ProductVersion", "1, 0, 0, 271\0"
+            VALUE "SpecialBuild", ""
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x0000, 1200
+    END
+END
+
+#ifdef REH2_ORIGINAL_ICON
+LANGUAGE 9, 1
+104 ICON DISCARDABLE "Hitman2.ico"
+#endif

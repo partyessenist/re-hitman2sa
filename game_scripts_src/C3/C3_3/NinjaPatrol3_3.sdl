@@ -1,0 +1,81 @@
+Script NinjaPatrol3_3 extends PatrolGuard
+{
+    // One four-byte cell precedes the animation handle and has no local uses.
+    int iUnused;
+    int aStandFreezing;
+
+    constructor()
+    {
+        aStandFreezing = TrackLinkObj.getAnimHandle("Stand_Freezing");
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        Actor.ReplaceMove("Walk", "Forward", aPatrolRelaxed);
+        Link.SetFootWear("None");
+        PlayAnim(aStandRelaxedMan);
+        SetStartState(Patrol);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit == "SoldierNinjaInside_01_HMas")
+        {
+            fRecognitionRadius = 150.0;
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        else if (sSuit == "SoldierNinjaOutside_01_HMas")
+        {
+            fRecognitionRadius = 150.0;
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function OnWake()
+    {
+        m_Arbiter.BroadcastMessage(iRefThis, "EnterAlarmState");
+    }
+
+    function OnBodySearchFinished()
+    {
+        m_Arbiter.BroadcastMessage(iRefThis, "EnterAlarmState");
+        PushGoal(200, 1, rNoTarget);
+    }
+
+    function ChooseWaitingAnim()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.3: { PlayAnimLoop(aStandFreezing); }
+            upto 0.5: { PlayAnimLoop(aStandRelaxedMan); }
+            upto 1.0:
+            {
+                PlayAnimWait(aLookAround);
+                PlayAnimLoop(aStandRelaxedMan);
+            }
+        }
+    }
+
+    function WaitAtPatrolPoint()
+    {
+        ChooseWaitingAnim();
+        Sleep(WaitTime);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        MSG_ATTACHINGBOMB:
+        {
+            if (bHitmanVisible)
+            {
+                NewTarget(iRefHitman);
+                SwitchState(AttackTarget);
+            }
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

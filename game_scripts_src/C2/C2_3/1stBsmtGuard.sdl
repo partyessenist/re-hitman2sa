@@ -1,0 +1,118 @@
+InEvent CheckExitPoint {}
+InEvent TimeIsUp {}
+
+Script _1stBsmtGuard extends KGBHQGuard
+{
+    NativeImport
+    {
+        SceneRef rCheckpoint1, rCheckpoint2;
+        float fTimeCheckpoint = 0.0;
+    }
+
+    bool bRejectSuit;
+
+    constructor()
+    {
+        bRejectSuit = 0;
+        SetStartState(Startup);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (eagerAnd(!bRejectSuit, sSuit.contains("Officer") || sSuit.contains("Soldier")))
+        {
+            fRecognitionRadius = Float(iValue320);
+            fXenophobia = 0.0;
+            fTrespassAnnoyance = 0.0;
+            fSuitFamiliarity = 1.0;
+            fRunAnnoyance = 0.5;
+            fProximityAnnoyance = 0.5;
+            return 1;
+        }
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function HandleCheckpointGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 20: { SwitchAbsDerivedState(ExamineCheckpoint1); }
+            case 21: { SwitchAbsDerivedState(ExamineCheckpoint2); }
+            case 22: { SwitchAbsDerivedState(WaitForGo); }
+            default: { StartHeadquartersGoal(iGoal, rTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        HandleCheckpointGoal(iGoal, rTarget);
+    }
+
+    function StartCheckpointTimer()
+    {
+        Fork(threadTimer);
+    }
+
+    state Startup()
+    {
+        PushGoalNow(100, 500, rNoTarget);
+        ProcessGoal();
+    }
+
+    state threadTimer()
+    {
+        Sleep(fTimeCheckpoint);
+        Geom.sendScriptCommand(iRefThis, "TimeIsUp");
+        Terminate();
+    }
+
+    state ExamineCheckpoint1()
+    {
+        RunToRefLocationWait(rCheckpoint1);
+        PlayAnimWait(aHeadset);
+        PlayAnimWait(aGrumble);
+        PopGoal();
+        PushGoalNow(400, 21, rNoTarget);
+    }
+
+    state ExamineCheckpoint2()
+    {
+        RunToRefLocationWait(rCheckpoint2);
+        PlayAnimWait(aHeadset);
+        PlayAnimWait(aGrumble);
+        FinishGoal();
+    }
+
+    state WaitForGo()
+    {
+        AlertLookout();
+
+        HandleEvent(InEvent ev)
+        {
+            TimeIsUp:
+            {
+                PopGoal();
+                PushGoalNow(400, 20, rNoTarget);
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckExitPoint:
+        {
+            if (fTimeCheckpoint > 0.0)
+            {
+                StartCheckpointTimer();
+                PushGoalNow(500, 22, rNoTarget);
+            }
+            else
+                PushGoalNow(500, 20, rNoTarget);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

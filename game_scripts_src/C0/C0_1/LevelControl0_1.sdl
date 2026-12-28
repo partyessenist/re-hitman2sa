@@ -1,0 +1,525 @@
+InEvent NeverHappens {}
+InEvent Trigger_Vittorio_Dialog {}
+InEvent findParcel {}
+InEvent GetWeaponBoxEntered {}
+InEvent ConfessionBoxEntered {}
+InEvent VittorioAbduction2 {}
+InEvent PidgeonShot {}
+InEvent vittorioDone {}
+InEvent LeaveMonastery {}
+InEvent openDoorDialog {}
+InEvent VittorioInBox {}
+InEvent ConfessionBoxLeft {}
+InEvent CutSequence_Cancel {}
+
+Script LevelControl0_1 extends LevelControlBase
+{
+    NativeImport
+    {
+        SceneRef CutMeetingVittorio;
+        SceneRef CutVittorioAbduction;
+        SceneRef CutFindParcel;
+        SceneRef Parcel;
+        SceneRef CutGetWeapons;
+        SceneRef CutConfession;
+        SceneRef abductCutGrp;
+        SceneRef rParcelIcon;
+        SceneRef rGetWeaponIcon;
+        SceneRef rToolShedIcon;
+        SceneRef rConfessionIcon1;
+        SceneRef rConfessionIcon2;
+        SceneRef rVittorio;
+        SceneRef rChurchBell;
+        SoundRef churchBellSound;
+        SceneRef rHitman;
+        SceneRef rHardBaller;
+        SceneRef hitmanSkin;
+        SceneRef gardenerSkin;
+        SceneRef lapTop;
+        SceneRef rTrainingController;
+        SceneRef rBellSound;
+    }
+
+    int iBell;
+    SceneRef rThis;
+    bool bAbducted, bParcel, bWeapons, bConfessed, bVittorioDone, bWeaponsDone, bDoorDialog, bVittorioInside, bHitmanInside, bAdvice, bDiana, bMet;
+    int iPidgeons;
+    float fBellTime;
+    bool bCutScene, bUnused6C4, bCancelled, bTrainingDialog;
+    float fDuration;
+
+    constructor()
+    {
+        bAbducted = 0;
+        bParcel = 0;
+        bWeapons = 0;
+        bConfessed = 0;
+        bVittorioDone = 0;
+        bWeaponsDone = 0;
+        bDoorDialog = 0;
+        bVittorioInside = 0;
+        bHitmanInside = 0;
+        bAdvice = 0;
+        bDiana = 0;
+        bMet = 0;
+        iPidgeons = 0;
+        fBellTime = 100000.0;
+        bCutScene = 0;
+        bUnused6C4 = 0;
+        bCancelled = 0;
+        Scene.makeInActive(lapTop);
+        Scene.makeInActive(Parcel);
+        rThis = Geom.GetSceneRef();
+        Geom.sendCommand_r(rThis, "SetSkin", gardenerSkin);
+        SetStartState(idle);
+    }
+
+    function PlayLine(String text)
+    {
+        bTrainingDialog = Scene.getSceneBool("TCDialogrunning");
+        while (bTrainingDialog)
+        {
+            Sleep(0.5);
+            bTrainingDialog = Scene.getSceneBool("TCDialogrunning");
+        }
+        fDuration = Dialog.ShowText(text);
+        WaitForDialog();
+        Dialog.RemoveText();
+    }
+
+    function StartBells()
+    {
+        Fork(Bells);
+    }
+
+    function StartCustomMusic()
+    {
+        Fork(CustomMusic);
+    }
+
+    state DianaDialog()
+    {
+        bDiana = 1;
+        Scene.setSceneBool("LCDialogrunning", 1);
+        if (bCutScene)
+        {
+            PlayLine("/C0-1/Hitman/Dialogue/With_Diana/1a");
+        }
+        if (bCutScene)
+        {
+            PlayLine("/C0-1/Hitman/Dialogue/With_Diana/2b");
+        }
+        if (bCutScene)
+        {
+            PlayLine("/C0-1/Hitman/Dialogue/With_Diana/3a");
+        }
+        if (bCutScene)
+        {
+            PlayLine("/C0-1/Hitman/Dialogue/With_Diana/4b");
+        }
+        if (bCutScene)
+        {
+            PlayLine("/C0-1/Hitman/Dialogue/With_Diana/5b");
+        }
+        if (bCutScene)
+        {
+            PlayLine("/C0-1/Hitman/Dialogue/With_Diana/6a");
+        }
+        if (bCutScene)
+        {
+            PlayLine("/C0-1/Hitman/Dialogue/With_Diana/7b");
+        }
+        if (bCutScene)
+        {
+            PlayLine("/C0-1/Hitman/Dialogue/With_Diana/8a");
+        }
+        if (bCutScene)
+        {
+            PlayLine("/C0-1/Hitman/Dialogue/With_Diana/9b");
+        }
+        if (bCutScene)
+        {
+            PlayLine("/C0-1/Hitman/Dialogue/With_Diana/10a");
+        }
+        if (bCutScene)
+        {
+            PlayLine("/C0-1/Hitman/Dialogue/With_Diana/11b");
+        }
+        if (bCutScene)
+        {
+            PlayLine("/C0-1/Hitman/Dialogue/With_Diana/12a");
+        }
+        if (bCutScene)
+        {
+            PlayLine("/C0-1/Hitman/Dialogue/With_Diana/13b");
+        }
+        Scene.setSceneBool("LCDialogrunning", 0);
+        bDiana = 0;
+        Terminate();
+    }
+
+    state confession()
+    {
+        ChangeMode(iAmbientMode);
+        bCutScene = 1;
+        bCancelled = 0;
+        Geom.sendCommand_r(CutConfession, "CutSequence_start", rThis);
+        bConfessed = 1;
+        Scene.setSceneBool("LCDialogrunning", 1);
+        if (bCutScene) {}
+        if (bCutScene) {}
+        if (bCutScene) {}
+        if (bCutScene) {}
+        if (bCutScene) {}
+        if (bCutScene) {}
+        if (bCutScene) {}
+        if (bCutScene) {}
+        if (bCutScene) {}
+        if (bCutScene) {}
+        if (bCutScene) {}
+        if (bCutScene) {}
+        if (bCutScene) {}
+        WaitForEvent(CutSequence_End);
+        Geom.SendCommand_i(rConfessionIcon1, "ShowMapIcon", 0);
+        Geom.SendCommand_i(rConfessionIcon2, "ShowMapIcon", 0);
+        Scene.setSceneBool("LCDialogrunning", 0);
+        Geom.sendScriptCommand(rVittorio, "confessionDone");
+        ChangeVolume(50.0, 0.5);
+        Sleep(1.0);
+        SwitchState(idle);
+    }
+
+    state vittorioMeeting()
+    {
+        bCutScene = 1;
+        bCancelled = 0;
+        Geom.sendCommand_r(CutMeetingVittorio, "CutSequence_start", rThis);
+        Scene.setSceneBool("LCDialogrunning", 1);
+        if (bCutScene) {}
+        if (bCutScene) {}
+        if (bCutScene) {}
+        Scene.setSceneBool("LCDialogrunning", 0);
+        waitForCondition(!bCutScene);
+        Sleep(1.0);
+        Geom.sendCommand(rVittorio, "GoToChurch");
+        SwitchState(idle);
+    }
+
+    state findingRansomNote()
+    {
+        SceneRef rUI;
+        float fNextHint;
+        ChangeVolume(25.0, 1.0);
+        Scene.makeInActive(Parcel);
+        bParcel = 1;
+        bCutScene = 1;
+        bCancelled = 0;
+        Geom.SendCommand_i(rGetWeaponIcon, "ShowMapIcon", 1);
+        Geom.SendCommand_i(rParcelIcon, "ShowMapIcon", 0);
+        Geom.sendCommand_r(CutFindParcel, "CutSequence_start", rThis);
+        waitForCondition(!bCutScene);
+        LevelControl.AddItemToHitman("CloseCombatKitchenKnife");
+        Scene.setSceneBool("LCDialogrunning", 1);
+        Sleep(2.0);
+        if (bCutScene) {}
+        Scene.setSceneBool("LCDialogrunning", 0);
+        if (!bCancelled)
+        {
+            Sleep(10.0);
+        }
+        QueueStop();
+        rUI = Scene.GetSceneRef("CUI");
+        Geom.SendCommand_s(rUI, "MSG_WRITESUBTITLE", String());
+        Sleep(10.0);
+        GUI.DisplayHint("C0-1/Diana/Hitman/Training_Triggers/Go_to_your_shed");
+        fNextHint = (Engine.getTime() + 60.0);
+        while (1)
+        {
+            if ((fNextHint < Engine.getTime()))
+            {
+                GUI.DisplayHint("C0-1/Diana/Hitman/Training_Triggers/Go_to_your_shed");
+                fNextHint = (Engine.getTime() + 60.0);
+            }
+            Sleep(1.0);
+        }
+        SwitchState(idle);
+    }
+
+    state retrieveWeapons()
+    {
+        SceneRef rUI;
+        Geom.SendCommand_i(rGetWeaponIcon, "ShowMapIcon", 0);
+        Geom.SendCommand_i(rToolShedIcon, "ShowMapIcon", 1);
+        ChangeMode(iPreActionMode);
+        bWeaponsDone = 0;
+        Geom.sendCommand_r(rThis, "GiveWeapon", rHardBaller);
+        LevelControl.AddItemToHitman("LockPick");
+        bParcel = 1;
+        bCutScene = 1;
+        bCancelled = 0;
+        Geom.sendCommand_r(CutGetWeapons, "CutSequence_start", rThis);
+        bWeapons = 1;
+        Scene.makeActive(lapTop);
+        Geom.sendCommand_r(rThis, "SetSkin", hitmanSkin);
+        Fork(DianaDialog);
+        waitForCondition(bWeaponsDone);
+        waitForCondition(!bDiana);
+        Sleep(2.0);
+        Geom.sendScriptCommand(rTrainingController, "Trigger_DianaSpeak");
+        bAdvice = 1;
+        Sleep(14.0);
+        SwitchState(idle);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_Cancel:
+            {
+                rUI = Scene.GetSceneRef("CUI");
+                Geom.SendCommand_s(rUI, "MSG_WRITESUBTITLE", String());
+                ParentHandler();
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state abductVittorio()
+    {
+        float fNextHint;
+        bCutScene = 1;
+        bCancelled = 0;
+        Geom.sendCommand_r(CutVittorioAbduction, "CutSequence_start", rThis);
+        bAbducted = 1;
+        Scene.setSceneBool("LCDialogrunning", 1);
+        if (bCutScene)
+        {
+            Sleep(2.0);
+        }
+        if (bCutScene)
+        {
+            Sleep(2.0);
+        }
+        if (bCutScene)
+        {
+            Sleep(2.0);
+        }
+        if (bCutScene)
+        {
+            Sleep(2.0);
+        }
+        Scene.setSceneBool("LCDialogrunning", 0);
+        waitForCondition(!bCutScene);
+        Geom.SendCommand_i(rParcelIcon, "ShowMapIcon", 1);
+        Geom.SendCommand_i(Scene.getParent(rVittorio), "ShowMapIcon", 0);
+        Dialog.RemoveText();
+        Scene.makeInActive(abductCutGrp);
+        Scene.makeActive(Parcel);
+        Sleep(2.0);
+        GUI.DisplayHint("C0-1/Diana/Hitman/Training_Triggers/find_the_parcel");
+        fNextHint = (Engine.getTime() + 60.0);
+        while (1)
+        {
+            if ((fNextHint < Engine.getTime()))
+            {
+                GUI.DisplayHint("C0-1/Diana/Hitman/Training_Triggers/find_the_parcel");
+                fNextHint = (Engine.getTime() + 60.0);
+            }
+            Sleep(1.0);
+        }
+        SwitchState(idle);
+    }
+
+    state intro()
+    {
+        Scene.setSceneBool("LCDialogrunning", 1);
+        PlayLine("/C0-1/Intro/CutSeq/VoiceOver/Tomato");
+        Scene.setSceneBool("LCDialogrunning", 0);
+    }
+
+    state Bells()
+    {
+        int i;
+        if ((Engine.getTime() > fBellTime))
+        {
+            i = 0;
+            while (i < 12)
+            {
+                iBell = Sound.Play3DSound(churchBellSound, rChurchBell);
+                Sleep(1.4);
+                i++;
+            }
+            Terminate();
+        }
+        Sleep(1.0);
+    }
+
+    state CustomMusic()
+    {
+        Sleep(10.0);
+        SetEntry(0, iCustomMode, iAction2, 0, 0, 1.0, 60.0, 2.0);
+        if (iMode != iCustomMode)
+        {
+            ChangeMode(iCustomMode);
+        } else {
+            RefreshMode();
+        }
+        Sleep(500.0);
+    }
+
+    state pidgeonDialog()
+    {
+        Scene.setSceneBool("LCDialogrunning", 1);
+        switch (iPidgeons)
+        {
+            case 1:
+            {
+                PlayLine("/C0-1/Diana/Hitman/Training_advice/3");
+            }
+            case 2:
+            {
+                PlayLine("/C0-1/Diana/Hitman/Training_advice/4");
+            }
+            case 3:
+            {
+                PlayLine("/C0-1/Diana/Hitman/Training_advice/5");
+            }
+            case 4:
+            {
+                PlayLine("/C0-1/Diana/Hitman/Training_advice/6");
+            }
+            case 5:
+            {
+                PlayLine("/C0-1/Diana/Hitman/Training_advice/7");
+            }
+        }
+        Scene.setSceneBool("LCDialogrunning", 1);
+        SwitchState(idle);
+    }
+
+    state idle()
+    {
+        Sleep(10.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Trigger_Vittorio_Dialog:
+        {
+            if (!bMet)
+            {
+                bMet = 1;
+                Geom.sendCommand(rTrainingController, "Trigger_Vittorio_Dialog");
+                SwitchState(vittorioMeeting);
+            }
+        }
+        findParcel:
+        {
+            if (eagerAnd(eagerAnd(!bParcel, bAbducted), bVittorioDone))
+            {
+                SwitchState(findingRansomNote);
+            }
+        }
+        GetWeaponBoxEntered:
+        {
+            if (eagerAnd(eagerAnd(eagerAnd(!bWeapons, bParcel), bAbducted), bVittorioDone))
+            {
+                SwitchState(retrieveWeapons);
+            }
+        }
+        ConfessionBoxEntered:
+        {
+            bHitmanInside = 1;
+            if (eagerAnd(eagerAnd(!bConfessed, bVittorioDone), bVittorioInside))
+            {
+                SwitchState(confession);
+            }
+        }
+        ConfessionBoxLeft:
+        {
+            if (bHitmanInside)
+            {
+                bHitmanInside = 0;
+            }
+        }
+        VittorioInBox:
+        {
+            bVittorioInside = 1;
+            Geom.SendCommand_i(rConfessionIcon1, "ShowMapIcon", 1);
+            Geom.SendCommand_i(rConfessionIcon2, "ShowMapIcon", 1);
+            if (eagerAnd(eagerAnd(!bConfessed, bVittorioDone), bHitmanInside))
+            {
+                SwitchState(confession);
+            } else {
+                GUI.DisplayHint("C0-1/Diana/Hitman/Training_Triggers/Time_For_Confession");
+            }
+        }
+        VittorioAbduction2:
+        {
+            if (eagerAnd(eagerAnd(!bAbducted, bConfessed), bVittorioDone))
+            {
+                SwitchState(abductVittorio);
+            }
+        }
+        PidgeonShot:
+        {
+            iPidgeons = (iPidgeons + 1);
+            if (bAdvice)
+            {
+                SwitchState(pidgeonDialog);
+            }
+        }
+        vittorioDone:
+        {
+            if (!bVittorioDone)
+            {
+                bVittorioDone = 1;
+                fBellTime = (Engine.getTime() + 70.0);
+                StartBells();
+            }
+        }
+        openDoorDialog:
+        {
+            if (eagerAnd((Engine.getTime() > fBellTime), !bDoorDialog))
+            {
+                bDoorDialog = 1;
+                SwitchState(idle);
+            }
+        }
+        CutSequence_End:
+        {
+            bCutScene = 0;
+            bWeaponsDone = 1;
+        }
+        CutSequence_Cancel:
+        {
+            bCancelled = 1;
+        }
+        MSG_SOUNDNOTIFYSTOPPED:
+        {
+            if (ev.Sound == iMalaySlowB)
+            {
+                ResetEntry();
+                bPlaying = 0;
+                iCurrentWave = 0;
+                bAllowFade = 1;
+                StartCustomMusic();
+            } else {
+                if (ev.Sound == iAction2)
+                {
+                    ResetEntry();
+                    bPlaying = 0;
+                    iCurrentWave = 0;
+                    bAllowFade = 1;
+                } else {
+                    InheritedHandler();
+                }
+            }
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

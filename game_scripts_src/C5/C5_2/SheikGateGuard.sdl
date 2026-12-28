@@ -1,0 +1,270 @@
+InEvent SheikLimoArrives {}
+InEvent talk { int iTurn; }
+
+Script SheikGateGuard extends afghanGuard
+{
+    NativeImport
+    {
+        SceneRef rPissPosition;
+        SceneRef rfriend;
+        SceneRef rGateDoor1;
+        SceneRef rGateDoor2;
+        ConditionList_If patrolPointList;
+    }
+
+    int aLookLeftRight, aGreeting, aPiss, aPissStop;
+    float fLastBreak, fBreakInterval, fGuardNow;
+    int iPointCount;
+    SceneRef rPatrolPoint;
+    float fTalkDistance, fTalkRoll, fListenRoll;
+
+    constructor()
+    {
+        aLookLeftRight = TrackLinkObj.getAnimHandle("UB_look_left_right");
+        aGreeting = TrackLinkObj.getAnimHandle("UB_Greeting03");
+        aPiss = TrackLinkObj.getAnimHandle("Piss");
+        aPissStop = TrackLinkObj.getAnimHandle("Piss_Stop");
+        fBreakInterval = 180.0;
+        fTalkDistance = 700.0;
+        fLastBreak = Engine.getTime();
+        iPointCount = patrolPointList.getCount();
+        if (rfriend == rNoTarget) {}
+        ReturnToGuardPoint();
+        iAlertMode = 0;
+        HolsterWeapon();
+        fGuardStart = Engine.getTime();
+    }
+
+    function PatrolAtPoint()
+    {
+        PlayAnimWait(aTurn90Left);
+        PlayAnimWait(aPatrolRelaxed);
+        PlayAnimWait(aPatrolRelaxedTurn180);
+        PlayAnimWait(aPatrolRelaxed);
+        PlayAnimWait(aPatrolRelaxedTurn180);
+        PlayAnimWait(aTurn90Right);
+    }
+
+    function PlayTalking()
+    {
+        fTalkRoll = Engine.random();
+        switchDist (fTalkRoll)
+        {
+            upto 0.25:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking01);
+                fTalkRoll = Engine.random() * 10.0;
+                Sleep(fTalkRoll);
+            }
+            upto 0.5:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking02);
+                fTalkRoll = Engine.random() * 10.0;
+                Sleep(fTalkRoll);
+            }
+            upto 0.75:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking03);
+                fTalkRoll = Engine.random() * 10.0;
+                Sleep(fTalkRoll);
+            }
+            upto 1.0:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking04);
+                fTalkRoll = Engine.random() * 10.0;
+                Sleep(fTalkRoll);
+            }
+        }
+    }
+
+    function PlayListening()
+    {
+        fListenRoll = Engine.random();
+        switchDist (fListenRoll)
+        {
+            upto 0.33:
+            {
+                TrackLinkObj.PlayAnimLoop(aListening01);
+                fListenRoll = Engine.random() * 10.0;
+                Sleep(fListenRoll);
+            }
+            upto 0.66:
+            {
+                TrackLinkObj.PlayAnimLoop(aListening02);
+                fListenRoll = Engine.random() * 10.0;
+                Sleep(fListenRoll);
+            }
+            upto 1.0:
+            {
+                TrackLinkObj.PlayAnimLoop(aListening04);
+                fListenRoll = Engine.random() * 10.0;
+                Sleep(fListenRoll);
+            }
+        }
+    }
+
+    function WaitForReply()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.3: { PlayAnimLoop(aStandRelaxedMan); }
+            upto 0.6: { PlayAnimLoop(aGrumble); }
+            upto 0.9: { PlayAnimLoop(aYawn); }
+            upto 1.0:
+            {
+                if (Bool(!TrackLinkObj.PlayAnimLoop(aStandTenseArmed)))
+                    PlayAnimLoop(aLookLeftRight);
+            }
+        }
+        Sleep(Engine.random() * 5.0 + 2.0);
+    }
+
+    state normal()
+    {
+        if (!bGuardingRifle)
+            SwitchState(preGuard);
+        else
+            SwitchState(GuardRiffle);
+    }
+
+    state preGuard()
+    {
+        ReturnToGuardPoint();
+        iAlertMode = 0;
+        HolsterWeapon();
+        fGuardStart = Engine.getTime();
+        SwitchState(Guard);
+    }
+
+    state Guard()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.1:
+            {
+                fGuardNow = Engine.getTime();
+                if (fGuardNow - fLastBreak > fBreakInterval)
+                {
+                    fLastBreak = fGuardNow;
+                    SwitchState(goForAPiss);
+                }
+            }
+            upto 0.2: { SwitchState(goToRandomPatrolPoint); }
+            upto 0.3:
+            {
+                if (eagerAnd(rfriend != rNoTarget, !LevelControl.isDeadBody(rfriend)))
+                    SwitchState(initiateTalkToFriend);
+            }
+            upto 1.0: { RelaxedLookout(); }
+        }
+    }
+
+    state saluteLimo()
+    {
+        RunToRefLocationWait(GuardPoint);
+        PlayAnimWait(aGreeting);
+        Sleep(5.0);
+        SwitchAbsDerivedState(Guard);
+    }
+
+    state initiateTalkToFriend()
+    {
+        float fDistance;
+
+        fDistance = TrackLinkObj.GetDistanceToObject(rfriend);
+        if (TrackLinkObj.GetDistanceToObject(rfriend) < fTalkDistance)
+        {
+            FaceObject(rfriend);
+            TrackLinkObj.sendScriptCommand_i(rfriend, "talk", 0);
+            TrackLinkObj.setStopDistance(1.5);
+            WalkToRefLocationWait(rfriend);
+            SwitchState(talkToFriend);
+        }
+        SwitchState(Guard);
+    }
+
+    state waitForFriend()
+    {
+        FaceObject(rfriend);
+        WaitForReply();
+    }
+
+    state talkToFriend()
+    {
+        FaceObject(rfriend);
+        PlayTalking();
+        switchDist (Engine.random())
+        {
+            upto 0.8:
+            {
+                TrackLinkObj.sendScriptCommand_i(rfriend, "talk", 1);
+                SwitchState(listenToFriend);
+            }
+            upto 1.0:
+            {
+                TrackLinkObj.sendScriptCommand_i(rfriend, "talk", 2);
+                SwitchState(endTalk);
+            }
+        }
+    }
+
+    state listenToFriend()
+    {
+        FaceObject(rfriend);
+        PlayListening();
+    }
+
+    state endTalk()
+    {
+        WalkToRefLocationWait(GuardPoint);
+        SwitchState(Guard);
+    }
+
+    state goForAPiss()
+    {
+        WalkToRefLocationWait(rPissPosition);
+        PlayAnimWait(aPiss);
+        Sleep(10.0);
+        PlayAnimWait(aPissStop);
+        WalkToRefLocationWait(GuardPoint);
+        SwitchState(Guard);
+    }
+
+    state goToRandomPatrolPoint()
+    {
+        int iPoint;
+
+        iPoint = Int(Engine.random() * Float(iPointCount));
+        rPatrolPoint = patrolPointList.getRefNr(iPoint);
+        WalkToRefLocationWait(rPatrolPoint);
+        PatrolAtPoint();
+        switchDist (Engine.random())
+        {
+            upto 0.3: { SwitchState(goToRandomPatrolPoint); }
+            upto 1.0: { WalkToRefLocationWait(GuardPoint); }
+        }
+        SwitchState(Guard);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        SheikLimoArrives:
+        {
+            Geom.SendCommand_r(rGateDoor1, "MSG_UNLOCKDOOR", iRefThis);
+            Geom.SendCommand_r(rGateDoor2, "MSG_UNLOCKDOOR", iRefThis);
+            Geom.SendCommand_r(rGateDoor1, "DoorOpen", iRefThis);
+            Geom.SendCommand_r(rGateDoor2, "DoorOpen", iRefThis);
+            SwitchState(saluteLimo);
+        }
+        talk:
+        {
+            switch (ev.iTurn)
+            {
+                case 0: { SwitchState(waitForFriend); }
+                case 1: { SwitchState(talkToFriend); }
+                case 2: { SwitchState(endTalk); }
+            }
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

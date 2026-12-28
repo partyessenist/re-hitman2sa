@@ -1,0 +1,156 @@
+Script afghanGuard extends Guard2
+{
+    NativeImport
+    {
+        ConditionList_If houseRoofPosList;
+        ConditionList_If moskeRoofPosList;
+    }
+
+    bool bGuardingRifle;
+    SceneRef rRifle;
+    float fGuardTextDuration;
+    int iRoofPointCount;
+    String sObjectName;
+    SceneRef rRifleOwner;
+    String sShotSourceParent;
+
+    constructor()
+    {
+        bGuardingRifle = 0;
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit == "ArmySheikSoldier_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue320);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        if (sSuit == "RegularAfghanmales_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue250);
+            fSuitFamiliarity = 0.0;
+            return 0;
+        }
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function ShowTextAndWait(String sText)
+    {
+        fGuardTextDuration = Dialog.ShowText(sText);
+        WaitUntilTextHidden();
+        Dialog.RemoveText();
+    }
+
+    function PlayAttackLine()
+    {
+        switchDist (Engine.random() * 20.0)
+        {
+            upto 1.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/1", iRefThis, 100.0, 1.5); }
+            upto 2.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/2", iRefThis, 100.0, 1.5); }
+            upto 3.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/3", iRefThis, 100.0, 1.5); }
+            upto 4.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/4", iRefThis, 100.0, 1.5); }
+            upto 5.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/5", iRefThis, 100.0, 1.5); }
+            upto 6.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/6", iRefThis, 100.0, 1.5); }
+            upto 7.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/7", iRefThis, 100.0, 1.5); }
+            upto 8.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/8", iRefThis, 100.0, 1.5); }
+            upto 9.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/9", iRefThis, 100.0, 1.5); }
+            upto 10.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/10", iRefThis, 100.0, 1.5); }
+            upto 20.0: {}
+        }
+    }
+
+    function OnAttackTarget()
+    {
+        bGuardingRifle = 0;
+        Fork(attackdialog);
+    }
+
+    function int PickShotSource(int iRoof)
+    {
+        if (iRoof == -1)
+            return tLastSound.rSource;
+        if (iRoof == 1)
+        {
+            iRoofPointCount = houseRoofPosList.getCount();
+            return houseRoofPosList.getRefnr(Int(Engine.random() * Float(iRoofPointCount)));
+        }
+        else
+        {
+            iRoofPointCount = moskeRoofPosList.getCount();
+            return moskeRoofPosList.getRefnr(Int(Engine.random() * Float(iRoofPointCount)));
+        }
+    }
+
+    state normal()
+    {
+        if (!bGuardingRifle)
+            PushGoalNow(0, 500, rNoTarget);
+        else
+            SwitchState(GuardRiffle);
+    }
+
+    state attackdialog()
+    {
+        PlayAttackLine();
+        Terminate();
+    }
+
+    state GuardRiffle()
+    {
+        Actor.setStopDistance(1.5);
+        WalkToRefLocationWait(rRifle);
+        TurnToObject(rRifle, 0);
+        LookAt(rNoTarget);
+        while (1)
+            ScaredLookout();
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround: {}
+            Msg_Sound_FootStep: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ObjectVisible:
+        {
+            sObjectName = Scene.NameForObject(ev.rObject);
+            if (sObjectName.contains("Barret") && !bGuardingRifle)
+            {
+                rRifleOwner = Item.GetOwner(ev.rObject);
+                if (rRifleOwner != iRefHitman)
+                {
+                    bGuardingRifle = 1;
+                    iAlertMode = 2;
+                    rRifle = ev.rObject;
+                    GUI.DisplayInfo("AllLevels/Info/GuardSpotBarret");
+                    SwitchState(GuardRiffle);
+                }
+            }
+            else
+                InheritedHandler();
+        }
+        Msg_Sound_Shot:
+        {
+            sShotSourceParent = Scene.NameForParentObject(ev.rSource);
+            if (Bool(sShotSourceParent.contains("Jeep2")))
+                InheritedHandler(HANDLED);
+
+            if (eagerAnd(eagerAnd(eagerAnd(ev.rSource == iRefHitman, ev.PosY > 500.0),
+                                  iAlertMode == 0), Engine.random() > 0.4))
+            {
+                tLastSound = EventAs("SoundInfo");
+                tLastSound.rSource = PickShotSource(Scene.GetSceneInt("HitmanRoofPos"));
+                InvestigateCreepySound();
+                InheritedHandler(HANDLED);
+            }
+            InheritedHandler();
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

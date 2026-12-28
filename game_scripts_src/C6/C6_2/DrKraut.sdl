@@ -1,0 +1,489 @@
+InEvent WaterPoisoned {}
+InEvent StopSalesPitch {}
+InEvent ArriveCSFinished {}
+
+Script DrKraut extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef rWindow1;
+        SceneRef rWindow2;
+        SceneRef rWindow3;
+        SceneRef rDeskChair;
+        SceneRef rDeskStand;
+        SceneRef rWaterGlass;
+        SceneRef rConsultingPatient;
+        SceneRef rChairRef;
+        SceneRef rAfterCutPos;
+    }
+
+    int aCheckWatch, aSitRelaxed, aPutLeft, aSit, aRise, aGreet, aDrink;
+    int iUnusedA;
+    bool bWaterPoisoned, m_bHitmanInOffice;
+    int iUnusedB;
+    bool bStopPitch, bPitchStarted, bLastLine, bSeekingHelp;
+    Vector tUnused;
+    int iHelpCount;
+    SceneRef rLevelControl;
+    int iIdleCount;
+    float fLineDuration;
+    bool bLineDone;
+    String sHitmanSuit;
+
+    constructor()
+    {
+        aCheckWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        aSitRelaxed = TrackLinkObj.getAnimHandle("Sit_relaxed");
+        aPutLeft = TrackLinkObj.getAnimHandle("UB_Put_Item_Left");
+        aSit = TrackLinkObj.getAnimHandle("Sit_On_Chair_Left");
+        aRise = TrackLinkObj.getAnimHandle("Get_Up_Chair_Left");
+        aGreet = TrackLinkObj.getAnimHandle("UB_Greeting01");
+        aDrink = TrackLinkObj.getAnimHandle("Ub_Drink_Champagne");
+        iUnusedA = 0;
+        bWaterPoisoned = 0;
+        m_bHitmanInOffice = 0;
+        iUnusedB = 0;
+        bStopPitch = 0;
+        bPitchStarted = 0;
+        bLastLine = 0;
+        bSeekingHelp = 0;
+        iHelpCount = 0;
+        iDNACode = 0;
+        rLevelControl = Scene.GetSceneRef("LevelControl");
+        SetStartState(Startup);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        fRecognitionRadius = 50.0;
+        if (Bool(sSuit.contains("BodyGuard")))
+        {
+            fRecognitionRadius = 100.0;
+            fXenophobia = 0.0;
+            fSuitFamiliarity = 1.0;
+            fProximityAnnoyance = 0.0;
+            fTrespassAnnoyance = 0.0;
+            return 1;
+        }
+        else if (Bool(sSuit.contains("Patient")))
+        {
+            if (IsArmedThreat(iRefHitman))
+            {
+                fRecognitionRadius = Float(iValue600);
+                fSuitFamiliarity = 0.0;
+                return 0;
+            }
+            fRecognitionRadius = 100.0;
+            fXenophobia = 0.0;
+            fSuitFamiliarity = 1.0;
+            fProximityAnnoyance = 0.0;
+            fTrespassAnnoyance = 0.0;
+            return 1;
+        }
+        else
+        {
+            fSuitFamiliarity = 0.0;
+            fXenophobia = 1.0;
+            fTrespassAnnoyance = 1.0;
+            return 0;
+        }
+    }
+
+    function OnDeathCleanup()
+    {
+        bStopPitch = 1;
+        Dialog.RemoveText();
+        Actor.sendScriptCommand(rConsultingPatient, "KampradDead");
+        TrackLinkObj.SlipRightHandItem();
+    }
+
+    function BeforeExternalAnimation()
+    {
+        bStopPitch = 1;
+        Dialog.RemoveText();
+    }
+
+    function OnReachedHelpLocation()
+    {
+        if (iHelpCount > 2)
+        {
+            iHelpCount = 0;
+            bSeekingHelp = 0;
+            SwitchState(Normal);
+        }
+        else
+            iHelpCount++;
+    }
+
+    function OnRunToHelpLocation()
+    {
+        Dialog.RemoveText();
+        bSeekingHelp = 1;
+        TrackLinkObj.EraseGoal(1);
+        TrackLinkObj.EraseGoal(2);
+        TrackLinkObj.EraseGoal(3);
+        TrackLinkObj.EraseGoal(4);
+        TrackLinkObj.EraseGoal(5);
+        TrackLinkObj.EraseGoal(6);
+        TrackLinkObj.EraseGoal(7);
+        TrackLinkObj.EraseGoal(8);
+        PlayAnim(aStandRelaxedMan);
+        Sleep(0.2);
+    }
+
+    function OnRunToSafeLocation()
+    {
+        Dialog.RemoveText();
+        bSeekingHelp = 1;
+        TrackLinkObj.EraseGoal(1);
+        TrackLinkObj.EraseGoal(2);
+        TrackLinkObj.EraseGoal(3);
+        TrackLinkObj.EraseGoal(4);
+        TrackLinkObj.EraseGoal(5);
+        TrackLinkObj.EraseGoal(6);
+        TrackLinkObj.EraseGoal(7);
+        TrackLinkObj.EraseGoal(8);
+        PlayAnim(aStandRelaxedMan);
+        Sleep(0.2);
+    }
+
+    function int IsVisitor(String sSuit)
+    {
+        if (sSuit.contains("Patient") || sSuit.contains("BodyGuard"))
+            return 1;
+        return 0;
+    }
+
+    function IdleOnce()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.5: { PlayAnimWait(aStandRelaxedMan); }
+            upto 0.6: { PlayAnimWait(aCheckWatch); }
+            upto 0.7: { PlayAnimWait(aYawn); }
+            upto 0.8: { PlayAnimWait(aCough); }
+            upto 1.0: { PlayAnimWait(aLookAround); }
+        }
+    }
+
+    function IdleAtPoint()
+    {
+        iIdleCount = Int(Engine.random() * 3.0 + 1.0);
+        while (iIdleCount > 0)
+        {
+            IdleOnce();
+            iIdleCount--;
+        }
+    }
+
+    function TalkGesture()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.3: { PlayAnimWait(aTalking01); }
+            upto 0.6: { PlayAnimWait(aTalking02); }
+            upto 1.0: { PlayAnimWait(aTalking04); }
+        }
+    }
+
+    function SitAtDesk()
+    {
+        Scene.CopyObjectPosDir(iRefThis, rChairRef);
+        PlayAnimWait(aSitRelaxed);
+    }
+
+    function ShowLineAndWait(String sLine)
+    {
+        fLineDuration = Dialog.ShowText3D(sLine, iRefThis, 100.0, 1.5);
+        WaitUntilTextHidden();
+        Dialog.RemoveText();
+    }
+
+    function WaitForPitchLine()
+    {
+        bLineDone = 0;
+        while (eagerAnd(eagerAnd(!bLineDone, !bStopPitch), !bSeekingHelp))
+        {
+            Sleep(0.5);
+            bLineDone = Bool(!Dialog.IsShowingText());
+        }
+        if (eagerOr(bStopPitch, bSeekingHelp))
+        {
+            Dialog.RemoveText();
+            Geom.SendCommand_i(rLevelControl, "dialog_playing", 0);
+            Terminate();
+        }
+        Dialog.RemoveText();
+    }
+
+    function QueueDeskGoals()
+    {
+        PushGoal(305, 1, rNoTarget);
+        PushGoal(304, 2, rNoTarget);
+        PushGoal(303, 5, rNoTarget);
+    }
+
+    function QueueSalesGoals()
+    {
+        PushGoal(305, 4, rNoTarget);
+        PushGoal(304, 3, rNoTarget);
+        PushGoal(303, 6, rNoTarget);
+    }
+
+    function DispatchDoctorGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 1: { SwitchAbsDerivedState(GoToTable); }
+            case 2: { SwitchAbsDerivedState(SitDown); }
+            case 3: { SwitchAbsDerivedState(GetUp); }
+            case 4: { SwitchAbsDerivedState(GreetHitman); }
+            case 5: { SwitchAbsDerivedState(WaitForHitman); }
+            case 6: { SwitchAbsDerivedState(SalesSpeech); }
+            case 7: { SwitchAbsDerivedState(CallGuards); }
+            case 8: { SwitchAbsDerivedState(DrinkWater); }
+            default: { HandleNeutralGoal(iGoal, rTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        DispatchDoctorGoal(iGoal, rTarget);
+    }
+
+    state Startup()
+    {
+        bool bCutEnded;
+
+        bCutEnded = 0;
+        Sleep(1.0);
+        WaitForCondition(bCutEnded);
+        PushGoal(305, 1, rNoTarget);
+        PushGoal(304, 2, rNoTarget);
+        PushGoal(302, 5, rNoTarget);
+        ProcessGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_End:
+            {
+                bCutEnded = 1;
+                LevelControl.SendCommand("CutSequence_End");
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state Normal()
+    {
+        bSeekingHelp = 0;
+        ClearGoals();
+        PushGoal(305, 1, rNoTarget);
+        PushGoal(304, 2, rNoTarget);
+        PushGoal(302, 5, rNoTarget);
+        ProcessGoal();
+    }
+
+    state ResumeWhatEver()
+    {
+        SwitchState(Normal);
+    }
+
+    state threadSalesPitch()
+    {
+        Geom.SendCommand_i(rLevelControl, "dialog_playing", 1);
+        Dialog.ShowText3D("/C6-2/von_Kamprad/Sales_pitch/1a", iRefThis, 100.0, 3.0);
+        WaitForPitchLine();
+        Sleep(0.3);
+        Dialog.ShowText3D("/C6-2/von_Kamprad/Sales_pitch/2a", iRefThis, 100.0, 3.0);
+        WaitForPitchLine();
+        Sleep(0.1);
+        Dialog.ShowText3D("/C6-2/von_Kamprad/Sales_pitch/3a", iRefThis, 100.0, 3.0);
+        WaitForPitchLine();
+        Sleep(0.5);
+        Dialog.ShowText3D("/C6-2/von_Kamprad/Sales_pitch/4a", iRefThis, 100.0, 3.0);
+        WaitForPitchLine();
+        Sleep(0.3);
+        Dialog.ShowText3D("/C6-2/von_Kamprad/Sales_pitch/5a", iRefThis, 100.0, 3.0);
+        WaitForPitchLine();
+        Sleep(0.4);
+        Dialog.ShowText3D("/C6-2/von_Kamprad/Sales_pitch/6a", iRefThis, 100.0, 3.0);
+        WaitForPitchLine();
+        Dialog.ShowText3D("/C6-2/von_Kamprad/Sales_pitch/7a", iRefThis, 100.0, 3.0);
+        bLastLine = 1;
+        WaitForPitchLine();
+        bStopPitch = 1;
+        Dialog.RemoveText();
+        Terminate();
+    }
+
+    state GoToTable()
+    {
+        WalkToRefLocationWait(rDeskChair);
+        FinishGoal();
+    }
+
+    state SitDown()
+    {
+        Actor.shootIntoGround(0);
+        PlayAnimWait(aSit);
+        FinishGoal();
+    }
+
+    state GetUp()
+    {
+        Actor.shootIntoGround(0);
+        PlayAnimWait(aRise);
+        FinishGoal();
+    }
+
+    state WaitForHitman()
+    {
+        SitAtDesk();
+    }
+
+    state GreetHitman()
+    {
+        bool bDone;
+
+        Geom.SendCommand_i(rLevelControl, "dialog_playing", 1);
+        PlayAnimWait(aGreet);
+        Dialog.ShowText3D("/C6-2/von_Kamprad/Greeting/1", iRefThis, 100.0, 3.0);
+        Fork(TextRemover);
+        bDone = 0;
+        while (!bDone)
+        {
+            TalkGesture();
+            bDone = Bool(!Dialog.IsShowingText());
+        }
+        Geom.SendCommand_i(rLevelControl, "dialog_playing", 0);
+        FinishGoal();
+    }
+
+    state SalesSpeech()
+    {
+        Fork(threadSalesPitch);
+        switchDist (Engine.random())
+        {
+            upto 0.3: { WalkToRefLocationWait(rWindow1); }
+            upto 0.6: { WalkToRefLocationWait(rWindow2); }
+            upto 1.0: { WalkToRefLocationWait(rWindow3); }
+        }
+        while (eagerAnd(!bStopPitch, !bLastLine))
+            TalkGesture();
+        PopGoal();
+        PushGoal(300, 8, rNoTarget);
+        ProcessGoal();
+    }
+
+    state PoisonDie()
+    {
+        bStopPitch = 1;
+        Dialog.RemoveText();
+        PlayAnimWait(aCough);
+        Die();
+    }
+
+    state DrinkWater()
+    {
+        SceneRef rOwner;
+
+        WalkToRefLocationWait(rDeskChair);
+        rOwner = Item.GetOwner(rWaterGlass);
+        if (eagerAnd(rOwner == iRefHitman, bHitmanVisible))
+        {
+            PopGoal();
+            PushGoal(400, 7, rNoTarget);
+            ProcessGoal();
+        }
+        if (Geom.GetDistanceToObject(rWaterGlass) < 200.0)
+        {
+            Item.PickUpItem(iRefThis, rWaterGlass);
+            PlayAnimWait(aDrink);
+            if (bWaterPoisoned)
+                SwitchState(PoisonDie);
+            else if (m_bHitmanInOffice)
+            {
+                Geom.SendCommand_i(rLevelControl, "dialog_playing", 1);
+                Dialog.ShowText3D("/C6-2/von_Kamprad/Sales_pitch/8a", iRefThis, 100.0, 3.5);
+                Sleep(3.4);
+                Dialog.ShowText3D("/C6-2/von_Kamprad/Sales_pitch/8b", iRefHitman, 100.0, 2.5);
+                Fork(TextRemover);
+                WaitUntilTextHidden();
+                Dialog.ShowText3D("/C6-2/von_Kamprad/Sales_pitch/9a", iRefThis, 100.0, 5.0);
+                Fork(TextRemover);
+                Geom.SendCommand_i(rLevelControl, "dialog_playing", 0);
+                PopGoal();
+                PushGoal(400, 7, rNoTarget);
+                ProcessGoal();
+            }
+        }
+        PopGoal();
+        QueueDeskGoals();
+        ProcessGoal();
+    }
+
+    state CallGuards()
+    {
+        Dialog.ShowText3D("/C6-2/von_Kamprad/Alarmed/1", iRefThis, 100.0, 3.5);
+        Fork(TextRemover);
+        RememberHitman();
+        PopGoal();
+        PushGoalNow(400, 503, rNoTarget);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HM2_ProjectileHit:
+        {
+            Dialog.RemoveText();
+            bStopPitch = 1;
+            InheritedHandler();
+        }
+        CheckInsideEnter:
+        {
+            Engine.print("m_bHitmanInOffice = true!");
+            m_bHitmanInOffice = 1;
+        }
+        CheckInsideLeave:
+        {
+            Engine.print("m_bHitmanInOffice = false!");
+            m_bHitmanInOffice = 0;
+            Dialog.RemoveText();
+        }
+        WaterPoisoned: { bWaterPoisoned = 1; }
+        ObjectVisible:
+        {
+            if (eagerAnd(eagerAnd(ev.rObject == iRefHitman, m_bHitmanInOffice), !bSeekingHelp))
+            {
+                sHitmanSuit = LevelControl.getSuitName(iRefHitman);
+                if (IsVisitor(sHitmanSuit))
+                {
+                    if (Bool(sHitmanSuit.contains("Patient")))
+                    {
+                        if (bStopPitch) {} else {}
+                        if (bPitchStarted) {} else {}
+                        if (eagerAnd(!bStopPitch, !bPitchStarted))
+                        {
+                            bPitchStarted = 1;
+                            PopGoal();
+                            QueueSalesGoals();
+                            ProcessGoal();
+                        }
+                    }
+                }
+                else
+                {
+                    PopGoal();
+                    PushGoal(500, 7, iRefThis);
+                    ProcessGoal();
+                }
+            }
+            InheritedHandler();
+        }
+        Msg_Sound_FootStep: {}
+        Thread_TurnAround: {}
+        Thread_TooClose: {}
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

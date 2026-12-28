@@ -1,0 +1,421 @@
+InEvent Mr17Killed {}
+InEvent Mr17KilledCloseup {}
+InEvent Mr17FoundDead {}
+InEvent Mr17SetPosition {}
+InEvent GuardFoundMr17 {}
+InEvent SlowDownTheCar {}
+InEvent StopTheCar {}
+
+Script Mr17 extends Guard2
+{
+    NativeImport
+    {
+        List_If m_rStartPositions;
+        List_If m_rLookAtPositions;
+        SceneRef m_rGunTemplate;
+    }
+
+    int aListen, aDrawRight, aRunOverride;
+    SceneRef rSlippedWeapon, rStartPosition, rLookAtPosition;
+    bool bHeardSound, bCloseup, bInPosition, bFirstAim;
+    float fCloseRange;
+    int iLookPriority, iAimPriority, iShootPriority, iMovePriority;
+    SceneRef rLevel;
+    float fTargetRange;
+    int iHitmanLocation, iSniperPoint;
+
+    constructor()
+    {
+        aListen = TrackLinkObj.getAnimHandle("UB_Listening01");
+        aDrawRight = TrackLinkObj.getAnimHandle("UB_Pull_Gun_Right");
+        aRunOverride = TrackLinkObj.getAnimHandle("Run");
+        rSlippedWeapon = rNoTarget;
+        bHeardSound = 0;
+        bCloseup = 0;
+        bInPosition = 0;
+        bFirstAim = 1;
+        fCloseRange = 700.0;
+        iLookPriority = 100;
+        iAimPriority = iLookPriority + 1;
+        iShootPriority = iLookPriority + 2;
+        iMovePriority = 200;
+        bSentry = 1;
+        fSentryRadius = 1.0;
+        bBusy = 1;
+        fKneelingPrecision = 0.0;
+        fStandingPrecision = 0.0;
+        fMediumPrecision = 0.0;
+        fDrawPrecision = 0.0;
+        TrackLinkObj.SetWeaponPrecision(0.0);
+        fVisRange = 10000.0;
+        TrackLinkObj.SetVisRangeSpeed(fVisRange, fVisSpeed);
+        DrawWeapon();
+        aGunKneeling = aRifle01;
+        aGun01 = aRifle01;
+        aGun02 = aRifle01;
+        iDamageStep = 5;
+        NewTarget(rNoTarget);
+    }
+
+    function DispatchSniperGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 1: { SwitchState(LookForHM); }
+            case 2: { SwitchState(AimForHM); }
+            case 3: { SwitchState(ShootHM); }
+            case 4: { SwitchState(SwitchWeaponAndAttack); }
+            case 5: { SwitchState(GoToSniperPosition); }
+            default: { HandleGuardGoal(goal, target); }
+        }
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        DispatchSniperGoal(goal, target);
+    }
+
+    function int AcceptSuit(String suit)
+    {
+        if (eagerOr(bCloseup, Actor.GetDistanceToObject(iRefHitman) < fCloseRange))
+        {
+            fTrespassAnnoyance = 1.0;
+            fProximityAnnoyance = 1.0;
+            fXenophobia = 1.0;
+        }
+        else
+        {
+            fAccumulatedAnger = 0.0;
+            fTrespassAnnoyance = 0.0;
+            fProximityAnnoyance = 0.0;
+            fXenophobia = 0.0;
+        }
+        return 0;
+    }
+
+    function OnDeathCleanup()
+    {
+        if (Actor.GetDistanceToObject(iRefHitman) < fCloseRange)
+            bCloseup = 1;
+        rLevel = Scene.GetSceneRef("LevelControl");
+        if (bCloseup)
+            Geom.SendCommand(rLevel, "Mr17KilledCloseup");
+        else
+            Geom.SendCommand(rLevel, "Mr17Killed");
+    }
+
+    function CheckForHitman()
+    {
+        if (eagerOr(bHitmanVisible, bHeardSound))
+        {
+            fTargetRange = Geom.GetDistanceToObject(iRefHitman);
+            if (fTargetRange < fCloseRange)
+                TryPushGoal(iValue1000, 4, rNoTarget);
+            else if (bHitmanVisible)
+                TryPushGoal(iAimPriority, 2, rNoTarget);
+        }
+    }
+
+    function OnHuntTarget()
+    {
+        tHitmanPos = Scene.GetObjectPos(iRefHitman);
+    }
+
+    function ChooseSniperPosition()
+    {
+        if (bInPosition)
+            return;
+        iHitmanLocation = Scene.GetSceneInt("g_HitmanLocation");
+        iSniperPoint = -1;
+        switch (iHitmanLocation)
+        {
+            case 2:
+            {
+                iSniperPoint = 0;
+                iSniperPoint += (Engine.random() > 0.5);
+            }
+            case 3: { iSniperPoint = 2; }
+            case 4: { iSniperPoint = 3; }
+        }
+        if (iSniperPoint >= 0)
+        {
+            rLookAtPosition = m_rLookAtPositions.GetRefNr(iSniperPoint);
+            rStartPosition = m_rStartPositions.GetRefNr(iSniperPoint);
+            TrackLinkObj.LookAt(rNoTarget);
+            GuardPoint = rStartPosition;
+            PushGoal(iMovePriority, 5, rNoTarget);
+            PushGoalNow(iLookPriority, 1, rNoTarget);
+        }
+    }
+
+    state GoToSniperPosition()
+    {
+        RunToRefLocationWait(rStartPosition);
+        bInPosition = 1;
+        FinishGoal();
+    }
+
+    state LookForHM()
+    {
+        float fDistanceToStart;
+        LockAim(rNoTarget);
+        TrackLinkObj.LookAt(rLookAtPosition);
+        TrackLinkObj.FaceObject(rLookAtPosition);
+        PlayAnimLoop(aStandRelaxedMan);
+        while (1)
+        {
+            fDistanceToStart = Geom.GetDistanceToObject(rStartPosition);
+            if (fDistanceToStart > 50.0)
+            {
+                Actor.setStopDistance(0.0);
+                WalkToRefLocationWait(rStartPosition);
+            }
+            CheckForHitman();
+            switchDist (Engine.random())
+            {
+                upto 0.7: { Sleep(2.0); }
+                upto 0.8: { PlayAnimWait(aYawn); }
+                upto 0.9: { PlayAnimWait(aCough); }
+                upto 1.0: { PlayAnimWait(aListen); }
+            }
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                if (ev.rObject == iRefHitman)
+                {
+                    AcceptSuit(String());
+                    bHitmanVisible = 1;
+                    CheckForHitman();
+                }
+                else
+                    ParentHandler();
+            }
+            hitmanAiming: {}
+            Msg_Sound_FootStep: { bHeardSound = 1; CheckForHitman(); }
+            Msg_Sound_SilentShot: { bHeardSound = 1; CheckForHitman(); }
+            Msg_Sound_Shot: { bHeardSound = 1; CheckForHitman(); }
+            Msg_Sound_Impact: { bHeardSound = 1; CheckForHitman(); }
+            Msg_Sound_SilentShot: { bHeardSound = 1; CheckForHitman(); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state AimForHM()
+    {
+        PlayAnimLoop(aStandTenseArmed);
+        TrackLinkObj.LookAt(iRefHitman);
+        LockAim(iRefHitman);
+        if (bFirstAim)
+        {
+            bFirstAim = 0;
+            LevelControl.SendCommand("Mr17Aiming");
+        }
+        Sleep(1.0);
+        if (TrackLinkObj.IsObjectVisible(iRefHitman) && TrackLinkObj.CheckFireTarget())
+        {
+            PopGoal();
+            TryPushGoal(iShootPriority, 3, rNoTarget);
+        }
+        else
+            FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                AcceptSuit(String());
+                ParentHandler(HANDLED);
+            }
+            Thread_TurnAround: {}
+            Thread_Angry: {}
+            Thread_Protective: {}
+            Thread_TooClose: {}
+            ObjectNotVisible: { ParentHandler(HANDLED); }
+            hitmanAiming: { ParentHandler(HANDLED); }
+            Msg_Sound_Shot: { ParentHandler(HANDLED); }
+            Msg_Sound_Impact: { ParentHandler(HANDLED); }
+
+            // The following retail registrations repeat some events above.
+            hitmanAiming: { MessageHook("hitmanAiming"); ParentHandler(); }
+            LNKANIMEND: { MessageHook("LNKANIMEND"); ParentHandler(); }
+            ActorDead: { MessageHook("ActorDead"); ParentHandler(); }
+            HITMAN_DEAD: { MessageHook("HITMAN_DEAD"); ParentHandler(); }
+            Hitman_ChangedClothes: { MessageHook("Hitman_ChangedClothes"); ParentHandler(); }
+            PATHERROR: { MessageHook("PATHERROR"); ParentHandler(); }
+            PATHOPENDOOR: { MessageHook("PATHOPENDOOR"); ParentHandler(); }
+            PATHCANCELEDLOCKEDDOOR: { MessageHook("PATHCANCELEDLOCKEDDOOR"); ParentHandler(); }
+            MSG_SOUNDNOTIFYSTOPPED: { MessageHook("MSG_SOUNDNOTIFYSTOPPED"); ParentHandler(); }
+            MSG_UsePointerOption: { MessageHook("MSG_UsePointerOption"); ParentHandler(); }
+            MSG_SendPointerOptions: { MessageHook("MSG_SendPointerOptions"); ParentHandler(); }
+            MSG_RequestPointerOptions: { MessageHook("MSG_RequestPointerOptions"); ParentHandler(); }
+            MSG_ALARM_REFPOS: { MessageHook("MSG_ALARM_REFPOS"); ParentHandler(); }
+            ObjectVisible: { MessageHook("ObjectVisible"); ParentHandler(); }
+            ObjectNotVisible: { MessageHook("ObjectNotVisible"); ParentHandler(); }
+            CheckInsideEnter: { MessageHook("CheckInsideEnter"); ParentHandler(); }
+            CheckInsideLeave: { MessageHook("CheckInsideLeave"); ParentHandler(); }
+            PauseScript: { MessageHook("PauseScript"); ParentHandler(); }
+            Msg_InstantDeath: { MessageHook("Msg_InstantDeath"); ParentHandler(); }
+            StartDialog: { MessageHook("StartDialog "); ParentHandler(); }
+            DLG_ENTER: { MessageHook("DLG_ENTER"); ParentHandler(); }
+            CutSequence_End: { MessageHook("CutSequence_End "); ParentHandler(); }
+            CutSequence_Begin: { MessageHook("CutSequence_Begin"); ParentHandler(); }
+            ReloadDone: { MessageHook("ReloadDone"); ParentHandler(); }
+            ReportNewTarget: { MessageHook("ReportNewTarget"); ParentHandler(); }
+            Msg_Sound_Shot: { MessageHook("Msg_Sound_Shot"); ParentHandler(); }
+            Msg_Sound_Empty: { MessageHook("Msg_Sound_Empty"); ParentHandler(); }
+            Msg_Sound_Pain: { MessageHook("Msg_Sound_Pain"); ParentHandler(); }
+            Msg_Sound_FootStep: { MessageHook("Msg_Sound_FootStep"); ParentHandler(); }
+            Msg_Sound_Door: { MessageHook("Msg_Sound_Door"); ParentHandler(); }
+            Msg_Sound_Impact: { MessageHook("Msg_Sound_Impact"); ParentHandler(); }
+            Msg_Sound_Die: { MessageHook("Msg_Sound_Die"); ParentHandler(); }
+            Msg_Sound_Strangulated: { MessageHook("Msg_Sound_Strangulated"); ParentHandler(); }
+            Msg_Sound_SilentShot: { MessageHook("Msg_Sound_SilentShot"); ParentHandler(); }
+            Msg_Sound_CutThroat: { MessageHook("Msg_Sound_CutThroat"); ParentHandler(); }
+            Msg_StartAnimation: { MessageHook("Msg_StartAnimation"); ParentHandler(); }
+            Msg_HitmanThroughWindow: { MessageHook("Msg_HitmanThroughWindow"); ParentHandler(); }
+            MSG_ATTACHINGBOMB: { MessageHook("MSG_ATTACHINGBOMB"); ParentHandler(); }
+            HelpRequest: { MessageHook("HelpRequest "); ParentHandler(); }
+            HelpRequestAccepted: { MessageHook("HelpRequestAccepted"); ParentHandler(); }
+            Thread_TurnAround: { MessageHook("Thread_TurnAround"); ParentHandler(); }
+            Thread_Angry: { MessageHook("Thread_Angry"); ParentHandler(); }
+            Thread_Protective: { MessageHook("Thread_Protective"); ParentHandler(); }
+            Thread_TooClose: { MessageHook("Thread_TooClose"); ParentHandler(); }
+            Msg_LightLevel: { MessageHook("Msg_LightLevel"); ParentHandler(); }
+            VehicleNear: { MessageHook("VehicleNear"); ParentHandler(); }
+            VehicleLastCall: { MessageHook("VehicleLastCall"); ParentHandler(); }
+            VehicleHit: { MessageHook("VehicleHit"); ParentHandler(); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state ShootHM()
+    {
+        int iLethed;
+        SetPriority(10);
+        iLethed = Engine.GetGlobalInt("lethed");
+        if (iLethed == 1)
+            TrackLinkObj.SetWeaponPrecision(0.1);
+        else
+            TrackLinkObj.SetWeaponPrecision(0.0);
+        if (Bool(TrackLinkObj.CheckFireTarget()))
+        {
+            if (Bool(TrackLinkObj.IsAimingAtTarget(iRefHitman)))
+            {
+                if (Bool(TrackLinkObj.CheckFireTarget()))
+                {
+                    FireShot();
+                    Sleep(1.0);
+                }
+                if (Bool(TrackLinkObj.CheckFireTarget()))
+                    FireShot();
+            }
+        }
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            hitmanAiming: {}
+            Msg_Sound_Shot: { ParentHandler(HANDLED); }
+            Msg_Sound_Impact: { ParentHandler(HANDLED); }
+            Thread_Angry: {}
+
+            // The same tracing cases as AimForHM, in retail order.
+            hitmanAiming: { MessageHook("hitmanAiming"); ParentHandler(); }
+            LNKANIMEND: { MessageHook("LNKANIMEND"); ParentHandler(); }
+            ActorDead: { MessageHook("ActorDead"); ParentHandler(); }
+            HITMAN_DEAD: { MessageHook("HITMAN_DEAD"); ParentHandler(); }
+            Hitman_ChangedClothes: { MessageHook("Hitman_ChangedClothes"); ParentHandler(); }
+            PATHERROR: { MessageHook("PATHERROR"); ParentHandler(); }
+            PATHOPENDOOR: { MessageHook("PATHOPENDOOR"); ParentHandler(); }
+            PATHCANCELEDLOCKEDDOOR: { MessageHook("PATHCANCELEDLOCKEDDOOR"); ParentHandler(); }
+            MSG_SOUNDNOTIFYSTOPPED: { MessageHook("MSG_SOUNDNOTIFYSTOPPED"); ParentHandler(); }
+            MSG_UsePointerOption: { MessageHook("MSG_UsePointerOption"); ParentHandler(); }
+            MSG_SendPointerOptions: { MessageHook("MSG_SendPointerOptions"); ParentHandler(); }
+            MSG_RequestPointerOptions: { MessageHook("MSG_RequestPointerOptions"); ParentHandler(); }
+            MSG_ALARM_REFPOS: { MessageHook("MSG_ALARM_REFPOS"); ParentHandler(); }
+            ObjectVisible: { MessageHook("ObjectVisible"); ParentHandler(); }
+            ObjectNotVisible: { MessageHook("ObjectNotVisible"); ParentHandler(); }
+            CheckInsideEnter: { MessageHook("CheckInsideEnter"); ParentHandler(); }
+            CheckInsideLeave: { MessageHook("CheckInsideLeave"); ParentHandler(); }
+            PauseScript: { MessageHook("PauseScript"); ParentHandler(); }
+            Msg_InstantDeath: { MessageHook("Msg_InstantDeath"); ParentHandler(); }
+            StartDialog: { MessageHook("StartDialog "); ParentHandler(); }
+            DLG_ENTER: { MessageHook("DLG_ENTER"); ParentHandler(); }
+            CutSequence_End: { MessageHook("CutSequence_End "); ParentHandler(); }
+            CutSequence_Begin: { MessageHook("CutSequence_Begin"); ParentHandler(); }
+            ReloadDone: { MessageHook("ReloadDone"); ParentHandler(); }
+            ReportNewTarget: { MessageHook("ReportNewTarget"); ParentHandler(); }
+            Msg_Sound_Shot: { MessageHook("Msg_Sound_Shot"); ParentHandler(); }
+            Msg_Sound_Empty: { MessageHook("Msg_Sound_Empty"); ParentHandler(); }
+            Msg_Sound_Pain: { MessageHook("Msg_Sound_Pain"); ParentHandler(); }
+            Msg_Sound_FootStep: { MessageHook("Msg_Sound_FootStep"); ParentHandler(); }
+            Msg_Sound_Door: { MessageHook("Msg_Sound_Door"); ParentHandler(); }
+            Msg_Sound_Impact: { MessageHook("Msg_Sound_Impact"); ParentHandler(); }
+            Msg_Sound_Die: { MessageHook("Msg_Sound_Die"); ParentHandler(); }
+            Msg_Sound_Strangulated: { MessageHook("Msg_Sound_Strangulated"); ParentHandler(); }
+            Msg_Sound_SilentShot: { MessageHook("Msg_Sound_SilentShot"); ParentHandler(); }
+            Msg_Sound_CutThroat: { MessageHook("Msg_Sound_CutThroat"); ParentHandler(); }
+            Msg_StartAnimation: { MessageHook("Msg_StartAnimation"); ParentHandler(); }
+            Msg_HitmanThroughWindow: { MessageHook("Msg_HitmanThroughWindow"); ParentHandler(); }
+            MSG_ATTACHINGBOMB: { MessageHook("MSG_ATTACHINGBOMB"); ParentHandler(); }
+            HelpRequest: { MessageHook("HelpRequest "); ParentHandler(); }
+            HelpRequestAccepted: { MessageHook("HelpRequestAccepted"); ParentHandler(); }
+            Thread_TurnAround: { MessageHook("Thread_TurnAround"); ParentHandler(); }
+            Thread_Angry: { MessageHook("Thread_Angry"); ParentHandler(); }
+            Thread_Protective: { MessageHook("Thread_Protective"); ParentHandler(); }
+            Thread_TooClose: { MessageHook("Thread_TooClose"); ParentHandler(); }
+            Msg_LightLevel: { MessageHook("Msg_LightLevel"); ParentHandler(); }
+            VehicleNear: { MessageHook("VehicleNear"); ParentHandler(); }
+            VehicleLastCall: { MessageHook("VehicleLastCall"); ParentHandler(); }
+            VehicleHit: { MessageHook("VehicleHit"); ParentHandler(); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state SwitchWeaponAndAttack()
+    {
+        bCloseup = 1;
+        if (rSlippedWeapon == rNoTarget)
+        {
+            rSlippedWeapon = TrackLinkObj.SlipRightHandItem();
+            TrackLinkObj.SetWeapon(m_rGunTemplate);
+            Sleep(0.1);
+            PlayAnim(aDrawRight);
+            TrackLinkObj.PullWeapon();
+            bDroppedWeapon = 0;
+        }
+        NewTarget(iRefHitman);
+        bBusy = 0;
+        bSentry = 0;
+        Actor.ReplaceMove("Walk", "Forward", aRunOverride);
+        PopGoal();
+        PushGoalNow(iValue1000, 502, iRefHitman);
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround: {}
+            Msg_Sound_FootStep: {}
+            hitmanAiming: {}
+            ObjectVisible: {}
+            ObjectNotVisible: {}
+            Msg_Sound_Shot: {}
+            Msg_Sound_Pain: {}
+            Msg_Sound_Door: {}
+            Msg_Sound_Impact: {}
+            Msg_Sound_SilentShot: {}
+            Thread_Angry: {}
+            Thread_Protective: {}
+            Thread_TooClose: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Mr17SetPosition: { ChooseSniperPosition(); }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

@@ -1,0 +1,146 @@
+InEvent registerGuest { int Index; }
+InEvent unregisterGuest { int Index; }
+InEvent UnknownEvent {}
+
+Script TalkArbiter
+{
+    NativeImport
+    {
+        ConditionList_If guestList;
+    }
+
+    Geom_If Geom;
+    Scene_If Scene;
+    Engine_If Engine;
+    int iCapacity, iRegistered[10], iCount;
+    String sName;
+    SceneRef rSelf;
+    int iInit;
+    SceneRef rListener;
+    int iIndex, iListeners, iPick, iResult, iSelected, iGuest, iSpeaker;
+    SceneRef rSpeaker, rLastListener;
+    String sSpeaker;
+    SceneRef rGuest;
+    String sGuest;
+    int iLoop;
+    SceneRef rAdded;
+    String sAdded;
+    SceneRef rRemoved;
+    String sRemoved;
+
+    constructor()
+    {
+        iCapacity = 10;
+        iCount = 0;
+        iInit = 0;
+        while (iInit < 10)
+        {
+            iRegistered[iInit] = 0;
+            iInit++;
+        }
+        rSelf = Geom.getSceneRef();
+        sName = Scene.nameforobject(rSelf);
+        SetStartState(talkControl);
+    }
+
+    function SceneRef TellListeners(String message, int index, SceneRef speaker)
+    {
+        iIndex = 0;
+        iListeners = 0;
+        while (eagerAnd((iIndex < iCapacity), (iListeners < iCount)))
+        {
+            if (eagerAnd((iIndex != index), (iRegistered[iIndex] == 1)))
+            {
+                rListener = guestList.getRefNr(iIndex);
+                Geom.sendScriptCommand_r(rListener, message, speaker);
+                iListeners++;
+            }
+            iIndex++;
+        }
+        return rListener;
+    }
+
+    function int PickSpeaker()
+    {
+        iPick = Int((Engine.random() * Float(iCount)));
+        iResult = 0;
+        iSelected = 0;
+        iGuest = 0;
+        while (iGuest < iCapacity)
+        {
+            if (iRegistered[iGuest] == 1)
+            {
+                if (iSelected == iPick)
+                {
+                    iResult = iGuest;
+                    iGuest = iCapacity;
+                }
+                iSelected++;
+            }
+            iGuest++;
+        }
+        return iResult;
+    }
+
+    function StartConversation()
+    {
+        iSpeaker = PickSpeaker();
+        rSpeaker = guestList.getRefNr(iSpeaker);
+        rLastListener = TellListeners("listen", iSpeaker, rSpeaker);
+        sSpeaker = Scene.NameForParentObject(rSpeaker);
+        Geom.sendScriptCommand_r(rSpeaker, "talk", rLastListener);
+    }
+
+    function InspectGuests()
+    {
+        iLoop = 0;
+        while (iLoop < iCapacity)
+        {
+            if (iRegistered[iLoop] == 1)
+            {
+                rGuest = guestList.getRefNr(iLoop);
+                sGuest = Scene.NameForParentObject(rGuest);
+            }
+            iLoop++;
+        }
+    }
+
+    state talkControl()
+    {
+        if (iCount > 1)
+        {
+            StartConversation();
+            Sleep(5.0);
+        }
+        Sleep(1.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        registerGuest:
+        {
+            rAdded = guestList.getRefNr(ev.Index);
+            sAdded = Scene.NameForParentObject(rAdded);
+            if (iRegistered[ev.Index] != 1)
+            {
+                iRegistered[ev.Index] = 1;
+                iCount++;
+            } else {
+            }
+        }
+        unregisterGuest:
+        {
+            rRemoved = guestList.getRefNr(ev.Index);
+            sRemoved = Scene.NameForParentObject(rRemoved);
+            if (iRegistered[ev.Index] != 0)
+            {
+                iRegistered[ev.Index] = 0;
+                iCount--;
+            } else {
+            }
+        }
+        UnknownEvent:
+        {
+        }
+    }
+}

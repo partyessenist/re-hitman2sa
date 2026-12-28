@@ -1,0 +1,278 @@
+InEvent Msg_Vehicle2_CarArrived {}
+InEvent DriveToMeeting {}
+InEvent FinishMeeting {}
+InEvent BossStartedMeeting {}
+InEvent BossLeavingMeeting {}
+InEvent BossInLimo {}
+InEvent DriverEnteringLimo {}
+InEvent DriverInLimo {}
+InEvent DriverIsDead {}
+InEvent LimoProjectileHit {}
+InEvent CarBombAttached { SceneRef Bomb; }
+InEvent AttackSniper { SceneRef Target; }
+InEvent AlarmRaised { SceneRef Source; }
+InEvent LimoBombed { SceneRef Object; }
+
+Script Limo extends GenericCar
+{
+    NativeImport
+    {
+        SceneRef rTrackToMeeting;
+        SceneRef rTrackToTurn;
+        SceneRef rTrackFromMeeting;
+        SceneRef rBoss;
+        SceneRef rDriver;
+        SceneRef rGuard1;
+        SceneRef rGuard2;
+        SceneRef rBombedCar;
+        SceneRef rPosBombedCar;
+        SoundRef rSoundBomb;
+    }
+
+    Sound_If Sound;
+    SceneRef rNull, rLimo;
+    String sLimo;
+    SceneRef rController, rBomb;
+    bool bDriving, bAlarm, bBossInside, bDriverInside, bDriverDead, bDriverEntering, bWaiting;
+    String sBomb;
+
+    constructor()
+    {
+        bDriving = 0;
+        bAlarm = 0;
+        bBossInside = 1;
+        bDriverInside = 1;
+        bDriverDead = 0;
+        bDriverEntering = 0;
+        bWaiting = 0;
+        rLimo = GeomObj.GetSceneRef();
+        sLimo = Scene.NameForObject(rLimo);
+        rController = Scene.GetSceneRef("LevelControl");
+        car.SetMoveParams(1000.0, 200.0, 200.0, 600.0);
+        Scene.HideRecursive(rBombedCar);
+        SetupMoveSound();
+        Scene.UnhideRecursive(rLimo);
+        car.SetPath(rTrackToMeeting, 1.0);
+        car.InitSplineVal(0.0);
+        car.InitCarPosDir(1);
+        GeomObj.SendCommandRecursive_i(rLimo, "ActionHide", 0);
+        SetStartState(WaitToDrive);
+    }
+
+    function CheckDeparture()
+    {
+        if (eagerAnd(bDriving, bBossInside))
+        {
+            if (eagerOr(bDriverInside, bWaiting))
+            {
+                if (rBomb == rNull)
+                {
+                    SwitchState(LeaveMeeting);
+                } else {
+                    SwitchState(Explode);
+                }
+            } else {
+                SwitchState(WaitForDriver);
+            }
+        }
+    }
+
+    function SetupMoveSound()
+    {
+        car.SetMoveSoundParams(-100, 0.5);
+        car.SetRollingSoundParams(-75, 0.5);
+        car.SetSkidPitch(-300);
+    }
+
+    function StartMoveSound()
+    {
+        car.SoundEngineStart();
+        car.StartMoveSound();
+        car.StartRollingSound();
+    }
+
+    function PlayExplosion()
+    {
+        Sound.Play3DSound(rSoundBomb, rLimo);
+    }
+
+    state WaitToDrive()
+    {
+        Sleep(1000.0);
+    }
+
+    state DrivingToMeeting()
+    {
+        Position pos;
+        bDriving = 1;
+        StartMoveSound();
+        pos = Scene.GetObjectPos(rLimo);
+        DriveForwardAndWait(1.0, 1);
+        car.StopMoveSound();
+        car.StopRollingSound();
+        Sleep(2.0);
+        car.SoundEngineStop();
+        SwitchState(ArriveAtMeeting);
+    }
+
+    state ArriveAtMeeting()
+    {
+        Position pos;
+        pos = Scene.GetObjectPos(rLimo);
+        if (bAlarm)
+        {
+            CheckDeparture();
+        } else {
+            car.UseWarnSystem(0);
+            GeomObj.SendCommand(rDriver, "LimoArrivedAtMeeting");
+            GeomObj.SendCommand(rBoss, "LimoArrivedAtMeeting");
+            GeomObj.SendCommand(rGuard1, "LimoArrivedAtMeeting");
+            GeomObj.SendCommand(rGuard2, "LimoArrivedAtMeeting");
+            GeomObj.SendCommand(rController, "LimoArrivedAtMeeting");
+            bBossInside = 0;
+            bDriverInside = 0;
+            GeomObj.SendCommandRecursive_i(rLimo, "ActionShow", 0);
+            SwitchState(WaitAtMeeting);
+        }
+    }
+
+    state WaitAtMeeting()
+    {
+        while (1) { Sleep(1000.0); }
+    }
+
+    state WaitForDriver()
+    {
+        Engine.print("Limo " # sLimo # ": WaitForDriver");
+        Sleep(10.0);
+        if (eagerOr(!bDriverEntering, bDriverDead))
+        {
+            GeomObj.SendCommand(rDriver, "LimoLeaving");
+            bWaiting = 1;
+            CheckDeparture();
+        }
+    }
+
+    state LeaveMeeting()
+    {
+        GeomObj.SendCommandRecursive_i(rLimo, "ActionHide", 0);
+        car.UseWarnSystem(1);
+        atomic
+        {
+            GeomObj.SendCommand(rBoss, "TeleportFromLimo");
+            GeomObj.SendCommand(rDriver, "TeleportFromLimo");
+        }
+        car.SetMoveParams(2000.0, 400.0, 400.0, 1000.0);
+        car.SetPath(rTrackToTurn, 0.0);
+        StartMoveSound();
+        Sleep(0.3);
+        DriveBackwardAndWait(1.0, 1);
+        car.SetPath(rTrackFromMeeting, 0.0);
+        Sleep(0.3);
+        DriveForwardAndWait(0.8, 0);
+        GeomObj.SendCommand(rController, "LimoEscaped");
+        DriveForwardAndWait(1.0, 1);
+        while (1)
+        {
+            Sleep(1000.0);
+        }
+    }
+
+    state Explode()
+    {
+        Scene.CopyObjectPosDir(rBombedCar, rPosBombedCar);
+        GeomObj.SendCommandRecursive_i(rBomb, "MSG_ACTIVATEEXPLOSIVE", 0);
+        PlayExplosion();
+        Scene.HideRecursive(rLimo);
+        Scene.UnhideRecursive(rBombedCar);
+        GeomObj.SendCommandRecursive_i(rBombedCar, "Activate", 0);
+        GeomObj.SendCommand_r(rController, "LimoBombed", rSpline);
+        SwitchState(Exploded);
+    }
+
+    state Exploded()
+    {
+        Sleep(5.0);
+        GeomObj.MakeInactive();
+        while (1)
+        {
+            Sleep(1000.0);
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        DriveToMeeting:
+        {
+            SwitchState(DrivingToMeeting);
+        }
+        CarBombAttached:
+        {
+            rBomb = ev.Bomb;
+            sBomb = Scene.NameForObject(rBomb);
+            GeomObj.SendCommand_r(rController, "CarBombAttached", rLimo);
+        }
+        LimoBombed:
+        {
+            GeomObj.SendCommand_r(rBoss, "LimoBombed", ev.Object);
+            GeomObj.SendCommand_r(rDriver, "LimoBombed", ev.Object);
+            GeomObj.SendCommand_r(rGuard1, "LimoBombed", ev.Object);
+            GeomObj.SendCommand_r(rGuard2, "LimoBombed", ev.Object);
+        }
+        FinishMeeting:
+        {
+            GeomObj.SendCommand(rBoss, "FinishMeeting");
+            GeomObj.SendCommand(rDriver, "FinishMeeting");
+            GeomObj.SendCommand(rGuard1, "FinishMeeting");
+            GeomObj.SendCommand(rGuard2, "FinishMeeting");
+        }
+        AttackSniper:
+        {
+            bAlarm = 1;
+            GeomObj.SendCommand_r(rBoss, "AttackSniper", ev.Target);
+            GeomObj.SendCommand_r(rDriver, "AttackSniper", ev.Target);
+        }
+        AlarmRaised:
+        {
+            bAlarm = 1;
+            GeomObj.SendCommand_r(rBoss, "AlarmRaised", ev.Source);
+            GeomObj.SendCommand_r(rDriver, "AlarmRaised", ev.Source);
+        }
+        BossStartedMeeting:
+        {
+            GeomObj.SendCommand(rController, "BossStartedMeeting");
+        }
+        BossLeavingMeeting:
+        {
+            GeomObj.SendCommand(rController, "BossLeavingMeeting");
+        }
+        BossInLimo:
+        {
+            GeomObj.SendCommand(rController, "BossInLimo");
+            bBossInside = 1;
+            CheckDeparture();
+        }
+        DriverInLimo:
+        {
+            bDriverInside = 1;
+            CheckDeparture();
+        }
+        DriverEnteringLimo:
+        {
+            bDriverEntering = 1;
+        }
+        DriverIsDead:
+        {
+            bDriverDead = 1;
+            CheckDeparture();
+        }
+        LimoProjectileHit:
+        {
+            GeomObj.SendCommand_r(rController, "AlarmRaised", rLimo);
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

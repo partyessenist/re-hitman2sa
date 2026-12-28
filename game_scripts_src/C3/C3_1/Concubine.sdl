@@ -1,0 +1,211 @@
+InEvent HayamotoJRDies {}
+InEvent HonkHorn {}
+InEvent MafiaAlarm {}
+
+Script Concubine extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef Appetizer;
+        SceneRef AppetizerPos;
+        SceneRef MainCourse;
+        SceneRef MainCoursePos;
+        SceneRef DiningRoom;
+        SceneRef HayamotoJR;
+        SceneRef MafiaBoss;
+        SceneRef CeremonyRoom;
+        SceneRef BowlPos;
+        SceneRef DiningRoomToKitchenWpt;
+    }
+
+    int aHoldBowl, aStandUp, aSitDown, aServe;
+    float fDelay;
+    SceneRef rDish, rDestination;
+
+    constructor()
+    {
+        aHoldBowl = TrackLinkObj.getAnimHandle("UB_Hold_Bowl");
+        aStandUp = TrackLinkObj.getAnimHandle("Standup");
+        aSitDown = TrackLinkObj.getAnimHandle("Sitdown");
+        aServe = TrackLinkObj.getAnimHandle("C3-1_Serve_Sushi_Geisha");
+        PushGoal(30, 1, rNoTarget);
+        PushGoal(29, 6, rNoTarget);
+        PushGoal(21, 2, rNoTarget);
+        PushGoal(20, 14, DiningRoom);
+        PushGoal(11, 3, rNoTarget);
+        PushGoal(10, 15, DiningRoom);
+        PushGoal(1, 5, DiningRoom);
+        fDelay = 0.0;
+        fXenophobia = 1.0;
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTargetRef)
+    {
+        switch (iGoal) {
+            case 1: {
+                SwitchState(Wait);
+            }
+            case 2: {
+                rDestination = AppetizerPos;
+                rDish = Appetizer;
+                SwitchState(FetchFish);
+            }
+            case 3: {
+                rDestination = MainCoursePos;
+                rDish = MainCourse;
+                SwitchState(FetchFish);
+            }
+            case 4: {
+                SwitchState(GetUp);
+            }
+            case 5: {
+                SwitchState(WalkToCermonyRoom);
+            }
+            case 6: {
+                SwitchState(WaitSomeMore);
+            }
+            case 14: {
+                rDestination = rTargetRef;
+                SwitchState(ServeFish);
+            }
+            case 15: {
+                rDestination = rTargetRef;
+                SwitchState(ServeFish);
+            }
+            default: {
+                HandleNeutralGoal(iGoal, rTargetRef);
+            }
+        }
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit == "Hitman2") {
+            fSuitFamiliarity = 0.0;
+            return 0;
+        } else {
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+    }
+
+    function UnknownHook18B2()
+    {
+        ProcessGoal();
+    }
+
+    state GetUp()
+    {
+        TrackLinkObj.PlayAnim(aStandUp);
+        WaitForEvent(LnkAnimEnd);
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            HonkHorn:
+            {
+                FinishGoal();
+                ProcessGoal();
+            }
+            HM2_ProjectileHit:
+            {
+                ParentHandler();
+            }
+            UnknownEvent: {}
+        }
+    }
+
+    state Wait()
+    {
+        while (1) { Sleep(5.0); }
+    }
+
+    state WaitSomeMore()
+    {
+        Sleep(fDelay);
+        FinishGoal();
+    }
+
+    state WalkToCermonyRoom()
+    {
+        WalkToRefLocationWait(DiningRoomToKitchenWpt);
+        WalkToRefLocationWait(CeremonyRoom);
+        PopGoal();
+        SwitchState(Pray);
+    }
+
+    state Pray()
+    {
+        PushGoal(2000, 4, rNoTarget);
+        PlayAnimWait(aSitDown);
+        while (1) {
+            Sleep(10000.0);
+        }
+    }
+
+    state FetchFish()
+    {
+        WalkToRefLocationWait(DiningRoomToKitchenWpt);
+        WalkToRefLocationWait(rDestination);
+        Item.SetOwner(iRefThis, rDish);
+        Item.AttachRHand(iRefThis, rDish);
+        FinishGoal();
+    }
+
+    state ServeFish()
+    {
+        TrackLinkObj.setUbAnim(aHoldBowl, 1);
+        WalkToRefLocationWait(DiningRoomToKitchenWpt);
+        WalkToRefLocationWait(rDestination);
+        TrackLinkObj.setUbAnim(aHoldBowl, 0);
+        PlayAnimSegmentWait(aServe, 0, 0.0, 70.0, 1.0);
+        Item.DetachRHand(iRefThis, rDish);
+        Item.SetOwner(rNoTarget, rDish);
+        Scene.CopyObjectPosDir(rDish, BowlPos);
+        PlayAnimSegmentWait(aServe, 0, 70.0, 223.0, 1.0);
+        Item.EnablePickup(rDish, 0);
+        SpeakLine("C3-1/Geisha_Serving_Fugu/1geisha", 90.0, 1.75);
+        PlayAnim(aTalking01);
+        WaitUntilTextHidden();
+        Dialog.RemoveText();
+        PlayAnimLoop(aDefaultRelaxed);
+        TrackLinkObj.SendScriptCommand_rr(HayamotoJR, "DinnerIsReady", iRefThis, rDish);
+        TrackLinkObj.SendScriptCommand_rr(MafiaBoss, "DinnerIsReady", iRefThis, rDish);
+        Sleep(60.0);
+        FinishGoal();
+    }
+
+    state TalkAboutPoison()
+    {
+        PushGoalNow(50, 5, DiningRoom);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HayamotoJRDies:
+        {
+            SwitchState(TalkAboutPoison);
+        }
+        HonkHorn:
+        {
+            FinishGoal();
+            ProcessGoal();
+        }
+        Thread_Protective:
+        {
+            ActivateRunToHelpLocation();
+        }
+        Thread_Angry:
+        {
+            ActivateRunToHelpLocation();
+        }
+        MafiaAlarm:
+        {
+            PushGoalNow(500, 4, rNoTarget);
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

@@ -1,0 +1,129 @@
+InEvent ignorefuzzy {}
+
+Script ArmyDepotPatrolGuard extends PatrolGuard
+{
+    NativeImport
+    {
+        SceneRef rListOutsideBoxes;
+        int bEnableBreath = 0;
+    }
+
+    int aKeepWarm;
+    bool bDead, bVehicleNear;
+
+    constructor()
+    {
+        aKeepWarm = TrackLinkObj.getAnimHandle("RoadBlock Ambient_KeepWarm");
+        bDead = 0;
+        bVehicleNear = 0;
+        switchDist (Engine.random())
+        {
+            upto 0.5: { EnableWhistling(); }
+            upto 1.0: { EnableHumming(); }
+        }
+        if (bEnableBreath)
+            Fork(ThreadOutsideCheck);
+        SetStartState(Patrol);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit.contains("Officer") || sSuit.contains("Soldier"))
+        {
+            fXenophobia = 0.0;
+            fTrespassAnnoyance = 0.0;
+            fRecognitionRadius = Float(iValue320);
+            fRunAnnoyance = 0.5;
+            fSuitFamiliarity = 1.0;
+            fProximityAnnoyance = 0.5;
+            return 1;
+        }
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function OnDeathExtra()
+    {
+        bDead = 1;
+    }
+
+    function WaitAtPatrolPoint()
+    {
+        if (Engine.random() > 0.7)
+            PlayAnimWait(aKeepWarm);
+        PlayAnimLoop(aDefaultRelaxed);
+        Sleep(WaitTime);
+    }
+
+    state ThreadOutsideCheck()
+    {
+        String sOutside;
+        Sleep(2.0);
+        sOutside = Geom.IsInsideList(iRefThis, rListOutsideBoxes);
+        if (!bBreathing && sOutside != String())
+            EnableBreathing(1);
+        else
+            EnableBreathing(0);
+        if (bDead)
+            Terminate();
+        Sleep(3.0);
+    }
+
+    state AvoidVehicle()
+    {
+        bool bWait;
+        RunToRefLocationWait(GuardPoint);
+        bWait = 1;
+        while (bWait)
+            PlayAnimWait(aDefaultRelaxed);
+        fProximityAnnoyance = 0.0;
+        fRunAnnoyance = 0.0;
+        fSneakAnnoyance = 0.0;
+        fTrespassAnnoyance = 0.0;
+        fXenophobia = 0.0;
+        fSuitFamiliarity = 0.0;
+        fAccumulatedAnger = 0.0;
+        fRecognitionRadius = 0.0;
+        SwitchState(Patrol);
+
+        HandleEvent(InEvent ev)
+        {
+            ignorefuzzy:
+            {
+                Engine.print("Ignorefuzzy received!!");
+                bWait = 0;
+            }
+            ObjectVisible: {}
+            Thread_ActingStrange: {}
+            Msg_Sound_FootStep: {}
+            Thread_TurnAround: {}
+            Thread_TooClose: {}
+            Thread_ExamineHitman: {}
+            Thread_Angry: {}
+            Thread_Protective: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ignorefuzzy:
+        {
+            Engine.print("PatrolGuard, GlobalEventH. ignorefuzzy received!");
+            bVehicleNear = 1;
+            SwitchState(AvoidVehicle);
+        }
+        VehicleNear:
+        {
+            if (!bVehicleNear)
+            {
+                Engine.print("VehicleNear received!!");
+                bVehicleNear = 1;
+                SwitchState(AvoidVehicle);
+            }
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

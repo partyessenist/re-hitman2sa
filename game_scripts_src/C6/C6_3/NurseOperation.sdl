@@ -1,0 +1,175 @@
+InEvent PatientDied {}
+InEvent RemoveActor {}
+
+Script Surgeon extends HospitalPersonelBase
+{
+    int aGlanceAround;
+    int aListen;
+    int aDryNails;
+    int aTense;
+    SceneRef rDoorSource;
+    String sDarkLine;
+    float fDarkRoll;
+    int iDarkLine;
+    String sAttackedLine;
+    float fAttackedRoll;
+    int iAttackedLine;
+    String sTempleLine;
+    float fTempleRoll;
+    int iTempleLine;
+    String sBusyLine;
+    float fBusyRoll;
+    int iBusyLine;
+
+    constructor()
+    {
+        aGlanceAround = TrackLinkObj.getAnimHandle("UB_LookAround");
+        aListen = TrackLinkObj.getAnimHandle("UB_Listening01");
+        aDryNails = TrackLinkObj.getAnimHandle("UB_drynails");
+        aTense = TrackLinkObj.getAnimHandle("Stand_Tense");
+        SetStartState(OperatePatient);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        fRecognitionRadius = Float(iValue600);
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    // The second cell is unused, so its original type is uncertain.
+    function PlayLine(String sLine, int iUnused)
+    {
+        Dialog.OneLiner(sLine, iRefThis, 100.0, 1.5);
+    }
+
+    function PlayDarkLine()
+    {
+        sDarkLine = "/C6-3/Basement/Soldiers/In_The_Dark/";
+        fDarkRoll = Engine.random() * 3.0;
+        iDarkLine = Int(fDarkRoll + 1.0);
+        sDarkLine = sDarkLine # iDarkLine;
+        Dialog.OneLiner(sDarkLine, iRefThis, 100.0, 1.5);
+    }
+
+    function PlayAttackedLine()
+    {
+        sAttackedLine = "/C6-3/Walk_Through_A/People_Being_Attacked/";
+        fAttackedRoll = Engine.random() * 2.0;
+        iAttackedLine = Int(fAttackedRoll + 1.0);
+        sAttackedLine = sAttackedLine # iAttackedLine;
+        Dialog.OneLiner(sAttackedLine, iRefThis, 100.0, 1.5);
+    }
+
+    function PlayTempleLine()
+    {
+        sTempleLine = "/C6-3/Walk_Through_A/Soldiers_At_Temple/";
+        fTempleRoll = Engine.random() * 2.0;
+        iTempleLine = Int(fTempleRoll + 1.0);
+        sTempleLine = sTempleLine # iTempleLine;
+        Dialog.OneLiner(sTempleLine, iRefThis, 100.0, 1.5);
+    }
+
+    function PlayBusyLine()
+    {
+        sBusyLine = "/C6-3/Walk_Through_B/Busy_Nurse/";
+        fBusyRoll = Engine.random() * 2.0;
+        iBusyLine = Int(fBusyRoll + 1.0);
+        sBusyLine = sBusyLine # iBusyLine;
+        Dialog.OneLiner(sBusyLine, iRefThis, 100.0, 1.5);
+    }
+
+    function OperatingRoutine()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.33:
+            {
+                PlayAnimWait(aGlanceAround);
+                PlayAnimLoop(aListen);
+            }
+            upto 0.66:
+            {
+                PlayAnimWait(aListen);
+                PlayAnimLoop(aTalking01);
+            }
+            upto 1.0:
+            {
+                PlayAnimWait(aDryNails);
+                PlayAnimLoop(aTalking04);
+            }
+        }
+    }
+
+    function PanicRoutine()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.3: { PlayAnimLoop(aTense); }
+            upto 0.6: { PlayAnimLoop(aPanic); }
+            upto 1.0:
+            {
+                PlayAnimWait(aScratchHead);
+                PlayAnimLoop(aPanic);
+            }
+        }
+    }
+
+    function OnSurvivingHit()
+    {
+        PlayAttackedLine();
+        SwitchAbsDerivedState(Attacked);
+    }
+
+    state OperatePatient()
+    {
+        OperatingRoutine();
+        RandomPause();
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_Door:
+            {
+                rDoorSource = ev.rSource;
+                SwitchState(TurnAroundDoor);
+            }
+            PatientDied:
+            {
+                RememberHitman();
+                SwitchState(PanicPatientDied);
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+
+        state PanicPatientDied()
+        {
+            PanicRoutine();
+            RandomPause();
+            SwitchAbsDerivedState(PanicRunForHelp);
+        }
+
+        state TurnAroundDoor()
+        {
+            float fTurnDelay;
+
+            TurnToObject(iRefHitman, 0);
+            if (bHitmanVisible)
+                FaceObject(iRefHitman);
+            PlayAnimLoop(aGrumble);
+            fTurnDelay = Engine.random() * 2.0 + 2.0;
+            Sleep(fTurnDelay);
+            FaceObject(rNoTarget);
+            SwitchState(OperatePatient);
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        RemoveActor:
+        {
+            ClearGoals();
+            SwitchState(Destructor);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

@@ -1,0 +1,127 @@
+InEvent Msg_LightswitchToggled;
+
+Script Standard
+{
+    NativeImport
+    {
+        List_If rBasementPeopleList;
+        SceneRef rHospitalAmbient, rElevator, rEnableDisableList;
+        List_If soundList, soundSegmentList, randomSoundList;
+    }
+
+    Geom_If GeomObj;
+    LevelControl_if LevelControl;
+    Dialog_If Dialog;
+    Engine_If Engine;
+    Scene_If Scene;
+    int bLightsOn;
+    SceneRef rGenerator, rRandomSoundCon;
+    int iElevatorActive;
+    String sCommand;
+    int nSounds, iSound;
+    SceneRef rSound;
+    float fDuration;
+
+    constructor()
+    {
+        rRandomSoundCon = Scene.GetSceneRef("rRandomSoundCon");
+        rGenerator = GeomObj.GetSceneRef();
+        bLightsOn = 1;
+        SetStartState(Idle);
+    }
+
+    function SetBasementLights(int bOn)
+    {
+        if (bOn)
+        {
+            rBasementPeopleList.SendCommandList("LightsOn");
+            LevelControl.SetAmbientLightMultiplierList(rHospitalAmbient, 1.0);
+        }
+        else
+        {
+            rBasementPeopleList.SendCommandList("LightsOff");
+            LevelControl.SetAmbientLightMultiplierList(rHospitalAmbient, 0.2);
+        }
+        GeomObj.SendCommand(rEnableDisableList, "ToggleLists");
+    }
+
+    function EnableElevator(int bOn)
+    {
+        iElevatorActive = stacked(bOn);
+        GeomObj.SendCommand_i(rElevator, "MSG_ACTIVE", iElevatorActive);
+    }
+
+    function SetSounds(int bOn)
+    {
+        sCommand = "";
+        if (bOn)
+        {
+            soundList.SendCommandList("ActivateSound");
+            soundSegmentList.SendCommandList("MSG_SOUNDSEGMENTSTART");
+            sCommand = "ActivateSound";
+        }
+        else
+        {
+            soundList.SendCommandList("DeactivateSound");
+            soundSegmentList.SendCommandList("MSG_SOUNDSEGMENTSTOP");
+            sCommand = "DeactivateSound";
+        }
+
+        nSounds = randomSoundList.GetCount();
+        iSound = 0;
+        while (iSound < nSounds)
+        {
+            rSound = randomSoundList.GetRefNr(iSound);
+            GeomObj.SendCommand_r(rRandomSoundCon, sCommand, rSound);
+            iSound++;
+        }
+    }
+
+    function StartLightTimer()
+    {
+        Fork(TurnOnLightSwitchTimer);
+    }
+
+    function ShowBasementText()
+    {
+        fDuration = Dialog.showText("/C6-3/Basement/Soldiers/In_The_Dark/5");
+        while (Bool(Dialog.IsShowingText()))
+        {
+            Sleep(0.01);
+        }
+        Dialog.RemoveText();
+    }
+
+    state Idle()
+    {
+        Sleep(10000.0);
+    }
+
+    state TurnOnLightSwitchTimer()
+    {
+        Sleep(360.0);
+        rBasementPeopleList.SendCommandList("LightsOn");
+        GeomObj.SendCommand(rGenerator, "ActivateLight");
+        Terminate();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Msg_LightswitchToggled:
+        {
+            if (bLightsOn)
+            {
+                bLightsOn = 0;
+                StartLightTimer();
+            }
+            else
+            {
+                bLightsOn = 1;
+            }
+            SetBasementLights(bLightsOn);
+            EnableElevator(bLightsOn);
+            SetSounds(bLightsOn);
+        }
+        UnknownEvent: {}
+    }
+}

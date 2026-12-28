@@ -1,0 +1,667 @@
+#ifndef REH2_ZSTL_STRING
+#define REH2_ZSTL_STRING
+
+#include <string.h>
+#include "engine/zstl/zstl_stl_algo.h"
+#include "engine/zstl/zstl_stl_iterator.h"
+#include "engine/zstl/zstl_stl_alloc.h"
+#include "engine/zstl/zstl_stl_uninitialized.h"
+
+bool __fastcall CharEqual(char a, char b);
+
+class ichar_traits
+{
+public:
+    // Reverse iteration compares character values. The forward scans
+    // bind references and can call eq out of line.
+    static bool equalValue(char a, char b) { return eq(a, b); }
+    static int compare(const char* a, const char* b, unsigned int n) { return strnicmp(a, b, n); }
+    static bool __fastcall eq(const char& a, const char& b) { return CharEqual(a, b); }
+};
+
+namespace zstd
+{
+#if defined(REH2_STRING_CHAR_RANGE) || defined(REH2_STRING_ITERATOR_RANGE)
+    inline void __fastcall _Destroy(char*, char*) {}
+#endif
+
+    template<class T> inline T* __fastcall copyChars(const T* first, const T* last, T* result)
+    {
+        memmove(result, first, (last - first) * sizeof(T));
+        return result + (last - first);
+    }
+
+    template<class T> class string_char_traits
+    {
+    public:
+        static int compare(const T* a, const T* b, unsigned int n) { return memcmp(a, b, n); }
+    };
+
+    template<class Char, class Allocator> class _String_base : protected member_alloc<Char, Allocator>
+    {
+    protected:
+#if defined(REH2_TYPE_REGISTRATION) || defined(REH2_STRING_INLINE_BASE)
+        __forceinline
+#endif
+        _String_base(const Allocator&) : start(0), finish(0), endOfStorage(0) {}
+#ifdef REH2_STRING_EXTERNAL_BASE
+        _String_base(const Allocator&, unsigned int count);
+#else
+        _String_base(const Allocator&, unsigned int count) : start(0), finish(0), endOfStorage(0)
+        {
+            _M_allocate_block(count);
+        }
+#endif
+#ifdef REH2_STRING_RELEASE_STORAGE
+        ~_String_base() { releaseStorage(); }
+#else
+        ~_String_base() { _M_deallocate(start, endOfStorage - start); }
+#endif
+
+        void _M_allocate_block(unsigned int count);
+#ifdef REH2_STRING_EXTERNAL_BLOCK
+        // The image loader and name table call _M_allocate_block for empty
+        // strings. Their range copies inline the length plus terminator.
+        void allocateRange(unsigned int count);
+        void allocateChars(unsigned int n) { allocateRange(n + 1); }
+#elif defined(REH2_STRING_CHAR_RANGE)
+        void allocateChars(unsigned int n) { _M_allocate_block(n + 1); }
+#endif
+
+        Char* start;
+        Char* finish;
+        Char* endOfStorage;
+
+        Char* _M_allocate(unsigned int count)
+        {
+            return allocate(count);
+        }
+
+        void _M_deallocate_block() { _M_deallocate(start, endOfStorage - start); }
+
+        // The extra call level controls VC6 inlining in the host unit.
+        void releaseStorage() { _M_deallocate_block(); }
+
+        static void copyRange(const Char* first, const Char* last, Char* result)
+        {
+            copyChars(first, last, result);
+        }
+
+        void _M_deallocate(Char* data, unsigned int count)
+        {
+            if (data)
+                deallocate(data, count);
+        }
+    };
+
+    template<class Char, class Allocator>
+#ifdef REH2_STRING_EXTERNAL_BLOCK
+    inline void _String_base<Char, Allocator>::allocateRange(unsigned int count)
+#else
+    inline void _String_base<Char, Allocator>::_M_allocate_block(unsigned int count)
+#endif
+    {
+        if (count <= 0xfffffffeU)
+        {
+            finish = start = allocate(count);
+            endOfStorage = start + count;
+        }
+    }
+
+    // Partial interface for the two char specializations used by SerialInfo_t.
+    template<class Char, class Traits, class Allocator> class basic_string : public _String_base<Char, Allocator>
+    {
+    public:
+#ifdef REH2_STRING_EXTERNAL_DESTRUCTOR
+        ~basic_string();
+#elif defined(REH2_STRING_EXPLICIT_RANGES)
+        ~basic_string() { _Destroy(begin(), begin() + size() + 1); }
+#elif defined(REH2_STRING_ITERATOR_RANGE)
+        ~basic_string() { _Destroy(begin(), end() + 1); }
+#elif defined(REH2_STRING_CHAR_RANGE)
+        ~basic_string() { _Destroy(start, finish + 1); }
+#endif
+#ifdef REH2_STRING_EXTERNAL_BASE
+        __forceinline
+#endif
+        basic_string(const Allocator& allocator = Allocator())
+            : _String_base<Char, Allocator>(allocator, 8)
+        {
+            _M_construct_null(finish);
+        }
+
+        static void _M_construct_null(Char* value) { *value = Char(); }
+
+        basic_string(const Char* value, const Allocator& allocator = Allocator())
+            : _String_base<Char, Allocator>(allocator)
+        {
+#ifdef REH2_STRING_EXPLICIT_RANGES
+            const Char* first = value;
+            const Char* last = first + strlen(first);
+            _M_range_initialize(first, last);
+#elif defined(REH2_STRING_CHAR_RANGE)
+            _M_range_initialize(value, value + strlen(value));
+#else
+            _M_initialize(value);
+#endif
+        }
+
+        basic_string(const basic_string& value) : _String_base<Char, Allocator>(static_cast<const Allocator&>(value))
+        {
+            _M_range_initialize(value.start, value.finish);
+        }
+
+        basic_string& operator=(const basic_string& value)
+        {
+            if (&value != this)
+#ifdef REH2_STRING_EXPLICIT_RANGES
+            {
+                const Char* last = value.end();
+                const Char* first = value.begin();
+                assign(first, last);
+            }
+#elif defined(REH2_STRING_INLINE_INITIALIZE) || defined(REH2_PPO_LOADER)
+                assign(value.begin(), value.end());
+#else
+                assign(value.start, value.finish);
+#endif
+            return *this;
+        }
+
+        basic_string(const basic_string& value, unsigned int pos, unsigned int count)
+            : _String_base<Char, Allocator>(static_cast<const Allocator&>(value))
+        {
+            unsigned int n = (zstd::min)(count, value.size() - pos);
+            _M_range_initialize(value.start + pos, value.start + pos + n);
+        }
+
+        basic_string(const Char* first, const Char* last, const Allocator& allocator = Allocator())
+            : _String_base<Char, Allocator>(allocator)
+        {
+            _M_range_initialize(first, last);
+        }
+
+        enum _Reserve_t { _Reserve };
+
+        basic_string(_Reserve_t, unsigned int n, const Allocator& allocator = Allocator())
+            : _String_base<Char, Allocator>(allocator, n + 1)
+        {
+            _M_construct_null(finish);
+        }
+
+        basic_string substr(unsigned int pos, unsigned int count = -1) const;
+
+#if defined(REH2_STRING_EXPLICIT_RANGES) || defined(REH2_STRING_ITERATOR_RANGE)
+        Char* begin() { return start; }
+        Char* end() { return finish; }
+#endif
+        const Char* begin() const { return start; }
+        const Char* end() const { return finish; }
+        unsigned int size() const { return finish - start; }
+        const Char* c_str() const { return start; }
+
+#if defined(REH2_STRING_INLINE_COMPARE) || defined(REH2_PPO_PATCHES)
+        __forceinline
+#endif
+        static int __fastcall _M_compare(const Char* a, const Char* endA, const Char* b, const Char* endB)
+        {
+            int n = endA - a;
+            int m = endB - b;
+            int cmp = Traits::compare(a, b, (zstd::min)(n, m));
+            if (cmp)
+                return cmp;
+            if (n < m)
+                return -1;
+            return n > m;
+        }
+
+        bool __fastcall operator<(const basic_string& other) const
+        {
+            return _M_compare(begin(), end(), other.begin(), other.end()) < 0;
+        }
+
+        int compare(const Char* value) const
+        {
+            return _M_compare(start, finish, value, value + strlen(value));
+        }
+
+#ifdef REH2_PPO_PATCHES
+        __forceinline
+#endif
+        bool operator==(const Char* value) const
+        {
+#ifdef REH2_STRING_INLINE_COMPARE
+            return compare(value) == 0;
+#else
+            return _M_compare(start, finish, value, value + strlen(value)) == 0;
+#endif
+        }
+
+#ifdef REH2_STRING_ASSIGN_BY_LENGTH
+        basic_string& operator=(const Char* data) { return assign(data); }
+
+        basic_string& assign(const Char* data)
+        {
+            return assign(data, strlen(data));
+        }
+
+        basic_string& assign(const Char* data, unsigned int n)
+        {
+            return assign(data, data + n);
+        }
+#else
+        basic_string& operator=(const Char* data)
+        {
+#ifdef REH2_TYPE_REGISTRATION
+            assign(data, data + strlen(data));
+            return *this;
+#else
+            return assign(data, data + strlen(data));
+#endif
+        }
+#endif
+
+        basic_string& assign(const Char* first, const Char* last)
+        {
+            unsigned int n = last - first;
+            if (n <= size())
+            {
+                memcpy(start, first, n);
+                erase(start + n, finish);
+            }
+            else
+            {
+                memcpy(start, first, size());
+                append(first + size(), last);
+            }
+            return *this;
+        }
+
+        Char& at(unsigned int pos) { return start[pos]; }
+
+        unsigned int find(const basic_string& value, unsigned int pos = 0) const
+        {
+            return find(value.start, pos, value.size());
+        }
+
+        unsigned int find(const Char* value, unsigned int pos = 0) const
+        {
+            return find(value, pos, strlen(value));
+        }
+
+        unsigned int find(const Char* value, unsigned int pos, unsigned int n) const
+        {
+            // Both executables check the unsigned sum.
+            if (pos + n > size())
+                return -1;
+            const Char* found = zstd::search(start + pos, finish, value, value + n, _Eq_traits<Traits>());
+            return found != finish ? static_cast<unsigned int>(found - start) : -1;
+        }
+
+        unsigned int rfind(const Char* value, unsigned int pos = -1) const
+        {
+            return rfind(value, pos, strlen(value));
+        }
+
+        unsigned int rfind(const Char* value, unsigned int pos, unsigned int n) const;
+
+        unsigned int find_first_of(const basic_string& set, unsigned int pos = 0) const;
+
+        unsigned int find_first_not_of(const basic_string& set, unsigned int pos = 0) const;
+
+        unsigned int find_first_of(const Char* value, unsigned int pos, unsigned int n) const;
+
+        unsigned int find_first_not_of(const Char* value, unsigned int pos, unsigned int n) const;
+
+        unsigned int find_last_of(const Char* value, unsigned int pos = -1) const
+        {
+            return find_last_of(value, pos, strlen(value));
+        }
+
+        unsigned int find_last_of(const Char* value, unsigned int pos, unsigned int count) const;
+
+        basic_string& operator+=(const Char* value)
+        {
+#ifdef REH2_TYPE_REGISTRATION
+            append(value, value + strlen(value));
+            return *this;
+#else
+            return append(value, value + strlen(value));
+#endif
+        }
+
+        basic_string& insert(unsigned int pos, const Char* s);
+        void reserve(unsigned int count);
+        void push_back(Char value);
+        unsigned int find_last_not_of(const Char* value, unsigned int pos, unsigned int n) const;
+
+        basic_string& append(const basic_string& s) { return append(s.begin(), s.end()); }
+        basic_string& append(const Char* first, const Char* last);
+
+#ifdef REH2_PPO_LOADER
+        basic_string& replace(Char* first, Char* last, const Char* from, const Char* to);
+#else
+        basic_string& replace(Char* first, Char* last, const Char* from, const Char* to)
+        {
+            int n = to - from;
+            int length = last - first;
+            if (length >= n)
+            {
+                memcpy(first, from, n);
+                erase(first + n, last);
+            }
+            else
+            {
+                const Char* mid = from + length;
+                memcpy(first, from, mid - from);
+                insert(last, mid, to);
+            }
+            return *this;
+        }
+#endif
+
+        basic_string& replace(unsigned int pos, unsigned int count, const basic_string& value)
+        {
+            unsigned int n = (zstd::min)(count, size() - pos);
+#ifdef REH2_PPO_LOADER
+            return replace(start + pos, start + pos + n, value.begin(), value.end());
+#else
+            return replace(start + pos, start + pos + n, value.start, value.finish);
+#endif
+        }
+
+        void insert(Char* position, const Char* first, const Char* last)
+        {
+            if (first != last)
+            {
+                int n = last - first;
+                if (endOfStorage - finish >= n + 1)
+                    insertInPlace(position, first, last, n);
+                else
+                    insertReallocated(position, first, last, n);
+            }
+        }
+
+    private:
+        // Provisional names for the two inlined storage paths in insert.
+        void insertInPlace(Char* position, const Char* first, const Char* last, int n)
+        {
+            int after = finish - position;
+            Char* oldFinish = finish;
+            if (after >= n)
+            {
+                uninitialized_copy(finish - n + 1, finish + 1, finish + 1);
+                finish += n;
+                memmove(position + n, position, after - n + 1);
+                memcpy(position, first, n);
+            }
+            else
+            {
+                const Char* mid = first;
+                zstd::advance(mid, after + 1);
+                copyChars(mid, last, finish + 1);
+                finish += n - after;
+                uninitialized_copy(position, oldFinish + 1, finish);
+                finish += after;
+                memcpy(position, first, mid - first);
+            }
+        }
+
+        void insertReallocated(Char* position, const Char* first, const Char* last, int n)
+        {
+            unsigned int old = size();
+            unsigned int extra = (zstd::max)(old, static_cast<unsigned int>(n));
+            unsigned int capacity = old + extra + 1;
+            Char* buffer = _M_allocate(capacity);
+            Char* dest = copy(start, position, buffer);
+            dest = copyChars(first, last, dest);
+            dest = copy(position, finish, dest);
+            *dest = 0;
+            unsigned int count = endOfStorage - start;
+            if (start)
+                deallocate(start, count);
+            start = buffer;
+            finish = dest;
+            endOfStorage = buffer + capacity;
+        }
+
+#ifdef REH2_STRING_INLINE_INITIALIZE
+        __forceinline
+#endif
+        void _M_initialize(const Char* value)
+        {
+            _M_range_initialize(value, value + strlen(value));
+        }
+
+        void _M_range_initialize(const Char* first, const Char* last)
+        {
+            unsigned int n = last - first;
+#ifdef REH2_PPO_LOADER
+            allocateRange(n + 1);
+#elif defined(REH2_STRING_EXTERNAL_BLOCK) || defined(REH2_STRING_CHAR_RANGE)
+            allocateChars(n);
+#else
+            _M_allocate_block(n + 1);
+#endif
+            finish = copyChars(first, last, start);
+            *finish = 0;
+        }
+
+        Char* erase(Char* first, Char* last)
+        {
+            if (first != last)
+            {
+                memmove(first, last, finish - last + 1);
+                unsigned int remaining = finish - last;
+                finish = first + remaining;
+            }
+            return first;
+        }
+    };
+
+    template<class Char, class Traits, class Allocator>
+#ifdef REH2_STRING_INLINE_APPEND
+    inline
+#endif
+    basic_string<Char, Traits, Allocator>& basic_string<Char, Traits, Allocator>::append(
+        const Char* first, const Char* last)
+    {
+        if (first != last)
+        {
+#ifdef REH2_PPO_LOADER
+            // The depth-three loadDependencies unit emits the range assign body.
+            // Naming both lengths and the capacity check preserves VC6 operand order.
+            const unsigned int& old = size();
+            const int& n = last - first;
+            const unsigned int combined = old + n;
+            const unsigned int available = endOfStorage - start - 1U;
+            if (combined > available)
+#else
+            unsigned int old = size();
+            int n = last - first;
+            if (old + n > endOfStorage - start - 1U)
+#endif
+            {
+                unsigned int capacity = old + (zstd::max)(old, static_cast<unsigned int>(n)) + 1;
+                Char* buffer = _M_allocate(capacity);
+                Char* dest = uninitialized_copy(start, finish, buffer);
+                memmove(dest, first, last - first);
+                dest += last - first;
+                *dest = 0;
+#ifdef REH2_STRING_OUT_OF_LINE
+                releaseStorage();
+#elif defined(REH2_PPO_LOADER)
+                _M_deallocate_block();
+#else
+                _M_deallocate(start, endOfStorage - start);
+#endif
+                start = buffer;
+                finish = dest;
+                endOfStorage = buffer + capacity;
+            }
+            else
+            {
+                const Char* next = first + 1;
+#ifdef REH2_STRING_OUT_OF_LINE
+                copyRange(next, last, finish + 1);
+#else
+                copyChars(next, last, finish + 1);
+#endif
+                finish[n] = 0;
+                *finish = *first;
+                finish += n;
+            }
+        }
+        return *this;
+    }
+
+    template<class Char, class Traits, class Allocator>
+    basic_string<Char, Traits, Allocator> __fastcall operator+(
+        const basic_string<Char, Traits, Allocator>& a, const Char* b)
+    {
+        typedef basic_string<Char, Traits, Allocator> String;
+        unsigned int n = strlen(b);
+        String result(String::_Reserve, a.size() + n);
+        result.append(a);
+        result.append(b, b + n);
+        return result;
+    }
+
+#ifndef REH2_PPO_LOADER
+    template<class Char, class Traits, class Allocator>
+    basic_string<Char, Traits, Allocator> basic_string<Char, Traits, Allocator>::substr(
+        unsigned int pos, unsigned int count) const
+    {
+        return basic_string(start + pos, start + pos + (zstd::min)(count, size() - pos));
+    }
+
+    template<class Char, class Traits, class Allocator>
+    unsigned int basic_string<Char, Traits, Allocator>::find_last_of(
+        const Char* value, unsigned int pos, unsigned int count) const
+    {
+        if (size() >= 1)
+        {
+            const Char* first = start + (zstd::min)(size() - 1, pos) + 1;
+            const Char* last = start;
+            typedef reverse_iterator<const Char*, Char, const Char&, int> Reverse;
+            const Char* found = zstd::find_first_of(Reverse(first), Reverse(last),
+                value, value + count, Traits::equalValue).base();
+            if (found != start)
+                return found - start - 1;
+        }
+        return -1;
+    }
+#endif
+
+    // Instantiate reverse search in the registration unit. Only the
+    // signature parser needs the forward character-set searches.
+#ifdef REH2_STRING_DEFINE_RFIND
+    template<class Char, class Traits, class Allocator>
+    unsigned int basic_string<Char, Traits, Allocator>::rfind(
+        const Char* value, unsigned int pos, unsigned int n) const
+    {
+        unsigned int len = size();
+        if (n > len)
+            return -1;
+        if (!n)
+            return (zstd::min)(len, pos);
+        const Char* first = begin();
+        const Char* last = first + (zstd::min)(len - n, pos) + n;
+        const Char* result = zstd::find_end(first, last, value, value + n, _Eq_traits<Traits>());
+        return result != last ? result - begin() : -1;
+    }
+#endif
+
+#ifdef REH2_STRING_EXPLICIT_RANGES
+    template<class Char, class Traits, class Allocator>
+    inline unsigned int basic_string<Char, Traits, Allocator>::find_first_of(
+        const basic_string& set, unsigned int pos) const
+    {
+        return find_first_of(set.start, pos, set.size());
+    }
+
+    template<class Char, class Traits, class Allocator>
+    inline unsigned int basic_string<Char, Traits, Allocator>::find_first_not_of(
+        const basic_string& set, unsigned int pos) const
+    {
+        return find_first_not_of(set.start, pos, set.size());
+    }
+
+    template<class Char, class Traits, class Allocator>
+    inline unsigned int basic_string<Char, Traits, Allocator>::find_first_of(
+        const Char* value, unsigned int pos, unsigned int n) const
+    {
+        if (pos >= size())
+            return -1;
+        const Char* found = zstd::find_first_of(begin() + pos, end(), value, value + n, _Eq_traits<Traits>());
+        return found != end() ? found - begin() : -1;
+    }
+#endif
+
+    // These additional methods are retained by SLUS script diagnostics.
+    // Keep them out of the explicit Windows registration instantiation.
+#ifndef REH2_TYPE_REGISTRATION
+    template<class Char, class Traits, class Allocator>
+    inline unsigned int basic_string<Char, Traits, Allocator>::find_first_not_of(
+        const Char* value, unsigned int pos, unsigned int n) const
+    {
+        if (pos > size())
+            return -1;
+        const Char* found = zstd::find_if(start + pos, finish, _Not_within_traits<Traits>(value, value + n));
+        return found != end() ? found - begin() : -1;
+    }
+
+    template<class Char, class Traits, class Allocator>
+    inline basic_string<Char, Traits, Allocator>& basic_string<Char, Traits, Allocator>::insert(
+        unsigned int pos, const Char* s)
+    {
+        insert(start + pos, s, s + strlen(s));
+        return *this;
+    }
+
+    template<class Char, class Traits, class Allocator>
+    inline void basic_string<Char, Traits, Allocator>::reserve(unsigned int count)
+    {
+        unsigned int n = (zstd::max)(count, size()) + 1;
+        Char* data = _M_allocate(n);
+        Char* dest = uninitialized_copy(start, finish, data);
+        _M_construct_null(dest);
+        _M_deallocate_block();
+        start = data;
+        finish = dest;
+        endOfStorage = data + n;
+    }
+
+    template<class Char, class Traits, class Allocator>
+    inline void basic_string<Char, Traits, Allocator>::push_back(Char value)
+    {
+        if (finish + 1 == endOfStorage)
+            reserve(size() + (zstd::max)(size(), 1U));
+        _M_construct_null(finish + 1);
+        *finish = value;
+        ++finish;
+    }
+
+    template<class Char, class Traits, class Allocator>
+    inline unsigned int basic_string<Char, Traits, Allocator>::find_last_not_of(
+        const Char* value, unsigned int pos, unsigned int n) const
+    {
+        if (size())
+        {
+            const Char* first = start + (zstd::min)(size() - 1, pos) + 1;
+            typedef reverse_iterator<const Char*, Char, const Char&, int> Reverse;
+            const Char* found = zstd::find_if(Reverse(first), Reverse(start),
+                _Not_within_traits<Traits>(value, value + n)).base();
+            if (found != start)
+                return found - start - 1;
+        }
+        return -1;
+    }
+#endif
+
+    typedef basic_string<char, string_char_traits<char>, member_glacier_allocator> string;
+}
+
+typedef zstd::basic_string<char, ichar_traits, zstd::member_glacier_allocator> istring;
+
+#endif

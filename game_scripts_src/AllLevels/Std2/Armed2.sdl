@@ -1,0 +1,476 @@
+Script Armed2 extends man2
+{
+    NativeImport
+    {
+        SceneRef WeaponTemplate;
+        int MayHolsterWeapon = 1;
+        float ReactionTime;
+    }
+
+    int aUnlockRifle, aStandTenseArmed, aStandScaredArmed;
+    int aGunKneeling, aGun01, aGun02, aRifleKneeling, aRifle01;
+    int aWalkLeft, aWalkRight, aScanGun, aScanRifle;
+    bool WeaponDrawn;
+    int iWeaponType;
+    float fWeaponScale, fKneelingPrecision, fStandingPrecision;
+    float fMediumPrecision, fDrawPrecision;
+    bool bHitmanDead, bLockAimEnabled;
+    SceneRef iRefLastObjectHit, rBody;
+    float fLastObjectHitDist;
+
+    int iRefDeadBodyList[10];
+    int iRefDeadBodyNudeList[10];
+    int iMaxBody, iStoreBody;
+    int iNudeIndex;
+    String sSeenSuit;
+    int iSeenIndex;
+    String sActorSuit;
+    int iFireTick, iAimCheckTick;
+
+    constructor()
+    {
+        aUnlockRifle = TrackLinkObj.getAnimHandle("UB_UnLock_Rifle");
+        aStandTenseArmed = TrackLinkObj.getAnimHandle("Stand_Tense");
+        aStandScaredArmed = TrackLinkObj.getAnimHandle("Stand_Scared");
+        aGunKneeling = TrackLinkObj.getAnimHandle("Shoot_Pose_Gun_Kneeling");
+        aGun01 = TrackLinkObj.getAnimHandle("Shoot_Pose_Gun01");
+        aGun02 = TrackLinkObj.getAnimHandle("Shoot_Pose_Gun02");
+        aRifleKneeling = TrackLinkObj.getAnimHandle("Shoot_Pose_Rifle_Kneeling");
+        aRifle01 = TrackLinkObj.getAnimHandle("Shoot_Pose_Rifle01");
+        aWalkLeft = TrackLinkObj.getAnimHandle("Walk_Left");
+        aWalkRight = TrackLinkObj.getAnimHandle("Walk_Right");
+        aScanGun = TrackLinkObj.getAnimHandle("UB_Scan_Gun");
+        aScanRifle = TrackLinkObj.getAnimHandle("UB_Scan_Rifle");
+
+        fWeaponScale = 1.0;
+        fKneelingPrecision = 10.0;
+        fStandingPrecision = 50.0;
+        fMediumPrecision = 75.0;
+        fDrawPrecision = 100.0;
+        TrackLinkObj.SetWeapon(WeaponTemplate);
+        iWeaponType = TrackLinkObj.getWeaponType(WeaponTemplate);
+
+        if (iWeaponType == 2)
+        {
+            fKneelingPrecision = fKneelingPrecision * 0.75;
+            fStandingPrecision = fStandingPrecision * 0.75;
+            fMediumPrecision = fMediumPrecision * 0.75;
+            fDrawPrecision = fDrawPrecision * 0.75;
+        }
+        else if (iWeaponType == 3)
+        {
+            fKneelingPrecision = fKneelingPrecision * 0.5;
+            fStandingPrecision = fStandingPrecision * 0.5;
+            fMediumPrecision = fMediumPrecision * 0.5;
+            fDrawPrecision = fDrawPrecision * 0.5;
+        }
+
+        if (iWeaponType == 3)
+        {
+            aGunKneeling = aRifleKneeling;
+            aGun01 = aRifle01;
+            aGun02 = aRifleKneeling;
+        }
+
+        switch (iWeaponType)
+        {
+            case 1: { fWeaponScale = 1.0; }
+            case 2: { fWeaponScale = 1.0; }
+            case 3: { fWeaponScale = 1.0; }
+        }
+
+        if (MayHolsterWeapon)
+        {
+            aDefaultRelaxed = aStandRelaxed;
+            aDefaultTense = aStandTense;
+        }
+        else
+        {
+            aDefaultRelaxed = aStandRelaxedMan;
+            aDefaultTense = aStandTenseArmed;
+        }
+        aDefaultTenseAlt = aDefaultTense;
+        aDefaultScared = aStandScaredArmed;
+        if (Bool(!MayHolsterWeapon))
+        {
+            WeaponDrawn = 1;
+            TrackLinkObj.PullWeapon();
+        }
+    }
+
+    function int RecordChangedBody(int rBody) {
+        iNudeIndex = 0;
+        while (iNudeIndex < iMaxBody) {
+            if (iRefDeadBodyList[iNudeIndex] == rBody) {
+                if (iRefDeadBodyNudeList[iNudeIndex] == 0) {
+                    sSeenSuit = LevelControl.getSuitName(rBody);
+                    if (Bool(sSeenSuit.contains("Nude"))) {
+                        iRefDeadBodyNudeList[iNudeIndex] = 1;
+                        return 1;
+                    } else {
+                        return 0;
+                    }
+                } else {
+                    return 0;
+                }
+            }
+            iNudeIndex++;
+        }
+        return 0;
+    }
+
+    function int IsRecordedBody(int rBody) {
+        iSeenIndex = 0;
+        while (iSeenIndex < iMaxBody) {
+            if (iRefDeadBodyList[iSeenIndex] == rBody)
+                return 1;
+            iSeenIndex++;
+        }
+        return 0;
+    }
+
+    function int RecordDeadBody(int rBody) {
+        int i;
+        i = 0;
+        sActorSuit = LevelControl.getSuitName(rBody);
+        while (i < iMaxBody) {
+            if (iRefDeadBodyList[i] == rBody) {
+                if (Bool(!iRefDeadBodyNudeList[i])) {
+                    if (Bool(sActorSuit.contains("Nude"))) {
+                        // The Windows code writes the insertion slot here.
+                        iRefDeadBodyNudeList[iStoreBody] = 1;
+                        return 1;
+                    }
+                }
+                return 0;
+            }
+            i++;
+        }
+
+        iRefDeadBodyList[iStoreBody] = rBody;
+        if (Bool(sActorSuit.contains("Nude")))
+            iRefDeadBodyNudeList[iStoreBody] = 1;
+        else
+            iRefDeadBodyNudeList[iStoreBody] = 0;
+        iStoreBody++;
+        if (iStoreBody == 10)
+            iStoreBody = 0;
+        if (iMaxBody != 10)
+            iMaxBody++;
+        return 1;
+    }
+
+    function PlayUnlockedAnim(int anim) {
+        TrackLinkObj.lockUbAnim(0);
+        if (eagerAnd(iWeaponType >= 2, WeaponDrawn))
+            Actor.PlayAnim(aUnlockRifle);
+        iPendingAnimId = Actor.PlayAnim(anim);
+    }
+
+    function PlayUnlockedAnimWait(int anim) {
+        TrackLinkObj.lockUbAnim(0);
+        if (eagerAnd(iWeaponType >= 2, WeaponDrawn))
+            Actor.PlayAnim(aUnlockRifle);
+        iPendingAnimId = Actor.PlayAnim(anim);
+        if (iPendingAnimId) {
+            bPlayAnimWaitFinished = false;
+            iPlayAnimIdWait = iPendingAnimId;
+            WaitForCondition(bPlayAnimWaitFinished);
+        }
+    }
+
+    function drawWeapon() {
+        TrackLinkObj.SetHM2WeaponPrecision(fDrawPrecision);
+        if (!WeaponDrawn) {
+            WeaponDrawn = true;
+            TrackLinkObj.PullWeapon();
+            aDefaultRelaxed = aStandRelaxedMan;
+            Sleep(1.0);
+        }
+    }
+
+    function holsterWeapon() {
+        if (WeaponDrawn && MayHolsterWeapon) {
+            WeaponDrawn = false;
+            TrackLinkObj.HolsterWeapon();
+            aDefaultRelaxed = aStandRelaxed;
+            Sleep(1.0);
+        }
+    }
+
+    function HolsterWeaponNow() {
+        if (WeaponDrawn && MayHolsterWeapon) {
+            WeaponDrawn = false;
+            TrackLinkObj.HolsterWeapon();
+            aDefaultRelaxed = aStandRelaxed;
+        }
+    }
+
+    function fireshot() {
+        TrackLinkObj.CalcWeaponPrecision();
+        TrackLinkObj.FireWeapon();
+        Sleep(0.1 + Engine.random() * 0.15);
+    }
+
+    function fire2shot() {
+        TrackLinkObj.CalcWeaponPrecision();
+        TrackLinkObj.FireWeapon();
+        Sleep(0.1 + Engine.random() * 0.15);
+        TrackLinkObj.FireWeapon();
+        Sleep(0.1 + Engine.random() * 0.15);
+    }
+
+    function fire3shot() {
+        TrackLinkObj.CalcWeaponPrecision();
+        TrackLinkObj.FireWeapon();
+        Sleep(0.1 + Engine.random() * 0.1);
+        TrackLinkObj.FireWeapon();
+        Sleep(0.1 + Engine.random() * 0.1);
+        TrackLinkObj.FireWeapon();
+        Sleep(0.15 + Engine.random() * 0.1);
+    }
+
+    function FireAutomatic(float fFireTime, int rTarget) {
+        TrackLinkObj.CalcWeaponPrecision();
+        iFireTick = 0;
+        iAimCheckTick = 2;
+        while (Float(iFireTick) < fFireTime * 10.0) {
+            if (TrackLinkObj.CheckFireTarget() && eagerOr(bHitmanVisible, rTarget != iRefHitman)) {
+                if (iFireTick == iAimCheckTick) {
+                    iAimCheckTick = iFireTick + 3;
+                    if (Bool(TrackLinkObj.IsAimingAtTarget(rTarget)))
+                        TrackLinkObj.FireWeapon();
+                } else {
+                    TrackLinkObj.FireWeapon();
+                }
+                iFireTick++;
+            } else {
+                iFireTick++;
+            }
+            Sleep(0.1);
+        }
+        Sleep(0.3);
+    }
+
+    function LockAimAtPos(float x, float y, float z) {
+        bLockAimEnabled = true;
+        TrackLinkObj.AimWeaponAtPos(x, y, z);
+    }
+
+    function LockAim(SceneRef rGeom)
+    {
+        if (rGeom == rNoTarget)
+        {
+            if (!bLockAimEnabled)
+            {
+                return;
+            }
+            bLockAimEnabled = 0;
+            TrackLinkObj.AimWeaponAtGeom(rNoTarget);
+        }
+        else
+        {
+            TrackLinkObj.AimWeaponAtGeom(rGeom);
+            bLockAimEnabled = 1;
+        }
+    }
+
+    function FreezeAim()
+    {
+        TrackLinkObj.FreezeAim();
+    }
+
+    function bool IsAiming()
+    {
+        return bLockAimEnabled;
+    }
+
+    function OnStrangulate()
+    {
+        TrackLinkObj.AimWeaponAtGeom(rNoTarget);
+        FaceObject(rNoTarget);
+    }
+
+    function OnDeathCleanup()
+    {
+        TrackLinkObj.AimWeaponAtGeom(rNoTarget);
+        FaceObject(rNoTarget);
+    }
+
+    function BeforeExternalAnimation()
+    {
+        LockAim(rNoTarget);
+        LockFacing(rNoTarget);
+        LookAt(rNoTarget);
+    }
+
+    function faceHitman()
+    {
+        TurnToObject(iRefHitman, 1);
+    }
+
+    function ChooseGunPose()
+    {
+        SwitchDist(Engine.random())
+        {
+            Upto 0.3:
+            {
+                TrackLinkObj.SetHM2WeaponPrecision(fKneelingPrecision);
+                PlayAnimLoop(aGunKneeling);
+            }
+            Upto 0.6:
+            {
+                TrackLinkObj.SetHM2WeaponPrecision(fStandingPrecision);
+                PlayAnimLoop(aGun01);
+            }
+            Upto 1.0:
+            {
+                TrackLinkObj.SetHM2WeaponPrecision(fStandingPrecision);
+                PlayAnimLoop(aGun02);
+            }
+        }
+    }
+
+    function Choose9MeterGunPose()
+    {
+        SwitchDist(Engine.random())
+        {
+            Upto 0.15:
+            {
+                TrackLinkObj.SetHM2WeaponPrecision(fStandingPrecision);
+                CheckPlayAnim(aGun01);
+            }
+            Upto 0.3:
+            {
+                TrackLinkObj.SetHM2WeaponPrecision(fStandingPrecision);
+                CheckPlayAnim(aGun02);
+            }
+            Upto 0.5:
+            {
+                TrackLinkObj.SetHM2WeaponPrecision(fKneelingPrecision);
+                CheckPlayAnim(aGunKneeling);
+            }
+            Upto 0.75:
+            {
+                CheckPlayAnimWait(aWalkLeft);
+                ChooseGunPose();
+            }
+            Upto 1.0:
+            {
+                CheckPlayAnimWait(aWalkRight);
+                ChooseGunPose();
+            }
+        }
+    }
+
+    function ScanWithWeapon()
+    {
+        switch (iWeaponType)
+        {
+            case 0:
+            {
+                PlayAnim(aLookAround);
+            }
+            case 1:
+            {
+                TrackLinkObj.lockUbAnim(0);
+                PlayUnlockedAnim(aScanGun);
+            }
+            case 2:
+            {
+                TrackLinkObj.lockUbAnim(0);
+                PlayUnlockedAnim(aScanRifle);
+            }
+            case 3:
+            {
+                TrackLinkObj.lockUbAnim(0);
+                PlayUnlockedAnim(aScanRifle);
+            }
+        }
+    }
+
+    function TryWalkLeftOrRight()
+    {
+        SwitchDist(Engine.random())
+        {
+            Upto 0.5:
+            {
+                if (Bool(!CheckPlayAnim(aWalkRight)))
+                {
+                    CheckPlayAnim(aWalkLeft);
+                }
+            }
+            Upto 1.0:
+            {
+                if (Bool(!CheckPlayAnim(aWalkLeft)))
+                {
+                    CheckPlayAnim(aWalkRight);
+                }
+            }
+        }
+    }
+
+    function HandleArmedGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 480:
+            {
+                rBody = target;
+                SwitchAbsDerivedState(DoExamineBody);
+            }
+            default:
+            {
+                HandleStandardGoal(goal, target);
+            }
+        }
+    }
+
+    function DispatchStandardGoal(int goal, SceneRef target)
+    {
+        HandleArmedGoal(goal, target);
+    }
+
+    function ExamineBody(SceneRef target)
+    {
+    }
+
+    state DoExamineBody()
+    {
+        ExamineBody(rBody);
+        FinishGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HITMAN_DEAD:
+        {
+            bHitmanDead = 1;
+            LockAim(rNoTarget);
+            Link.LockFacing(rNoTarget);
+            InheritedHandler();
+        }
+        HITMAN_RESPAWN: { bHitmanDead = 0; }
+        HitObject:
+        {
+            iRefLastObjectHit = ev.rObject;
+            fLastObjectHitDist = ev.Value;
+        }
+        ObjectVisible:
+        {
+            Handler
+            {
+                if (LevelControl.isDeadBody(ev.rObject))
+                {
+                    if (Bool(!RecordDeadBody(ev.rObject)))
+                    {
+                        PushGoalNow(iValue200, 480, ev.rObject);
+                        InheritedHandler(HANDLED);
+                    }
+                }
+            }
+            InheritedHandler();
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

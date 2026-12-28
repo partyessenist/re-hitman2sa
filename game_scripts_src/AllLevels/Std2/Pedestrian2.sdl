@@ -1,0 +1,146 @@
+Script Pedestrian2 extends Neutral2
+{
+    NativeImport
+    {
+        ConditionList_If WayPointList;
+        int isWPListPath;
+        int startAtRandomPathPoint;
+        float WaitTime;
+        float SkipProbability;
+    }
+
+    ThreatPos tpos;
+    Position mypos;
+    SceneRef rWalkPoint;
+    bool bWaitAtPoint;
+    Vector tStartPos;
+    String sPointName;
+    SceneRef rNextPoint;
+    int iSkipCount;
+
+    constructor()
+    {
+        bWaitAtPoint = false;
+        if (isWPListPath == 1)
+        {
+            rWalkPoint = WayPointList.GetSeqLocation(rNoTarget);
+            if (startAtRandomPathPoint == 1)
+                rWalkPoint = WayPointList.getRefNr(Int(Float(WayPointList.getCount()) * Engine.random()));
+        }
+        else
+        {
+            rWalkPoint = WayPointList.GetRndLocation(rNoTarget);
+        }
+
+        tStartPos = Scene.GetObjectPos(rWalkPoint);
+        TrackLinkObj.SetPosition(tStartPos.fX, tStartPos.fY, tStartPos.fZ);
+    }
+
+    function int IsWaitPoint(SceneRef rPoint)
+    {
+        // The literal is the receiver in the Windows image.
+        return "Wait".contains(Scene.NameForObject(rPoint));
+    }
+
+    function int GetSkipCount(SceneRef rPoint)
+    {
+        sPointName = Scene.NameForObject(rPoint);
+        if (Bool(!sPointName.contains("Skip")))
+            return 0;
+        if (Bool(sPointName.contains("Skip1")))
+            return 1;
+        if (Bool(sPointName.contains("Skip2")))
+            return 2;
+        if (Bool(sPointName.contains("Skip3")))
+            return 3;
+        if (Bool(sPointName.contains("Skip4")))
+            return 4;
+        if (Bool(sPointName.contains("Skip5")))
+            return 5;
+        return 0;
+    }
+
+    function SceneRef NextWalkPoint()
+    {
+        if (isWPListPath == 1)
+        {
+            rNextPoint = WayPointList.GetSeqLocation(rWalkPoint);
+            iSkipCount = GetSkipCount(rNextPoint);
+            if (eagerAnd(iSkipCount > 0, Engine.random() < SkipProbability))
+            {
+                while (iSkipCount > 0)
+                {
+                    iSkipCount--;
+                    rNextPoint = WayPointList.GetSeqLocation(rWalkPoint);
+                }
+            }
+        }
+        else
+        {
+            rNextPoint = WayPointList.GetRndLocation(rWalkPoint);
+        }
+        return rNextPoint;
+    }
+
+    function OnPathRequest()
+    {
+        if (bWaitAtPoint)
+            SwitchState(WaitAtPoint);
+
+        if (bCalm)
+        {
+            rWalkPoint = NextWalkPoint();
+            if (Bool(IsWaitPoint(rWalkPoint)))
+                bWaitAtPoint = true;
+            else
+                bWaitAtPoint = false;
+            WalkToRefLocation(rWalkPoint);
+        }
+    }
+
+    function WaitAtWalkPoint()
+    {
+        PlayAnimLoop(aDefaultRelaxed);
+        Sleep(WaitTime);
+    }
+
+    state normal()
+    {
+        Sleep(Engine.random() * 5.0);
+        rWalkPoint = NextWalkPoint();
+        SwitchState(walk);
+    }
+
+    state WaitAtPoint()
+    {
+        StopPath();
+        WaitAtWalkPoint();
+        SwitchAbsDerivedState(walk);
+    }
+
+    state ResumeWhatever()
+    {
+        bCalm = true;
+        SwitchState(walk);
+    }
+
+    state walk()
+    {
+        WalkToRefLocationWait(rWalkPoint);
+        if (IsPathError())
+            Sleep(3.0);
+        rWalkPoint = NextWalkPoint();
+
+        HandleEvent(InEvent ev)
+        {
+            PATHREQUEST: { OnPathRequest(); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        PATHREQUEST: {}
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

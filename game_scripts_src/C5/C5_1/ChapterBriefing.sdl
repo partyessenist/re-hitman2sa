@@ -1,0 +1,36 @@
+InEvent CutSequence_End
+{
+    int rCutSequenceList;
+}
+
+Script C5ChapterBriefing
+{
+    Geom_If Geom;
+    Scene_If Scene;
+    Engine_If Engine;
+    string sNextScene;
+
+    constructor()
+    {
+        SetStartState(RunIt);
+    }
+
+    function LoadNextScene()
+    {
+        sNextScene = Engine.GetGlobalString("strNextScene");
+        Scene.PopScene();
+        Scene.PushScene(sNextScene);
+    }
+
+    state RunIt()
+    {
+        SceneRef rThis = Geom.GetSceneRef();
+        Geom.SendCommand_r(rThis, "CutSequence_Start", rThis);
+        Sleep(1000000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CutSequence_End: { LoadNextScene(); }
+    }
+}

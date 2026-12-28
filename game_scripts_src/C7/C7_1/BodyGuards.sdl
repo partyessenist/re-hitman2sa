@@ -1,0 +1,116 @@
+InEvent Mr17Killed {}
+InEvent Mr17KilledCloseup {}
+InEvent Mr17FoundDead {}
+InEvent Mr17SetPosition {}
+InEvent GuardFoundMr17 {}
+InEvent SlowDownTheCar {}
+InEvent StopTheCar {}
+
+Script BodyGuards extends Guard2
+{
+    NativeImport
+    {
+        SceneRef m_rStartPos;
+    }
+
+    bool bMr17Suit, bSuitAccepted, bFoundMr17;
+    SceneRef rMr17, rLevel;
+
+    constructor()
+    {
+        tHitmanPos = Scene.GetObjectPos(iRefThis);
+    }
+
+    function DispatchBodyguardGoal(int goal, SceneRef target)
+    {
+        HandleGuardGoal(goal, target);
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        DispatchBodyguardGoal(goal, target);
+    }
+
+    function SetSightRanges(float alertRange, float relaxedRange)
+    {
+        fAlertVisRange = alertRange;
+        fRelaxedVisRange = relaxedRange;
+    }
+
+    function OnSuitCheck() {}
+
+    function int AcceptSuit(String suit)
+    {
+        bSuitAccepted = 1;
+        bMr17Suit = 0;
+        if (Bool(Scene.GetSceneBool("g_Mr17Killed")))
+            fXenophobia = 1.0;
+        else
+            fXenophobia = 0.0;
+        OnSuitCheck();
+        bFoundMr17 = Scene.GetSceneBool("g_Mr17FoundDead") != 0;
+        if (suit.contains("MrSeventeen") && !bFoundMr17)
+        {
+            fXenophobia = 0.0;
+            fRecognitionRadius = Float(iValue250);
+            fSuitFamiliarity = 1.0;
+            bMr17Suit = 1;
+        }
+        else if (Bool(suit.contains("RussianCivilian")))
+        {
+            fRecognitionRadius = Float(iValue320);
+            fSuitFamiliarity = 0.5;
+        }
+        else if (Bool(suit.contains("BodyguardMafiaRussian")))
+        {
+            fRecognitionRadius = Float(iValue320);
+            fSuitFamiliarity = 0.3;
+        }
+        else
+            bSuitAccepted = 0;
+        fSuitFamiliarity = 0.0;
+        return bSuitAccepted;
+    }
+
+    function OnBodySearchFinished()
+    {
+        rMr17 = Scene.GetSceneRef("g_Mr17");
+        if (rDeadBody == rMr17)
+        {
+            rLevel = Scene.GetSceneRef("LevelControl");
+            Geom.SendCommand(rLevel, "Mr17FoundDead");
+        }
+    }
+
+    state Dorment()
+    {
+        Scene.makeInactive(iRefThis);
+        Sleep(1000000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnpauseScript: { SwitchState(Wakeup); }
+            Mr17Killed:
+            {
+                SwitchState(Wakeup);
+                ParentHandler();
+            }
+            UnknownEvent: {}
+        }
+    }
+
+    state Wakeup()
+    {
+        Scene.MakeActive(iRefThis);
+        Scene.CopyObjectPosDir(iRefThis, m_rStartPos);
+        GuardPoint = m_rStartPos;
+        DrawWeapon();
+        ProcessGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        PauseScript: { SwitchState(Dorment); }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

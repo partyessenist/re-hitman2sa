@@ -1,0 +1,76 @@
+InEvent TurnOn {}
+InEvent TurnOff {}
+InEvent HitmanSetOffAlarm {}
+InEvent InsideCastle {}
+
+Script Alarm extends PlaceableObject
+{
+    NativeImport
+    {
+        SceneRef m_rOnDisplay;
+        SceneRef m_rLevelControl;
+        SceneRef m_rLaserSound;
+        SceneRef m_rAlarmSound;
+    }
+
+    Geom_If Geom;
+    Scene_If Scene;
+    Engine_If Engine;
+    LevelControl_if LevelControl;
+
+    constructor()
+    {
+        SetStartState(TurnedOn);
+    }
+
+    state TurnedOn()
+    {
+        SceneRef rSelf;
+        String sMessage;
+
+        Geom.SendCommand(m_rLaserSound, "MSG_SOUNDSEGMENTSTART");
+        rSelf = Geom.GetSceneRef();
+        sMessage = Scene.NameForObject(rSelf) # " on";
+        Scene.UnhideObject(m_rOnDisplay);
+        while (1)
+            Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            HitmanSetOffAlarm: { SwitchState(Alarm); }
+            TurnOff: { SwitchState(TurnedOff); }
+        }
+    }
+
+    state TurnedOff()
+    {
+        SceneRef rSelf;
+        String sMessage;
+
+        Geom.SendCommand(m_rLaserSound, "MSG_SOUNDSEGMENTSTOP");
+        rSelf = Geom.GetSceneRef();
+        sMessage = Scene.NameForObject(rSelf) # " off";
+        sMessage = "hiding :" # Scene.NameForObject(m_rOnDisplay);
+        Scene.HideObject(m_rOnDisplay);
+        while (1)
+            Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            HitmanSetOffAlarm: { Geom.SendCommand(m_rLevelControl, "InsideCastle"); }
+            TurnOn: { SwitchState(TurnedOn); }
+        }
+    }
+
+    state Alarm()
+    {
+        Geom.SendCommand(m_rAlarmSound, "MSG_SOUNDSEGMENTSTART");
+        LevelControl.SendCommand("AlarmTriggered");
+        SwitchState(TurnedOn);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent: {}
+    }
+}

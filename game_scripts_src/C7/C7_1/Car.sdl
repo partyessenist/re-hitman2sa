@@ -1,0 +1,21 @@
+Script Car extends Car71
+{
+    int bWaitAtEnd;
+    String sObjectName;
+
+    constructor()
+    {
+        SetAcceleration(300.0, 300.0);
+        SetSpeed(700.0);
+        sObjectName = Scene.NameForObject(rSelf);
+        bWaitAtEnd = sObjectName.contains("#0");
+    }
+
+    function OnPathEnd(SceneRef rPath)
+    {
+        if (bWaitAtEnd == 1)
+            Sleep(10.0);
+
+        SelectNextPath();
+    }
+}

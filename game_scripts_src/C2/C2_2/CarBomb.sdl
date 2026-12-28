@@ -1,0 +1,41 @@
+InEvent MSG_BombActivated
+{
+    SceneRef rCar;
+}
+
+Script CarBomb
+{
+    Geom_If GeomObj;
+    Scene_If Scene;
+    Engine_If Engine;
+    SceneRef rBomb;
+    String sBombName;
+    SceneRef rCar;
+    String sCarName;
+
+    constructor()
+    {
+        rBomb = GeomObj.getSceneRef();
+        sBombName = Scene.NameForObject(rBomb);
+        SetStartState(Idle);
+    }
+
+    state Idle()
+    {
+        GeomObj.sendCommandRecursive_i(rBomb, "MSG_EXPLOSIVESETRANGE", 1000);
+        GeomObj.sendCommandRecursive_i(rBomb, "MSG_EXPLOSIVESETDAMAGE", 30000);
+        Sleep(10000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        MSG_BombActivated:
+        {
+            rCar = ev.rCar;
+            sCarName = Scene.NameForObject(rCar);
+            GeomObj.sendCommand_r(rCar, "CarBombAttached", rBomb);
+            GeomObj.sendCommandRecursive_i(rCar, "ActionHide", 0);
+        }
+        UnknownEvent: {}
+    }
+}

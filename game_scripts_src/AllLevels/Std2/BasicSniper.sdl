@@ -1,0 +1,216 @@
+Script BasicSniper extends Armed2
+{
+    NativeImport
+    {
+        GuardArbiter_if m_Arbiter;
+    }
+
+    int aListening, aCheckRifle;
+    SceneRef rStart, rTarget;
+    bool bTurnToTarget, bReturnToStart;
+    float fWarningDelay, fSecondShotDelay, fReaimDelay;
+    bool bNinja, bWarningShown;
+
+    constructor()
+    {
+        aListening = TrackLinkObj.getAnimHandle("UB_Listening01");
+        aCheckRifle = TrackLinkObj.getAnimHandle("Ninja_Check_Rifle");
+        rStart = rNoTarget;
+        bTurnToTarget = 0;
+        bReturnToStart = 1;
+        fWarningDelay = 2.0;
+        fSecondShotDelay = 2.0;
+        fReaimDelay = 3.0;
+        bNinja = 0;
+        bWarningShown = 0;
+        rStart = Actor.GetInitialRefPos();
+        SetStartState(InitSniper);
+    }
+
+    function ExamineBody(SceneRef rBody)
+    {
+        PopGoal();
+        SwitchAbsDerivedState(LookForTarget);
+    }
+
+    state InitSniper()
+    {
+        drawWeapon();
+        TrackLinkObj.SetVisRangeSpeed(10000.0, 100.0);
+        SwitchAbsDerivedState(LookForTarget);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent:
+            {
+                ParentHandler(HANDLED);
+            }
+        }
+    }
+
+    state LookForTarget()
+    {
+        String suit, visibleSuit;
+        fAccumulatedAnger = 0.0;
+        LockAim(rNoTarget);
+        LookAt(rNoTarget);
+        if (bHitmanVisible)
+        {
+            suit = LevelControl.getSuitName(iRefHitman);
+            if (!AcceptSuit(suit))
+            {
+                SwitchAbsDerivedState(AimForTarget);
+            }
+        }
+
+        if (bReturnToStart)
+        {
+            bReturnToStart = 0;
+            MatchObjectDirection(rStart, 0);
+        }
+        if (bTurnToTarget)
+        {
+            bTurnToTarget = 0;
+            TurnToObject(rTarget, 1);
+        }
+
+        TrackLinkObj.shootIntoGround(0);
+        SwitchDist(Engine.random())
+        {
+            Upto 0.3333:
+            {
+                PlayAnimWait(aYawn);
+            }
+            Upto 0.6667:
+            {
+                PlayUnlockedAnimWait(aCough);
+            }
+            Upto 1.0:
+            {
+                PlayAnimWait(aListening);
+            }
+        }
+
+        TrackLinkObj.shootIntoGround(0);
+        PlayAnimWait(aStandRelaxedMan);
+        if (!bNinja)
+        {
+            TrackLinkObj.shootIntoGround(0);
+            PlayUnlockedAnimWait(aCheckRifle);
+        }
+        TrackLinkObj.shootIntoGround(0);
+        PlayAnimWait(aStandRelaxedMan);
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep:
+            {
+                if (ev.rSource == rTarget)
+                {
+                    bTurnToTarget = 1;
+                }
+            }
+
+            Msg_Sound_Shot:
+            {
+                if (ev.rSource == rTarget)
+                {
+                    bTurnToTarget = 1;
+                }
+            }
+
+            ObjectVisible:
+            {
+                if (iRefHitman == ev.rObject)
+                {
+                    visibleSuit = LevelControl.getSuitName(iRefHitman);
+                    if (!AcceptSuit(visibleSuit))
+                    {
+                        SwitchAbsDerivedState(AimForTarget);
+                    }
+                }
+                ParentHandler(HANDLED);
+            }
+
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state AimForTarget()
+    {
+        fAccumulatedAnger = 10.0;
+        if (!bNinja)
+        {
+            PlayAnimLoop(aStandTenseArmed);
+        }
+        else
+        {
+            SetPriority(40);
+        }
+        TrackLinkObj.shootIntoGround(0);
+        TurnToObject(rTarget, 1);
+        TrackLinkObj.LookAt(rTarget);
+        LockAim(rTarget);
+        if (!bWarningShown)
+        {
+            bWarningShown = 1;
+            GUI.displayWarning("AllLevels/Info/Sniper");
+            Sleep(fWarningDelay);
+        }
+        SwitchAbsDerivedState(ShootTarget);
+    }
+
+    state ShootTarget()
+    {
+        int iAttempt, iLevel;
+        SetPriority(10);
+        iAttempt = 0;
+        while (iAttempt < 5)
+        {
+            if (Bool(TrackLinkObj.CheckFireTarget()))
+            {
+                iLevel = Engine.GetGlobalInt("lethed");
+                if (iLevel == 1)
+                {
+                    TrackLinkObj.SetWeaponPrecision(0.1);
+                }
+                else
+                {
+                    TrackLinkObj.SetWeaponPrecision(0.0);
+                }
+                if (Bool(TrackLinkObj.IsAimingAtTarget(rTarget)))
+                {
+                    fireshot();
+                    Sleep(fSecondShotDelay);
+                    fireshot();
+                    Sleep(fReaimDelay);
+                    SwitchAbsDerivedState(AimForTarget);
+                }
+            }
+            iAttempt++;
+            Sleep(0.1);
+        }
+        SwitchAbsDerivedState(LookForTarget);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ObjectNotVisible:
+        {
+            if (rTarget == ev.rObject)
+            {
+                bReturnToStart = 1;
+                SwitchAbsDerivedState(LookForTarget);
+            }
+            InheritedHandler(HANDLED);
+        }
+
+        UnknownEvent:
+        {
+            ParentHandler();
+        }
+    }
+}

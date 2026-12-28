@@ -1,0 +1,14 @@
+Script NinjaBeamWatcher32b extends NinjaBeamWatcher
+{
+    int animJumpLeft;
+
+    constructor()
+    {
+        animJumpLeft = TrackLinkObj.getAnimHandle("Jump_Ledge_Left_High");
+    }
+
+    function JumpLeft()
+    {
+        PlayAnimWait(animJumpLeft);
+    }
+}

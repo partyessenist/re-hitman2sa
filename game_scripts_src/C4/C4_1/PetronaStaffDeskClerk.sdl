@@ -1,0 +1,278 @@
+InEvent HitmanAtDesk;
+InEvent GuestAtDesk { SceneRef Guest; }
+InEvent talk { int Action; }
+
+Script PetronaStaffDeskClerk extends PetronaNeutral
+{
+    NativeImport
+    {
+        SceneRef rDesk;
+        SceneRef rComputer;
+    }
+
+    int aBow, aTyping, aCheckWatch;
+    SceneRef rGuest;
+    bool bUsedComputer;
+    float fTalking, fListening;
+
+    constructor()
+    {
+        aBow = TrackLinkObj.getAnimHandle("Chinese_Bow");
+        aTyping = TrackLinkObj.getAnimHandle("UB_Typing");
+        aCheckWatch = TrackLinkObj.getAnimHandle("UB_LookWatch");
+        bUsedComputer = 0;
+    }
+
+    function TalkAnim()
+    {
+        fTalking = Engine.random();
+        SwitchDist(fTalking)
+        {
+            upto 0.25:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking01);
+                fTalking = Engine.random() * 10.0;
+                sleep(fTalking);
+            }
+            upto 0.5:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking02);
+                fTalking = Engine.random() * 10.0;
+                sleep(fTalking);
+            }
+            upto 0.75:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking03);
+                fTalking = Engine.random() * 10.0;
+                sleep(fTalking);
+            }
+            upto 1.0:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking04);
+                fTalking = Engine.random() * 10.0;
+                sleep(fTalking);
+            }
+        }
+    }
+
+    function ListenAnim()
+    {
+        fListening = Engine.random();
+        SwitchDist(fListening)
+        {
+            upto 0.33:
+            {
+                TrackLinkObj.PlayAnimLoop(aListening01);
+                fListening = Engine.random() * 10.0;
+                sleep(fListening);
+            }
+            upto 0.66:
+            {
+                TrackLinkObj.PlayAnimLoop(aListening02);
+                fListening = Engine.random() * 10.0;
+                sleep(fListening);
+            }
+            upto 1.0:
+            {
+                TrackLinkObj.PlayAnimLoop(aListening04);
+                fListening = Engine.random() * 10.0;
+                sleep(fListening);
+            }
+        }
+    }
+
+    function Bow(SceneRef guest)
+    {
+        FaceObject(guest);
+        TrackLinkObj.LookAt(guest);
+        PlayAnimWait(aBow);
+    }
+
+    state idle()
+    {
+        resume = CurrentState();
+        if (eagerAnd(!bUsedComputer, Engine.random() > 0.7))
+        {
+            SwitchState(useComputer);
+        }
+        PlayAnimLoop(aStandRelaxedMan);
+        PlayIdleAnim();
+        bUsedComputer = 0;
+    }
+
+    state resumeWhatever()
+    {
+        resume = CurrentState();
+        bEscaped = 0;
+        WalkToRefLocationWait(rDesk);
+        SwitchState(idle);
+    }
+
+    state useComputer()
+    {
+        String clerk;
+        resume = CurrentState();
+        bUsedComputer = 1;
+        WalkToRefLocationWait(rComputer);
+        Scene.CopyObjectPosDir(iRefThis, rComputer);
+        clerk = Scene.NameForParentObject(iRefThis);
+        if (Bool(clerk.contains("F")))
+        {
+            PlayAnimWait(aStandRelaxedMan);
+        }
+        else
+        {
+            PlayAnimWait(aTyping);
+            PlayAnimWait(aTyping);
+        }
+        if (Engine.random() > 0.8)
+        {
+            PlayAnimWait(aCheckWatch);
+        }
+        WalkToRefLocationWait(rDesk);
+        Scene.CopyObjectPosDir(iRefThis, rDesk);
+        SwitchState(idle);
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep: {}
+            Thread_TurnAround: {}
+            Thread_TooClose: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state walkToDesk()
+    {
+        StateRef after;
+        String clerk, voice, prefix;
+        resume = CurrentState();
+        if (TrackLinkObj.GetDistanceToObject(rDesk) > 50.0)
+        {
+            WalkToRefLocationWait(rDesk);
+        }
+        Bow(rGuest);
+        if (rGuest != iRefHitman)
+        {
+            SwitchState(initiateTalk);
+        }
+        else
+        {
+            after = StateRef(idle);
+            clerk = Scene.NameForParentObject(iRefThis);
+            if (Bool(clerk.contains("F")))
+            {
+                voice = "female/";
+            }
+            else
+            {
+                voice = "Male/";
+            }
+            SwitchDist(Engine.random())
+            {
+                upto 0.33: { prefix = "/C4-1/Hitman/AskingStaff1/" # voice; }
+                upto 0.66: { prefix = "/C4-1/Hitman/AskingStaff2/" # voice; }
+                upto 1.0:  { prefix = "/C4-1/Hitman/AskingStaff3/" # voice; }
+            }
+            BeginDialog(prefix, "b", "a", after);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            GuestAtDesk: {}
+            Msg_Sound_FootStep: {}
+            Thread_TurnAround: {}
+            Thread_TooClose: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state initiateTalk()
+    {
+        resume = CurrentState();
+        TrackLinkObj.sendScriptCommand_i(rGuest, "talk", 0);
+        SwitchState(talkToCustommer);
+    }
+
+    state talkToCustommer()
+    {
+        resume = CurrentState();
+        FaceObject(rGuest);
+        TalkAnim();
+        SwitchDist(Engine.random())
+        {
+            upto 0.8:
+            {
+                TrackLinkObj.sendScriptCommand_i(rGuest, "talk", 1);
+                SwitchState(listenToCustommer);
+            }
+            upto 1.0:
+            {
+                TrackLinkObj.sendScriptCommand_i(rGuest, "talk", 2);
+                SwitchState(endTalk);
+            }
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep: {}
+            Thread_TurnAround: {}
+            Thread_TooClose: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state listenToCustommer()
+    {
+        resume = CurrentState();
+        FaceObject(rGuest);
+        ListenAnim();
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep: {}
+            Thread_TurnAround: {}
+            Thread_TooClose: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state endTalk()
+    {
+        resume = CurrentState();
+        SwitchState(idle);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        GuestAtDesk:
+        {
+            if (!bEscaped)
+            {
+                rGuest = ev.Guest;
+                SwitchState(walkToDesk);
+            }
+        }
+        talk:
+        {
+            if (!bEscaped)
+            {
+                switch (ev.Action)
+                {
+                    case 0: {}
+                    case 1: { SwitchState(talkToCustommer); }
+                    case 2: { SwitchState(endTalk); }
+                }
+            }
+        }
+        HitmanAtDesk:
+        {
+            if (!bEscaped)
+            {
+                rGuest = iRefHitman;
+                SwitchState(walkToDesk);
+            }
+        }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

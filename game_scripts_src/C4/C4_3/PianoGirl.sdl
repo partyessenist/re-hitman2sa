@@ -1,0 +1,125 @@
+Script PianoGirl extends SidjanBodyGuard
+{
+    NativeImport
+    {
+        SceneRef rPianoBench;
+        SceneRef rPiano;
+    }
+
+    int aSitOnChair, aPlayPiano;
+    int rPianoSound;
+    bool bPlaying;
+    float fGestureRoll;
+
+    constructor()
+    {
+        aSitOnChair = TrackLinkObj.getAnimHandle("Sit_On_Chair_Right");
+        aPlayPiano = TrackLinkObj.getAnimHandle("Play_Piano");
+        bPlaying = 0;
+        NewTarget(iRefHitman);
+        SetVisibilityMultiplier(0.1);
+        SetStartState(sitAtPiano);
+        Fork(CheckStatus);
+        Link.SetFootWear("*Heel*");
+    }
+
+    function TalkingGesture()
+    {
+        fGestureRoll = Engine.random();
+        SwitchDist(fGestureRoll)
+        {
+            Upto 0.25:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking01);
+                fGestureRoll = Engine.random() * 10.0;
+                Sleep(fGestureRoll);
+            }
+            Upto 0.5:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking02);
+                fGestureRoll = Engine.random() * 10.0;
+                Sleep(fGestureRoll);
+            }
+            Upto 0.75:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking03);
+                fGestureRoll = Engine.random() * 10.0;
+                Sleep(fGestureRoll);
+            }
+            Upto 1.0:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking04);
+                fGestureRoll = Engine.random() * 10.0;
+                Sleep(fGestureRoll);
+            }
+        }
+    }
+
+    function StopPiano()
+    {
+        if (bPlaying)
+        {
+            Sound.StopSound(rPianoSound);
+            bPlaying = 0;
+        }
+    }
+
+    function OnEndStandDown()
+    {
+        SwitchState(sitAtPianoWalk);
+    }
+
+    function OnDeathExtra() { StopPiano(); }
+    function StopPianoHook() { StopPiano(); }
+    function OnDeathCleanup() { StopPiano(); }
+    function OnAttackTarget() { StopPiano(); }
+    function UnknownHook18B2() { StopPiano(); }
+    function OnHitType6() { StopPiano(); }
+    function OnHitType4() { StopPiano(); }
+
+    state sitAtPianoWalk()
+    {
+        WalkToRefLocationWait(rPianoBench);
+        SwitchState(sitAtPiano);
+    }
+
+    state sitAtPiano()
+    {
+        Actor.shootIntoGround(0);
+        PlayAnimWait(aSitOnChair);
+        Scene.CopyObjectPosDir(iRefThis, rPianoBench);
+        SwitchState(playPiano);
+    }
+
+    state playPiano()
+    {
+        int wave;
+        PlayAnimLoop(aPlayPiano);
+        wave = Sound.FindWave("*Mozart*");
+        rPianoSound = Sound.Play3DSound2(wave, rPiano, 0, 0.0);
+        Sound.SetLoop(rPianoSound, 1);
+        Sound.SetVolume(rPianoSound, 70);
+        Sound.SetMinDist(rPianoSound, 2.5);
+        bPlaying = 1;
+        Sleep(100000.0);
+    }
+
+    state CheckStatus()
+    {
+        if (eagerOr(iAlertMode > 0, WeaponDrawn))
+            StopPiano();
+        Sleep(0.25);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Msg_Sound_FootStep: {}
+        ObjectVisible:
+        {
+            if (ev.rObject == iRefHitman)
+                SetVisibilityMultiplier(1.0);
+            InheritedHandler();
+        }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

@@ -1,0 +1,164 @@
+InEvent HelpOfficer {}
+InEvent CIACutStarted {}
+InEvent CIACutEnded {}
+
+Script _2ndBsmtGuard extends KGBHQGuard
+{
+    NativeImport
+    {
+        SceneRef rAlarmPos;
+        int iTalker = 0;
+        SoundRef rSoundBump;
+        SceneRef rDoor;
+    }
+
+    int iUnused6EC;
+    bool bHasTalked, bInside, bCutEnded;
+    float fWaitUntil;
+    int iReserved;
+
+    constructor()
+    {
+        bHasTalked = 0;
+        bInside = 0;
+        bCutEnded = 0;
+        fWaitUntil = 0.0;
+        SetStartState(Startup);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (Bool(sSuit.contains("Officer")))
+        {
+            fRecognitionRadius = Float(iValue320);
+            fXenophobia = 0.0;
+            fTrespassAnnoyance = 0.0;
+            fSuitFamiliarity = 1.0;
+            fRunAnnoyance = 0.5;
+            fProximityAnnoyance = 0.5;
+            return 1;
+        }
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function HandleBasementGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 20: { SwitchAbsDerivedState(HelpOfficer); }
+            case 21: { SwitchAbsDerivedState(StandTense); }
+            case 22: { SwitchState(WaitForHM); }
+            case 23: { SwitchState(PauseWhileCut); }
+            default: { StartHeadquartersGoal(iGoal, rTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        HandleBasementGoal(iGoal, rTarget);
+    }
+
+    state threadTalk()
+    {
+        Sound.Play3dSound(rSoundBump, rDoor);
+        Dialog.OneLiner("C2-3/Guards/Sounding_alarm1", iRefThis, 100.0, 1.5);
+        Sleep(0.3);
+        Sound.Play3dSound(rSoundBump, rDoor);
+        Sleep(0.3);
+        Sound.Play3dSound(rSoundBump, rDoor);
+        Sleep(0.3);
+        Sound.Play3dSound(rSoundBump, rDoor);
+        Sleep(2.0);
+        Dialog.OneLiner("C2-3/Guards/Sounding_alarm1", iRefThis, 100.0, 1.5);
+        Sleep(0.3);
+        Sound.Play3dSound(rSoundBump, rDoor);
+        Sleep(0.3);
+        Sound.Play3dSound(rSoundBump, rDoor);
+        Sleep(0.3);
+        Sound.Play3dSound(rSoundBump, rDoor);
+        Terminate();
+    }
+
+    state Startup()
+    {
+        PushGoalNow(100, 500, rNoTarget);
+    }
+
+    state HelpOfficer()
+    {
+        RunToRefLocationWait(rAlarmPos);
+        if (iTalker && !bHasTalked)
+        {
+            bHasTalked = 1;
+            Fork(threadTalk);
+        }
+        PopGoal();
+        PushGoalNow(300, 21, rNoTarget);
+    }
+
+    state StandTense()
+    {
+        if (eagerAnd(!bInside, bCutEnded))
+        {
+            fWaitUntil = Engine.getTime() + 20.0;
+            PopGoal();
+            PushGoalNow(300, 22, rNoTarget);
+        }
+        AlertLookout_Var();
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible: { ParentHandler(); }
+            LNKANIMEND: { ParentHandler(); }
+            CheckInsideEnter: { ParentHandler(); }
+            CheckInsideLeave: { ParentHandler(); }
+            UnknownEvent:
+            {
+                if (!bInside)
+                    ParentHandler();
+            }
+        }
+    }
+
+    state WaitForHM()
+    {
+        while (Engine.getTime() < fWaitUntil)
+            PlayAnimWait(aGunKneeling);
+        FinishGoal();
+    }
+
+    state PauseWhileCut()
+    {
+        Scene.CopyObjectPosDir(iRefThis, GuardPoint);
+        WaitForCondition(bCutEnded);
+        RunToRefLocationWait(rAlarmPos);
+        PopGoal();
+        PushGoalNow(300, 21, rNoTarget);
+
+        HandleEvent(InEvent ev)
+        {
+            LNKANIMEND: { ParentHandler(); }
+            PATHERROR: { ParentHandler(); }
+            PATHFINISHED: { ParentHandler(); }
+            PATHCANCELED: { ParentHandler(); }
+            HM2_ProjectileHit: { ParentHandler(); }
+            ObjectVisible: { ParentHandler(); }
+            ObjectNotVisible: { ParentHandler(); }
+            CIACutEnded: { ParentHandler(); }
+            UnknownEvent: {}
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HelpOfficer: { PushGoalNow(300, 20, rNoTarget); }
+        CIACutStarted: { PushGoalNow(1050, 23, rNoTarget); }
+        CIACutEnded: { bCutEnded = 1; }
+        CheckInsideEnter: { bInside = 1; }
+        CheckInsideLeave: { bInside = 0; }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

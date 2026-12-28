@@ -1,0 +1,68 @@
+// Manual reconstruction. The inherited member and function names are editorial.
+// Being2 supplies tLastHit, iRefThis, the animation helpers and the event type.
+
+Script bird extends Being2
+{
+    int animHeadShot;
+    int animDie;
+    int animStand;
+
+    constructor()
+    {
+        animHeadShot = TrackLinkObj.getAnimHandle("HeadShot");
+        animDie      = TrackLinkObj.getAnimHandle("Die_01");
+        animStand    = TrackLinkObj.getAnimHandle("Stand_Tense");
+
+        TrackLinkObj.SetBloodAmount(2.5);
+        SetStartState(idle);
+    }
+
+    // Override the base animation setup with an empty body.
+    function InitAnimHandles()
+    {
+    }
+
+    function ApplyDamage(int damage)
+    {
+        SwitchState(Dead);
+    }
+
+    state Dead()
+    {
+        Geom.sendCommand(iRefThis, "MSG_STOPPATH");
+        Actor.shootIntoGround(1);
+
+        if (tLastHit.iBone == 1)
+            PlayAnim(animHeadShot);
+        else
+            PlayAnim(animDie);
+
+        while (1)
+            Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    state idle()
+    {
+        PlayAnimLoop(animStand);
+        Sleep(100000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HM2_ProjectileHit:
+        {
+            tLastHit.iBone = ev.Bone;
+            SwitchState(Dead);
+        }
+
+        UnknownEvent:
+        {
+            ParentHandler();
+        }
+    }
+}

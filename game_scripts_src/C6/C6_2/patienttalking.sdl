@@ -1,0 +1,219 @@
+InEvent TalkToNurse {}
+InEvent ListenToNurse {}
+InEvent StopTalking {}
+
+Script PatientTalking extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef rChair;
+        SceneRef rNurse;
+    }
+
+    int aSit, aBored, aSleeping, aListen1, aListen2, aListen4;
+    StateRef stSeat;
+    int iHelpCount;
+    bool bSeekingHelp;
+    String sHitmanSuit;
+
+    constructor()
+    {
+        aSit = TrackLinkObj.getAnimHandle("Sit_On_Chair_Front");
+        aBored = TrackLinkObj.getAnimHandle("UB_Sit_on_chair_Bored");
+        aSleeping = TrackLinkObj.getAnimHandle("Sit_On_Chair_Sleeping");
+        aListen1 = TrackLinkObj.getAnimHandle("UB_Listening01");
+        aListen2 = TrackLinkObj.getAnimHandle("UB_Listening02");
+        aListen4 = TrackLinkObj.getAnimHandle("UB_Listening04");
+        stSeat = StateRef(GoSitOnChair);
+        iHelpCount = 0;
+        SetStartState(Startup);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        fRecognitionRadius = 50.0;
+        if (Bool(sSuit.contains("BodyGuard")))
+        {
+            fRecognitionRadius = 100.0;
+            fXenophobia = 0.0;
+            fSuitFamiliarity = 1.0;
+            fProximityAnnoyance = 0.0;
+            fTrespassAnnoyance = 0.0;
+            return 1;
+        }
+        else if (sSuit.contains("Patient") || sSuit.contains("Cult"))
+        {
+            if (Bool(LevelControl.IsCharacterArmed(iRefHitman)))
+            {
+                fRecognitionRadius = Float(iValue600);
+                fSuitFamiliarity = 0.0;
+                return 0;
+            }
+            fRecognitionRadius = 100.0;
+            fXenophobia = 0.0;
+            fSuitFamiliarity = 1.0;
+            fProximityAnnoyance = 0.0;
+            fTrespassAnnoyance = 0.0;
+            return 1;
+        }
+        else
+        {
+            fSuitFamiliarity = 0.0;
+            fXenophobia = 1.0;
+            fTrespassAnnoyance = 1.0;
+            return 0;
+        }
+    }
+
+    function OnReachedHelpLocation()
+    {
+        if (iHelpCount > 2)
+        {
+            iHelpCount = 0;
+            bSeekingHelp = 0;
+            SwitchState(Normal);
+        }
+        else
+            iHelpCount++;
+    }
+
+    function OnRunToHelpLocation()
+    {
+        bSeekingHelp = 1;
+        TrackLinkObj.EraseGoal(1);
+        TrackLinkObj.EraseGoal(2);
+        TrackLinkObj.EraseGoal(3);
+        TrackLinkObj.EraseGoal(4);
+        PlayAnim(aStandRelaxedMan);
+        Sleep(0.2);
+    }
+
+    function OnRunToSafeLocation()
+    {
+        bSeekingHelp = 1;
+        TrackLinkObj.EraseGoal(1);
+        TrackLinkObj.EraseGoal(2);
+        TrackLinkObj.EraseGoal(3);
+        TrackLinkObj.EraseGoal(4);
+        PlayAnim(aStandRelaxedMan);
+        Sleep(0.2);
+    }
+
+    function DispatchPatientGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 1: { SwitchAbsDerivedState(GoSitOnChair); }
+            case 2: { SwitchAbsDerivedState(SitOnChairIdle); }
+            case 3: { SwitchAbsDerivedState(TalkToNurse); }
+            case 4: { SwitchAbsDerivedState(ListenToNurse); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        DispatchPatientGoal(iGoal, rTarget);
+    }
+
+    state Normal()
+    {
+        TrackLinkObj.EraseGoal(1);
+        TrackLinkObj.EraseGoal(2);
+        TrackLinkObj.EraseGoal(3);
+        TrackLinkObj.EraseGoal(4);
+        bSeekingHelp = 0;
+        PushGoal(110, 1, rNoTarget);
+        PushGoal(100, 2, rNoTarget);
+        ProcessGoal();
+    }
+
+    state Startup()
+    {
+        PushGoal(110, 1, rNoTarget);
+        PushGoal(100, 2, rNoTarget);
+        ProcessGoal();
+    }
+
+    state GoSitOnChair()
+    {
+        WalkToRefLocationWait(rChair);
+        Actor.shootIntoGround(0);
+        PlayAnimWait(aSit);
+        Actor.LookAt(rNurse);
+        FinishGoal();
+    }
+
+    state SitOnChairIdle()
+    {
+        PlayAnimWait(aBored);
+        PlayAnimWait(aSleeping);
+        PlayAnimWait(aSleeping);
+        PlayAnimWait(aSleeping);
+        PlayAnimWait(aYawn);
+        PlayAnimWait(aBored);
+    }
+
+    state TalkToNurse()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.25: { PlayAnimWait(aTalking01); }
+            upto 0.5: { PlayAnimWait(aTalking02); }
+            upto 0.75: { PlayAnimWait(aTalking03); }
+            upto 1.0: { PlayAnimWait(aTalking04); }
+        }
+    }
+
+    state ListenToNurse()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.33: { PlayAnimWait(aListen1); }
+            upto 0.66: { PlayAnimWait(aListen2); }
+            upto 1.0: { PlayAnimWait(aListen4); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ObjectVisible:
+        {
+            if (eagerAnd(ev.rObject == iRefHitman, !bSeekingHelp))
+            {
+                sHitmanSuit = LevelControl.getSuitName(iRefHitman);
+                if (!AcceptSuit(sHitmanSuit))
+                {
+                    RememberHitman();
+                    SwitchState(RunToHelpLocation);
+                }
+            }
+            InheritedHandler();
+        }
+        TalkToNurse:
+        {
+            if (!bSeekingHelp)
+            {
+                PopGoal();
+                PushGoalNow(105, 3, rNoTarget);
+            }
+        }
+        ListenToNurse:
+        {
+            if (!bSeekingHelp)
+            {
+                PopGoal();
+                PushGoalNow(105, 4, rNoTarget);
+            }
+        }
+        StopTalking:
+        {
+            if (!bSeekingHelp)
+            {
+                PopGoal();
+                PushGoalNow(105, 2, rNoTarget);
+            }
+        }
+        Thread_TurnAround: {}
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

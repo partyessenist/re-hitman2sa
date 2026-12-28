@@ -1,0 +1,172 @@
+InEvent CheckInsideEnter
+{
+    String name;
+}
+InEvent CheckInsideLeave
+{
+    String name;
+}
+InEvent MsgReachedDest;
+
+Script Truck
+{
+    NativeImport
+    {
+        SceneRef Track1;
+    }
+
+    Car_If Car;
+    Engine_If Engine;
+    int bArrived, bWaiting, bInside, bStopSounds;
+
+    constructor()
+    {
+        bWaiting = 1;
+        bInside = 0;
+        bStopSounds = 0;
+        Car.SetMoveParams(600.0, 300.0, 50.0, 400.0);
+        Car.SetMoveSoundParams(-500, 0.8);
+        Car.SetRollingSoundParams(-400, 0.5);
+        Car.SetSkidPitch(-300);
+        Car.SetSoundScramble(-3.0, 1.5, 3);
+        SetStartState(IdleWaiting);
+    }
+
+    function DriveTo(float fPosition, int bStop)
+    {
+        Car.DriveFwdToSplineVal(fPosition, bStop);
+        bArrived = 0;
+        bStopSounds = 0;
+        Fork(RandomTruckSound);
+        WaitForCondition(bArrived);
+        bStopSounds = 1;
+    }
+
+    state RandomTruckSound()
+    {
+        float fChance;
+        if (bStopSounds)
+        {
+            Terminate();
+        }
+        else
+        {
+            SwitchDist(Engine.random() * 20.0)
+            {
+                Upto 1.0:
+                {
+                    Car.SoundSpeedUp();
+                }
+                Upto 2.0:
+                {
+                    Car.SoundSpeedUp();
+                }
+                Upto 3.0:
+                {
+                    fChance = Engine.random();
+                    if (fChance > 0.75)
+                    {
+                        Car.SoundAirBreak();
+                    }
+                }
+            }
+        }
+        Sleep(2.0);
+    }
+
+    state IdleWaiting()
+    {
+        Car.SoundEngineStart();
+        Sleep(0.2);
+        Car.StartMoveSound();
+        Car.SetPath(Track1, 0.0);
+        Car.InitCarPosDir(1);
+        while (eagerAnd(!bInside, bWaiting))
+        {
+            Sleep(1.0);
+        }
+        Sleep(3.0);
+        SwitchState(Drive1);
+
+        HandleEvent(InEvent ev)
+        {
+            CheckInsideEnter:
+            {
+                bInside = 1;
+                bWaiting = 0;
+            }
+
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state Drive1()
+    {
+        DriveTo(0.5, 1);
+        Car.SoundAirBreak();
+        while (bInside)
+        {
+            Sleep(1.0);
+        }
+
+        Sleep(8.0);
+        Car.SoundSpeedUp();
+        Sleep(0.8);
+        Car.SoundSpeedUp();
+        Sleep(0.8);
+        Car.SoundAirBreak();
+        Car.SoundSpeedUp();
+        Sleep(0.8);
+        Car.SoundSpeedUp();
+        Sleep(0.8);
+        Car.SoundGearShift();
+        Sleep(0.5);
+        Car.SoundAirBreak();
+        SwitchState(Drive3);
+
+        HandleEvent(InEvent ev)
+        {
+            CheckInsideLeave:
+            {
+                bInside = 0;
+            }
+
+            CheckInsideEnter:
+            {
+                bInside = 1;
+            }
+
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state Drive3()
+    {
+        DriveTo(1.0, 1);
+        Car.SoundEngineStop();
+        Sleep(0.3);
+        Car.StopMoveSound();
+        Sleep(2.0);
+        Car.SoundAirBreak();
+        Sleep(20.0);
+        Car.SoundEngineStart();
+        Sleep(0.2);
+        Car.StartMoveSound();
+        SwitchState(Drive1);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        MsgReachedDest:
+        {
+            bArrived = 1;
+        }
+        UnknownEvent: {}
+    }
+}

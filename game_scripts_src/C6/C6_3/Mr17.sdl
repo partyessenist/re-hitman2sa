@@ -1,0 +1,124 @@
+InEvent LightsOff {}
+InEvent ActivateActor {}
+InEvent DoorProtectOpen {}
+InEvent HitmanInArea {}
+
+Script Mr17 extends Armed2
+{
+    NativeImport
+    {
+        SceneRef m_rStarPos;
+        SceneRef m_rEscapePos;
+        SceneRef m_rDoor;
+        SceneRef m_rInnerDoor;
+        SceneRef m_rHiddenCrates;
+    }
+
+    int aRun17;
+    float fUnused;
+    int iUnused;
+
+    constructor()
+    {
+        aRun17 = TrackLinkObj.getAnimHandle("Run17");
+        fUnused = 100.0;
+        iUnused = 0;
+        Actor.ReplaceMove("Run", "Forward", aRun17);
+        Geom.SendCommand_r(m_rInnerDoor, "DoorProtect", iRefThis);
+        SetStartState(Dorment);
+    }
+
+    // These empty overrides suppress three inherited paths to the Dead state.
+    function Die() {}
+    function OnHitType4() {}
+    function OnHitType6() {}
+
+    function ActivateGuard()
+    {
+        Scene.CopyObjectPosDir(iRefThis, m_rStarPos);
+        Scene.MakeActive(m_rHiddenCrates);
+        SwitchState(StandGuard);
+    }
+
+    state Escape()
+    {
+        LockFacing(iRefHitman);
+        Sleep(0.2);
+        fire3shot();
+        LockFacing(rNoTarget);
+        LockAim(rNoTarget);
+        LookAt(rNoTarget);
+        SwitchState(RunEscape);
+
+        HandleEvent(InEvent ev)
+        {
+            PATHERROR: { ParentHandler(); }
+            PATHFINISHED: { ParentHandler(); }
+            PATHCANCELED: { ParentHandler(); }
+            DoorProtectOpen: {}
+            CheckInsideEnter:
+            {
+                Geom.SendCommand(m_rDoor, "MSG_UNLOCKDOOR");
+                Geom.SendCommand(m_rDoor, "DoorOpen");
+                Geom.SendCommand(m_rInnerDoor, "DoorOpen");
+            }
+            UnknownEvent: {}
+        }
+
+        state RunEscape()
+        {
+            RunToRefLocationWait(m_rEscapePos);
+            Geom.SendCommand(m_rInnerDoor, "MSG_LOCKDOOR");
+            Geom.SendCommand(m_rInnerDoor, "DoorClose");
+            Geom.SendCommand(m_rDoor, "MSG_LOCKDOOR");
+            Geom.SendCommand(m_rDoor, "DoorClose");
+            Scene.HideObject(iRefThis);
+            Scene.makeInactive(iRefThis);
+            Sleep(100000.0);
+        }
+    }
+
+    state StandGuard()
+    {
+        PlayAnimLoop(aStandRelaxedMan);
+        LockAim(iRefHitman);
+        LockFacing(iRefHitman);
+        Sleep(1000000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            CheckInsideEnter: { SwitchState(Escape); }
+            hitmanAiming: { SwitchState(Escape); }
+            UnknownEvent: {}
+        }
+    }
+
+    state Dorment()
+    {
+        DrawWeapon();
+        Sleep(1000000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            ActivateActor: { ActivateGuard(); }
+            UnknownEvent: {}
+        }
+    }
+
+    state Test()
+    {
+        Scene.CopyObjectPosDir(iRefThis, m_rStarPos);
+        SwitchState(StandGuard);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HM2_ProjectileHit: { SwitchState(Escape); }
+        ObjectVisible:
+        {
+            if (ev.rObject == iRefHitman)
+                InheritedHandler();
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

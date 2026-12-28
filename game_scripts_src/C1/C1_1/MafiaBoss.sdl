@@ -1,0 +1,380 @@
+Script MafiaBoss extends BaseGuard_C11
+{
+    NativeImport
+    {
+        SceneRef GolfClub;
+        SceneRef Office;
+        SceneRef Balcony;
+        SceneRef Lawyer;
+        SceneRef BodyGuard;
+        SceneRef ExtraGuard1;
+        SceneRef ExtraGuard2;
+        SceneRef ExtraGuard3;
+    }
+
+    int aGolf, aGreet5, aGreet4, aWatch;
+    bool bHiding, bClub, bGoingToHide;
+    Position pos;
+
+    constructor()
+    {
+        aGolf = TrackLinkObj.getAnimHandle("MafiaBoss");
+        aGreet5 = TrackLinkObj.getAnimHandle("UB_Greeting05");
+        aGreet4 = TrackLinkObj.getAnimHandle("UB_Greeting04");
+        aWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        bHiding = 0;
+        bGoingToHide = 0;
+        Item.setOwner(iRefThis, GolfClub);
+        Item.AttachRHand(iRefThis, GolfClub);
+        bClub = 1;
+        SetStartState(Guard2.normal);
+        iDNACode = 0;
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 1:
+            {
+                SwitchState(PlayGolf);
+            }
+            case 2:
+            {
+                SwitchState(GoToOffice);
+            }
+            case 3:
+            {
+                SwitchState(HideInOffice);
+            }
+        }
+    }
+
+    function LeaveGoal(int goal)
+    {
+        if (goal == 1)
+        {
+            if (!WeaponDrawn)
+            {
+            }
+        }
+    }
+
+    function HideInOfficeGoal()
+    {
+        if (!bHiding)
+        {
+            if (bClub)
+            {
+                pos = TrackLinkObj.getPosition();
+                TrackLinkObj.SlipRightHandItem();
+                Item.setOwner(GolfClub, rNoTarget);
+                bClub = 0;
+            }
+            bBusy = 0;
+            bGoingToHide = 1;
+            rOffice = Office;
+            PushGoal(1100, 3, rNoTarget);
+            bHiding = 1;
+            GUI.DisplayInfo("C1-1/Info/DonAlarmed");
+            fXenophobia = 1.0;
+            Geom.SendScriptCommand_r(Lawyer, "MafiaAlarm", Office);
+            Geom.SendScriptCommand_r(BodyGuard, "MafiaAlarm", Office);
+        }
+        if (bGoingToHide)
+        {
+            ProcessGoal();
+        }
+    }
+
+    function OnReachedOffice()
+    {
+        Geom.SendScriptCommand_r(ExtraGuard1, "MafiaAlarm", rNoTarget);
+        Geom.SendScriptCommand_r(ExtraGuard2, "MafiaAlarm", rNoTarget);
+        Geom.SendScriptCommand_r(ExtraGuard3, "MafiaAlarm", rNoTarget);
+    }
+
+    function drawWeapon()
+    {
+        if (bClub)
+        {
+            pos = TrackLinkObj.getPosition();
+            TrackLinkObj.SlipRightHandItem();
+            Item.setOwner(GolfClub, rNoTarget);
+            bClub = 0;
+        }
+        TrackLinkObj.SetHM2WeaponPrecision(fDrawPrecision);
+        if (!WeaponDrawn)
+        {
+            WeaponDrawn = 1;
+            TrackLinkObj.PullWeapon();
+            aDefaultRelaxed = aStandRelaxedMan;
+            Sleep(1.0);
+        }
+    }
+
+    function OnAttackTarget()
+    {
+        HideInOfficeGoal();
+    }
+
+    function OnLostHitman()
+    {
+        HideInOfficeGoal();
+    }
+
+    function OnFoundHitman()
+    {
+        HideInOfficeGoal();
+    }
+
+    function OnHuntTarget()
+    {
+        HideInOfficeGoal();
+    }
+
+    function OnProtective()
+    {
+        HideInOfficeGoal();
+    }
+
+    function InvestigateCrimeScene()
+    {
+        HideInOfficeGoal();
+    }
+
+    state Guard()
+    {
+        if (!bHiding)
+        {
+            PushGoal(5, 1, rNoTarget);
+            PushGoal(4, 2, rNoTarget);
+            ProcessGoal();
+        } else {
+            tFuzzyOut.fAlert = 1.0;
+        }
+        PlayAnimLoop(aGuardRelaxed);
+        ReturnToGuardPoint();
+        iAlertMode = 0;
+        fGuardStart = Engine.getTime();
+        Sleep(1.0);
+        if ((tFuzzyOut.fAlert > 0.2))
+        {
+            AlertLookout();
+        } else {
+            RelaxedLookout();
+        }
+    }
+
+    state PlayGolf()
+    {
+        float fDistance;
+        int iCount;
+        int iGolfLine;
+        if (bHiding)
+        {
+            PushGoal(1100, 3, rNoTarget);
+            ProcessGoal();
+        }
+        WalkToRefLocationWait(Balcony);
+        if (!bClub)
+        {
+            WalkToAbsLocationWait(pos.fx, pos.fy, pos.fz);
+        }
+        if (eagerAnd(!bClub, (Item.GetOwner(GolfClub) != rNoTarget)))
+        {
+            SwitchState(GoToOffice);
+        }
+        fDistance = Geom.GetDistanceToObject(GolfClub);
+        if (eagerAnd(!bClub, (fDistance > 50.0)))
+        {
+            SwitchState(GoToOffice);
+        }
+        if (!bClub)
+        {
+            Item.setOwner(iRefThis, GolfClub);
+            Item.AttachRHand(iRefThis, GolfClub);
+            bClub = 1;
+        }
+        iCount = 0;
+        while (iCount < 2)
+        {
+            WalkToRefLocationWait(GuardPoint);
+            PlayAnimWait(aGolf);
+            PlayAnim(aDefaultRelaxed);
+            PlayAnimWait(aLookAround);
+            PlayAnimWait(aDefaultRelaxed);
+            WalkToRefLocationWait(Balcony);
+            PlayAnimWait(aGolf);
+            PlayAnim(aDefaultRelaxed);
+            PlayAnimWait(aLookAround);
+            PlayAnimWait(aDefaultRelaxed);
+            iCount++;
+        }
+        iGolfLine = Dialog.OneLiner("C1-1/DonGuillani/Playinggolf", iRefThis, 80.0, 1.0);
+        PlayAnimWait(aGreet5);
+        PlayAnimWait(aGreet4);
+        PlayAnimWait(aWatch);
+        WaitForSound(iGolfLine);
+        FinishGoal();
+    }
+
+    state GoToOffice()
+    {
+        int iCount;
+        if (bClub)
+        {
+            pos = TrackLinkObj.getPosition();
+            TrackLinkObj.SlipRightHandItem();
+            Item.setOwner(GolfClub, rNoTarget);
+            bClub = 0;
+        }
+        WalkToRefLocationWait(Office);
+        iCount = 0;
+        while (iCount < 8)
+        {
+            PlayAnimWait(aDefaultRelaxed);
+            iCount++;
+        }
+        FinishGoal();
+    }
+
+    state HideInOffice()
+    {
+        bHiding = 1;
+        TrackLinkObj.EraseGoal(1);
+        TrackLinkObj.EraseGoal(2);
+        RunToRefLocationWait(rOffice);
+        drawWeapon();
+        bDroppedWeapon = 0;
+        OnReachedOffice();
+        GuardPoint = rOffice;
+        fXenophobia = 1.0;
+        bSentry = 1;
+        IsSentry = 1;
+        fSentryRadius = 300.0;
+        bGoingToHide = 0;
+        PopGoal();
+        SwitchState(Guard);
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                if (!bGoingToHide)
+                {
+                    ParentHandler();
+                }
+            }
+            Msg_Sound_Shot:
+            {
+                if (!bGoingToHide)
+                {
+                    ParentHandler();
+                }
+            }
+            Msg_Sound_SilentShot:
+            {
+                if (!bGoingToHide)
+                {
+                    ParentHandler();
+                }
+            }
+            Msg_Sound_Pain:
+            {
+                if (!bGoingToHide)
+                {
+                    ParentHandler();
+                }
+            }
+            Msg_Sound_Die:
+            {
+                if (!bGoingToHide)
+                {
+                    ParentHandler();
+                }
+            }
+            Msg_Sound_Strangulated:
+            {
+                if (!bGoingToHide)
+                {
+                    ParentHandler();
+                }
+            }
+            Msg_Sound_Impact:
+            {
+                if (!bGoingToHide)
+                {
+                    ParentHandler();
+                }
+            }
+            Msg_Sound_CutThroat:
+            {
+                if (!bGoingToHide)
+                {
+                    ParentHandler();
+                }
+            }
+            Thread_TurnAround:
+            {
+                if (!bGoingToHide)
+                {
+                    ParentHandler();
+                }
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Msg_Sound_Impact:
+        {
+            if (eagerAnd((ev.fDistance < 5.0), !bHiding))
+            {
+                HideInOfficeGoal();
+            } else {
+                InheritedHandler();
+            }
+        }
+        Msg_Sound_Shot:
+        {
+            if (eagerAnd((ev.fDistance < 100.0), !bHiding))
+            {
+                HideInOfficeGoal();
+            } else {
+                InheritedHandler();
+            }
+        }
+        HM2_ProjectileHit:
+        {
+            if (eagerAnd(eagerAnd(eagerAnd(((m_iHitpoints - ev.Damage) > 0), (ev.Type != 4)), (ev.Type != 6)), (ev.Type != 3)))
+            {
+                HideInOfficeGoal();
+            }
+            InheritedHandler();
+        }
+        ObjectVisible:
+        {
+            TrackLinkObj.AllowDisable(0);
+            if (eagerAnd(!bHiding, LevelControl.isDeadBody(ev.rObject)))
+            {
+                ReportBody(ev.rObject);
+                HideInOfficeGoal();
+                InheritedHandler(HANDLED);
+            }
+            InheritedHandler();
+        }
+        MSG_REMOVEITEMFROMINVENTORY:
+        {
+            bDroppedWeapon = 1;
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

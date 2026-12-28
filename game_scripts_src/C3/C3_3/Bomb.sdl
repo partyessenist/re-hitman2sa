@@ -1,0 +1,42 @@
+InEvent MSG_BombActivated
+{
+    int iValue;
+}
+
+InEvent MSG_EXPLODE;
+
+Script Bomb
+{
+    Geom_If GeomObj;
+    Engine_If Engine;
+    LevelControl_if LevelControl;
+    int bExploded;
+
+    constructor()
+    {
+        bExploded = 0;
+        SetStartState(Idle);
+    }
+
+    state Idle()
+    {
+        Sleep(10000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        MSG_BombActivated:
+        {
+            LevelControl.SendCommand("MSG_BombPlacedAndActivated");
+        }
+
+        MSG_EXPLODE:
+        {
+            if (!bExploded)
+            {
+                bExploded = 1;
+                LevelControl.SendCommand("ExplodeBomb");
+            }
+        }
+    }
+}

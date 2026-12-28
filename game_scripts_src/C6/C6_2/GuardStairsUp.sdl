@@ -1,0 +1,48 @@
+InEvent HelpMe {}
+
+Script GuardStairsUp extends GuardStairs
+{
+    NativeImport
+    {
+        SceneRef rHelpPoint;
+    }
+
+    constructor()
+    {
+        SetStartState(Startup);
+    }
+
+    // Present in this image, with no slot in its own virtual table.
+    function StartHelpGoal(int iGoal, SceneRef iTarget)
+    {
+        switch (iGoal)
+        {
+            case 5: { SwitchState(HelpColleage); }
+            default: { DispatchEntranceGoal(iGoal, iTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef iTarget)
+    {
+        DispatchStairsGoal(iGoal, iTarget);
+    }
+
+    state Startup()
+    {
+        PushGoalNow(100, 1, rNoTarget);
+        ProcessGoal();
+    }
+
+    state HelpColleage()
+    {
+        RunToRefLocation(rHelpPoint);
+        NewTarget(iRefHitman);
+        SwitchState(AttackTarget);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HelpMe: { PushGoalNow(550, 5, rNoTarget); }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

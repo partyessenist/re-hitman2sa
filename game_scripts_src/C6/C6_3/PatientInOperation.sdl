@@ -1,0 +1,62 @@
+InEvent PatientKilled;
+InEvent ProjectileHit
+{
+    int iValue;
+}
+InEvent MSG_DAMAGE;
+
+Script PatientInOperation
+{
+    NativeImport
+    {
+        SceneRef rLevelControl;
+    }
+
+    Geom_If GeomObj;
+    Engine_If Engine;
+    LevelControl_if LevelControl;
+    int bAlive;
+    SceneRef rPatient;
+
+    constructor()
+    {
+        rPatient = GeomObj.GetSceneRef();
+        bAlive = 1;
+        SetStartState(UnderTheKnife);
+    }
+
+    state UnderTheKnife()
+    {
+        Sleep(100000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        PatientKilled:
+        {
+            if (bAlive)
+            {
+                bAlive = 0;
+                GeomObj.SendCommand_r(rLevelControl, "PatientKilled", rPatient);
+            }
+        }
+
+        ProjectileHit:
+        {
+            if (bAlive)
+            {
+                bAlive = 0;
+                LevelControl.SendCommand_r("PatientKilled", rPatient);
+            }
+        }
+
+        MSG_DAMAGE:
+        {
+            if (bAlive)
+            {
+                bAlive = 0;
+                LevelControl.SendCommand_r("PatientKilled", rPatient);
+            }
+        }
+    }
+}

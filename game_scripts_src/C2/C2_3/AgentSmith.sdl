@@ -1,0 +1,130 @@
+InEvent Safe {}
+InEvent Anim { int iNumber; }
+
+Script AgentSmith extends Being2
+{
+    NativeImport
+    {
+        SceneRef RefKGBOfficer, rInitialPos, rDressAgentCS, rHidePos, rAgentSmithUniform;
+        ConditionList_If r2ndBasementGuards;
+    }
+
+    int aCIA, aWait, aPanic, aLookLeftRight, aLookAround;
+    bool bSafe, bCutStarted;
+    int iGuard, iGuardCount;
+    SceneRef rGuard;
+
+    constructor()
+    {
+        aCIA = TrackLinkObj.getAnimHandle("CIA_New");
+        aWait = TrackLinkObj.getAnimHandle("CIA_1");
+        aPanic = TrackLinkObj.getAnimHandle("UB_Panic");
+        aLookLeftRight = TrackLinkObj.getAnimHandle("UB_Look_Left_Right");
+        aLookAround = TrackLinkObj.getAnimHandle("UB_LookAround");
+        bSafe = 0;
+        bCutStarted = 0;
+        Scene.CopyObjectPosDir(iRefThis, rInitialPos);
+        TrackLinkObj.AutoAimRemoveAsTarget();
+        Actor.shootIntoGround(0);
+        SetStartState(Idle);
+    }
+
+    function IdleAnimation()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.2: { PlayAnimWait(aPanic); }
+            upto 0.6: { PlayAnimWait(aLookLeftRight); }
+            upto 1.0: { PlayAnimWait(aLookAround); }
+        }
+    }
+
+    function OnDeathCleanup()
+    {
+        Geom.SendScriptCommand(RefKGBOfficer, "agentDied");
+    }
+
+    function NotifyBasementGuards(int bStart)
+    {
+        iGuard = 0;
+        iGuardCount = r2ndBasementGuards.GetCount();
+        while (iGuard < iGuardCount)
+        {
+            rGuard = r2ndBasementGuards.GetRefNr(iGuard);
+            if (bStart)
+                Geom.SendScriptCommand(rGuard, "CIACutStarted");
+            else
+                Geom.SendScriptCommand(rGuard, "CIACutEnded");
+            iGuard++;
+        }
+    }
+
+    state Idle()
+    {
+        Sleep(1000.0);
+    }
+
+    state Anim1()
+    {
+        Scene.CopyObjectPosDir(iRefThis, rInitialPos);
+        PlayAnimWait(aCIA);
+    }
+
+    state Safe()
+    {
+        float fUnused;
+        bCutStarted = 1;
+        NotifyBasementGuards(1);
+        Geom.SendCommand_r(rDressAgentCS, "CutSequence_start", iRefThis);
+        while (1) { Sleep(100.0); }
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_End:
+            {
+                NotifyBasementGuards(0);
+                Scene.CopyObjectPosDir(iRefThis, rHidePos);
+                Geom.SendScriptCommand(rAgentSmithUniform, "AgentSmithUniform");
+                LevelControl.SendCommand("AgentFree");
+                SwitchState(HideForever);
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state HideForever()
+    {
+        Sleep(10000.0);
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    state WaitForHM()
+    {
+        PlayAnimWait(aWait);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Safe:
+        {
+            bSafe = 1;
+            SwitchState(WaitForHM);
+        }
+        Anim:
+        {
+            switch (ev.iNumber)
+            {
+                case 1: { SwitchState(Anim1); }
+            }
+        }
+        CheckInsideEnter:
+        {
+            if (eagerAnd(bSafe, !bCutStarted))
+                SwitchState(Safe);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

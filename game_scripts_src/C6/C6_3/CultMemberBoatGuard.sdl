@@ -1,0 +1,62 @@
+Script CultMemberBoatGuard extends CultMemberBase
+{
+    NativeImport
+    {
+        SceneRef rPoint1;
+        SceneRef rPoint2;
+        SceneRef rPoint3;
+    }
+
+    int bAtPoint3;
+    // The final four bytes have no observed use in this image.
+    int iUnused;
+
+    constructor()
+    {
+        bAtPoint3 = 0;
+        PushGoal(100, 1, rNoTarget);
+        Actor.ReplaceMove("Walk", "Forward", aPatrolRelaxed);
+        TrackLinkObj.SetVisRangeSpeed(5000.0, fRelaxedVisSpeed);
+        SetStartState(Idle);
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 1: { SwitchState(StandLookout); }
+            case 2: { SwitchState(WalkDeckAToB); }
+            case 3: { SwitchState(WalkDeckBToA); }
+        }
+    }
+
+    state Idle()
+    {
+        ProcessGoal();
+        Sleep(10000.0);
+    }
+
+    state StandLookout()
+    {
+        PlayAnimLoop(aStandRelaxed);
+        Sleep(25.0);
+        if (bAtPoint3 == 0)
+            PushGoalNow(305, 2, rNoTarget);
+        else
+            PushGoalNow(305, 3, rNoTarget);
+    }
+
+    state WalkDeckAToB()
+    {
+        WalkToRefLocationWait(rPoint3);
+        bAtPoint3 = 1;
+        FinishGoal();
+    }
+
+    state WalkDeckBToA()
+    {
+        WalkToRefLocationWait(rPoint1);
+        bAtPoint3 = 0;
+        FinishGoal();
+    }
+}

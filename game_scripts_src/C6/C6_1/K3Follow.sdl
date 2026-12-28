@@ -1,0 +1,273 @@
+InEvent CarpetShopRevealed {}
+InEvent CIADialogFinished {}
+InEvent HMEnterShop {}
+InEvent HMLeaveShop {}
+InEvent SpawnFirstAssassins {}
+
+Script K3Follow extends Guard2
+{
+    NativeImport
+    {
+        ConditionList_If WalkPositions;
+        SceneRef rLevelControl;
+    }
+
+    Position tUnused;
+    float fLastDistance;
+    bool bAgentVisible, bWarnedOnce;
+    SceneRef rAgent;
+    int iShopDepth;
+    bool bStopped;
+    float fLastSeenTime;
+    StateRef stResume;
+
+    constructor()
+    {
+        fLastDistance = 1000.0;
+        bAgentVisible = 0;
+        bWarnedOnce = 0;
+        bStopped = 0;
+        fLastSeenTime = Engine.getTime();
+        stResume = StateRef(WaitForSpawn);
+        iShopDepth = 0;
+        rAgent = LevelControl.FindActor("AgentSmithCult");
+        PushGoal(820, 0, rNoTarget);
+        PushGoal(800, 1, rNoTarget);
+        PushGoal(760, 3, rNoTarget);
+        iDNACode = 0;
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 0: { SwitchState(WaitForSpawn); }
+            case 1: { SwitchState(Stalk.WalkAndWaitForHM); }
+            case 2: { SwitchState(Stalk.FollowHM); }
+            case 3: { SwitchState(RunToCIA); }
+        }
+    }
+
+    function BroadcastAttack() {}
+
+    state normal()
+    {
+        SwitchState(stResume);
+    }
+
+    state WaitForSpawn()
+    {
+        SceneRef rStart;
+        stResume = CurrentState();
+        Actor.shootIntoGround(0);
+        WaitForEvent(SpawnFirstAssassins);
+        Actor.shootIntoGround(1);
+        rStart = WalkPositions.GetRefNr(0);
+        Scene.CopyObjectPosDir(iRefThis, rStart);
+        FinishGoal();
+    }
+
+    state Stalk()
+    {
+        HandleEvent(InEvent ev)
+        {
+            CIADialogFinished:
+            {
+                bWarnedOnce = 1;
+                FinishGoal();
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+
+        state WalkAndWaitForHM()
+        {
+            int iCount, iPoint;
+            SceneRef rPoint;
+
+            stResume = CurrentState();
+            iCount = WalkPositions.GetCount();
+            iPoint = Int(Engine.random() * Float(iCount));
+            rPoint = WalkPositions.GetRefNr(iPoint);
+            WalkToRefLocation(rPoint);
+            WaitForEvent(PATHREQUEST);
+
+            HandleEvent(InEvent ev)
+            {
+                ObjectVisible:
+                {
+                    if (ev.rObject == iRefHitman)
+                        FinishGoal();
+                    ParentHandler();
+                }
+                Thread_TurnAround:
+                {
+                    FinishGoal();
+                    ParentHandler(HANDLED);
+                }
+                CarpetShopRevealed:
+                {
+                    LevelControl.SendCommand("HitmanFollowed");
+                    bWarnedOnce = 1;
+                    SwitchState(FollowHM);
+                }
+                UnknownEvent: { ParentHandler(); }
+            }
+        }
+
+        state FollowHM()
+        {
+            float fDistance;
+
+            stResume = CurrentState();
+            if (!bWarnedOnce)
+            {
+                GUI.DisplayWarning("C6-1/Info/Assassin");
+                bWarnedOnce = 1;
+            }
+            fDistance = Actor.GetDistanceToObject(iRefHitman);
+            fLastDistance = fDistance;
+            if (eagerAnd(fDistance < 1000.0, iShopDepth || bHitmanVisible))
+            {
+                if (!bStopped)
+                {
+                    bStopped = 1;
+                    StopPath();
+                    LookAt(rNoTarget);
+                    PlayAnimLoop(aStandRelaxedMan);
+                }
+            }
+            else if (eagerOr(fDistance > 1800.0, eagerAnd(!bHitmanVisible, Engine.getTime() - fLastSeenTime > 2.0)))
+            {
+                if (fDistance > 300.0)
+                {
+                    bStopped = 0;
+                    Actor.setStopDistance(3.0);
+                    RunToRefLocation(iRefHitman);
+                }
+                else if (Engine.random() > 0.5)
+                    PlayAnimWait(aTurn180QuickLeft);
+                else
+                    PlayAnimWait(aTurn180QuickRight);
+            }
+            else if (fDistance > 800.0)
+            {
+                bStopped = 0;
+                Actor.setStopDistance(8.0);
+                WalkToRefLocation(iRefHitman);
+            }
+            Sleep(0.5);
+
+            HandleEvent(InEvent ev)
+            {
+                ObjectNotVisible:
+                {
+                    fLastSeenTime = Engine.getTime();
+                    ParentHandler();
+                }
+                UnknownEvent: { ParentHandler(); }
+            }
+        }
+    }
+
+    state RunToCIA()
+    {
+        stResume = CurrentState();
+        if (bAgentVisible)
+            SwitchState(killCIAAgent);
+        DrawWeapon();
+        Actor.setStopDistance(1.5);
+        RunToRefLocation(rAgent);
+        Sleep(2.0);
+        while (iPathResult == -1)
+        {
+            RunToRefLocation(iRefHitman);
+            Sleep(0.5);
+        }
+        WaitForCondition(bAgentVisible || iPathResult);
+        PlayAnimLoop(aStandRelaxedMan);
+
+        HandleEvent(InEvent ev)
+        {
+            PATHERROR: { RunToRefLocation(iRefHitman); }
+            PATHFINISHED: { ParentHandler(); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state killCIAAgent()
+    {
+        int iShotAttempts;
+        stResume = CurrentState();
+        LookAt(rAgent);
+        LockAim(rAgent);
+        LockFacing(rAgent);
+        rTarget = rAgent;
+        ChooseGunPose();
+        iShotAttempts = 5;
+        while (!TrackLinkObj.CheckFireTarget() && iShotAttempts)
+        {
+            if (!bBusy)
+                TryWalkLeftOrRight();
+            iShotAttempts--;
+            Sleep(1.5);
+        }
+        StandardGuardAttack();
+        if (LevelControl.isDeadBody(rAgent))
+        {
+            LookAt(rNoTarget);
+            LockAim(rNoTarget);
+            LockFacing(rNoTarget);
+            rTarget = rNoTarget;
+        }
+        else
+        {
+            Actor.setStopDistance(3.5);
+            RunToRefLocation(rAgent);
+            SwitchState(killCIAAgent);
+        }
+        LookAt(rNoTarget);
+        LockAim(rNoTarget);
+        LockFacing(rNoTarget);
+        rTarget = rNoTarget;
+        TurnToObject(iRefHitman, 1);
+        if (bHitmanVisible)
+            SwitchState(AttackTarget);
+        SwitchState(Alert.StandDown);
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_Impact: {}
+            Msg_Sound_Die: {}
+            Msg_Sound_Pain: {}
+            Msg_Sound_Shot: {}
+            Msg_Sound_SilentShot: {}
+            Msg_Sound_Empty: {}
+            HelpRequest: {}
+            Thread_TurnAround: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ObjectVisible:
+        {
+            if (eagerAnd(ev.rObject == rAgent, !LevelControl.isDeadBody(rAgent)))
+            {
+                bAgentVisible = 1;
+                SwitchState(RunToCIA);
+            }
+            InheritedHandler();
+        }
+        ObjectNotVisible:
+        {
+            if (ev.rObject == rAgent)
+                bAgentVisible = 0;
+            InheritedHandler();
+        }
+        HMEnterShop: { iShopDepth++; }
+        HMLeaveShop: { iShopDepth--; }
+        HelpRequest: {}
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

@@ -1,0 +1,114 @@
+InEvent HitmanInElevator {}
+
+Script PetronaElevatorGuard extends PetronaDoorGuard
+{
+    int bHitmanLeft;
+    int bPatienceExpired;
+
+    constructor()
+    {
+        bHitmanLeft = 0;
+        bPatienceExpired = 0;
+        SetStartState(Startup);
+    }
+
+    function StartElevatorGoal(int iGoal, SceneRef iTarget)
+    {
+        switch (iGoal)
+        {
+            case 8: { SwitchState(ThrowOutHitman); }
+            case 9: { SwitchState(WaitHMOut); }
+            default: { HandleDoorGoal(iGoal, iTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef iTarget)
+    {
+        StartElevatorGoal(iGoal, iTarget);
+    }
+
+    state Startup()
+    {
+        PushGoalNow(100, 500, rNoTarget);
+        ProcessGoal();
+    }
+
+    state threadPatience()
+    {
+        float fStart;
+
+        fStart = Engine.getTime();
+        while (Engine.getTime() - fStart < 15.0)
+        {
+            Sleep(2.0);
+            if (bHitmanLeft)
+                Terminate();
+        }
+
+        if (bHitmanLeft)
+            bPatienceExpired = 0;
+        else
+            bPatienceExpired = 1;
+
+        Terminate();
+    }
+
+    state ThrowOutHitman()
+    {
+        TrackLinkObj.setStopDistance(1.0);
+        RunToRefLocationWait(iRefHitman);
+        FaceObject(iRefHitman);
+        LookAt(iRefHitman);
+
+        Fork(threadPatience);
+        PushGoal(550, 5, rNoTarget);
+        PushGoal(549, 9, rNoTarget);
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state WaitHMOut()
+    {
+        Fork(threadPatience);
+        while (!bPatienceExpired)
+            PlayAnimWait(aStandTenseArmed);
+
+        if (bPatienceExpired)
+        {
+            PopGoal();
+            NewTarget(iRefHitman);
+            ProcessGoal();
+        }
+        else
+            FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HitmanInElevator:
+        {
+            bHitmanLeft = 0;
+            PushGoalNow(551, 8, rNoTarget);
+        }
+
+        CheckInsideLeave:
+        {
+            bHitmanLeft = 1;
+            PopGoal();
+            PushGoalNow(301, 402, GuardPoint);
+        }
+
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

@@ -1,0 +1,11 @@
+Script IndianPedestrian extends Pedestrian2
+{
+    // Only the float store is established. The original property name is lost.
+    float fValue047C;
+
+    constructor()
+    {
+        fValue047C = 0.5;
+        ClearGoals();
+    }
+}

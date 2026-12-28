@@ -1,0 +1,221 @@
+InEvent PatientDied {}
+InEvent RemoveActor {}
+
+Script Surgeon extends HospitalPersonelBase
+{
+    int aDeny1;
+    int aDeny2;
+    int aDeny3;
+    int aDeny4;
+    int aMosquito;
+    int aGlanceUp;
+    int aGlanceDown;
+    int aScratchButt;
+    int aDropRight;
+    int aBow;
+    int aWatch;
+    int aTense;
+    SceneRef rDoorSource;
+    String sDarkLine;
+    float fDarkRoll;
+    int iDarkLine;
+    String sAttackedLine;
+    float fAttackedRoll;
+    int iAttackedLine;
+    String sTempleLine;
+    float fTempleRoll;
+    int iTempleLine;
+    String sBusyLine;
+    float fBusyRoll;
+    int iBusyLine;
+
+    constructor()
+    {
+        aDeny1 = TrackLinkObj.getAnimHandle("Deny_Access");
+        aDeny2 = TrackLinkObj.getAnimHandle("Deny_Access02");
+        aDeny3 = TrackLinkObj.getAnimHandle("Deny_Access03");
+        aDeny4 = TrackLinkObj.getAnimHandle("Deny_Access04");
+        aMosquito = TrackLinkObj.getAnimHandle("Stand_Mosquito02");
+        aGlanceUp = TrackLinkObj.getAnimHandle("Ub_LookUp");
+        aGlanceDown = TrackLinkObj.getAnimHandle("Ub_LookDown");
+        aScratchButt = TrackLinkObj.getAnimHandle("Scratch_Butt");
+        aDropRight = TrackLinkObj.getAnimHandle("UB_Drop_Item_Right");
+        aBow = TrackLinkObj.getAnimHandle("Chinese_bow");
+        aWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        aTense = TrackLinkObj.getAnimHandle("Stand_Tense");
+        SetStartState(OperatePatient);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        fRecognitionRadius = Float(iValue600);
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    // The second cell is unused, so its original type is uncertain.
+    function PlayLine(String sLine, int iUnused)
+    {
+        Dialog.OneLiner(sLine, iRefThis, 100.0, 1.5);
+    }
+
+    function PlayDarkLine()
+    {
+        sDarkLine = "/C6-3/Basement/Soldiers/In_The_Dark/";
+        fDarkRoll = Engine.random() * 3.0;
+        iDarkLine = Int(fDarkRoll + 1.0);
+        sDarkLine = sDarkLine # iDarkLine;
+        Dialog.OneLiner(sDarkLine, iRefThis, 100.0, 1.5);
+    }
+
+    function PlayAttackedLine()
+    {
+        sAttackedLine = "/C6-3/Walk_Through_A/People_Being_Attacked/";
+        fAttackedRoll = Engine.random() * 2.0;
+        iAttackedLine = Int(fAttackedRoll + 1.0);
+        sAttackedLine = sAttackedLine # iAttackedLine;
+        Dialog.OneLiner(sAttackedLine, iRefThis, 100.0, 1.5);
+    }
+
+    function PlayTempleLine()
+    {
+        sTempleLine = "/C6-3/Walk_Through_A/Soldiers_At_Temple/";
+        fTempleRoll = Engine.random() * 2.0;
+        iTempleLine = Int(fTempleRoll + 1.0);
+        sTempleLine = sTempleLine # iTempleLine;
+        Dialog.OneLiner(sTempleLine, iRefThis, 100.0, 1.5);
+    }
+
+    function PlayBusyLine()
+    {
+        sBusyLine = "/C6-3/Walk_Through_B/Busy_Nurse/";
+        fBusyRoll = Engine.random() * 2.0;
+        iBusyLine = Int(fBusyRoll + 1.0);
+        sBusyLine = sBusyLine # iBusyLine;
+        Dialog.OneLiner(sBusyLine, iRefThis, 100.0, 1.5);
+    }
+
+    function OperatingRoutine()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.1:
+            {
+                PlayAnimWait(aDeny1);
+                PlayAnimLoop(aListening01);
+            }
+            upto 0.2:
+            {
+                PlayAnimWait(aDeny2);
+                PlayAnimLoop(aListening02);
+            }
+            upto 0.3:
+            {
+                PlayAnimWait(aDeny3);
+                PlayAnimLoop(aListening04);
+            }
+            upto 0.5:
+            {
+                PlayAnimWait(aMosquito);
+                PlayAnimLoop(aGlanceDown);
+            }
+            upto 0.6:
+            {
+                PlayAnimWait(aScratchButt);
+                PlayAnimLoop(aGlanceDown);
+            }
+            upto 0.7:
+            {
+                PlayAnimWait(aDropRight);
+                PlayAnimLoop(aGlanceDown);
+            }
+            upto 0.8:
+            {
+                PlayAnimWait(aBow);
+                PlayAnimWait(aCough);
+                PlayAnimLoop(aGlanceDown);
+            }
+            upto 0.9:
+            {
+                PlayAnimWait(aWatch);
+                PlayAnimWait(aGlanceUp);
+                PlayAnimLoop(aGlanceDown);
+            }
+            upto 1.0: { PlayAnimLoop(aGlanceDown); }
+        }
+    }
+
+    function PanicRoutine()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.3: { PlayAnimLoop(aTense); }
+            upto 0.6: { PlayAnimLoop(aPanic); }
+            upto 1.0:
+            {
+                PlayAnimWait(aScratchHead);
+                PlayAnimLoop(aPanic);
+            }
+        }
+    }
+
+    function OnSurvivingHit()
+    {
+        PlayAttackedLine();
+        SwitchAbsDerivedState(Attacked);
+    }
+
+    state OperatePatient()
+    {
+        OperatingRoutine();
+        RandomPause();
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_Door:
+            {
+                rDoorSource = ev.rSource;
+                SwitchState(TurnAroundDoor);
+            }
+            PatientDied:
+            {
+                RememberHitman();
+                SwitchState(PanicPatientDied);
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+
+        state PanicPatientDied()
+        {
+            if (bHitmanVisible)
+                SpeakLine("/C6-3/Basement/Doctor/StopsHitman", 100.0, 1.5);
+            PanicRoutine();
+            RandomPause();
+            SwitchAbsDerivedState(PanicRunForHelp);
+        }
+
+        state TurnAroundDoor()
+        {
+            float fTurnDelay;
+
+            TurnToObject(iRefHitman, 0);
+            if (bHitmanVisible)
+                FaceObject(iRefHitman);
+            PlayAnimLoop(aGrumble);
+            fTurnDelay = Engine.random() * 2.0 + 2.0;
+            Sleep(fTurnDelay);
+            FaceObject(rNoTarget);
+            SwitchState(OperatePatient);
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        RemoveActor:
+        {
+            ClearGoals();
+            SwitchState(Destructor);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

@@ -1,0 +1,245 @@
+InEvent ServerOverheated;
+InEvent WebCameraDestroyed;
+InEvent ComputerDestroyed { SceneRef Computer, Location; }
+
+Script SystemAdministrator extends Programmer
+{
+    NativeImport
+    {
+        SceneRef rServerRoom;
+        SceneRef rKitchenWebCamLocation;
+        SceneRef rSysAdmOffice;
+        SceneRef rKeyCardRed;
+        SceneRef rKeyCardDestination;
+        SceneRef rLevelControl;
+        GuardArbiter_if m_Arbiter;
+    }
+
+    int aFix, aScratchButt, aPutRight;
+    int iReserved1, iReserved2;
+    bool bCameraBroken;
+    int iReserved3;
+    bool bHasCard;
+    SceneRef rCardOwner, rComputer, rComputerLocation, rFaceTarget;
+    String sOfficeName, sReportSuit, sVisitorSuit, sComputerName;
+
+    constructor()
+    {
+        aFix = TrackLinkObj.getAnimHandle("C4-2_SysAdm_Fixing");
+        aScratchButt = TrackLinkObj.getAnimHandle("Scratch_Butt");
+        aPutRight = TrackLinkObj.getAnimHandle("UB_Put_Item_Right");
+        iReserved1 = 0;
+        iReserved2 = 0;
+        bCameraBroken = 0;
+        iReserved3 = 0;
+        bHasCard = 0;
+        rComputer = rNoTarget;
+        rCardOwner = Item.GetOwner(rKeyCardRed);
+        sOfficeName = Scene.FullNameForObject(rSysAdmOffice);
+        PushGoal(300, 4, rNoTarget);
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 10: { SwitchState(PickupKeyCard); }
+            case 11: { SwitchState(PutDownKeyCard); }
+            case 12: { SwitchState(StandPuzzled); }
+            case 13:
+            {
+                rFaceTarget = target;
+                SwitchState(FaceComputer);
+            }
+            case 14: { SwitchState(FixComputer); }
+            case 15: { SwitchState(UnlockServerRoom); }
+            case 16: { SwitchState(LockServerRoom); }
+            case 17: { SwitchState(FixOverheatedServer); }
+            default: { ProgrammerGoal(goal, target); }
+        }
+    }
+
+    function ReportHitman()
+    {
+        sReportSuit = LevelControl.getSuitName(iRefHitman);
+        m_Arbiter.BroadCastTarget(iRefThis, iRefHitman, sReportSuit);
+    }
+
+    function OnDeathCleanup()
+    {
+        TrackLinkObj.SlipRightHandItem();
+    }
+
+    function TryVisitSysAdm()
+    {
+    }
+
+    state BusyProgramming()
+    {
+        ProgrammingGesture();
+    }
+
+    state DoRunToOverheatedServerRoom()
+    {
+        PushGoal(800, 2, rNoTarget);
+        PushGoal(799, 10, rNoTarget);
+        PushGoal(798, 403, rServerRoom);
+        PushGoal(797, 15, rNoTarget);
+        PushGoal(796, 17, rNoTarget);
+        PushGoal(795, 16, rNoTarget);
+        PushGoal(794, 402, rSysAdmOffice);
+        PushGoal(793, 11, rNoTarget);
+        PushGoal(792, 1, rNoTarget);
+        ProcessGoal();
+    }
+
+    state FixOverheatedServer()
+    {
+        PlayAnim(aStandRelaxedMan);
+        PlayAnimWait(aPanic);
+        PlayAnimWait(aFix);
+        PlayAnimWait(aScratchHead);
+        PlayAnimWait(aFix);
+        PlayAnimWait(aScratchNose);
+        PlayAnimWait(aFix);
+        PlayAnimWait(aScratchButt);
+        PlayAnimWait(aFix);
+        PlayAnimWait(aShrugShoulders);
+        FinishGoal();
+    }
+
+    state DoGoFixDefectWebCamera()
+    {
+        GUI.DisplayInfo("/C4-2/Info/WebCameraDestroyed");
+        TrackLinkObj.setStopDistance(0.0);
+        PushGoal(800, 2, rNoTarget);
+        PushGoal(799, 402, rKitchenWebCamLocation);
+        PushGoal(798, 12, rNoTarget);
+        PushGoal(797, 402, rSysAdmOffice);
+        PushGoal(796, 1, rNoTarget);
+        ProcessGoal();
+    }
+
+    state DoGoFixDestroyedComputer()
+    {
+        GUI.DisplayInfo("/C4-2/Info/SystemAdministrator");
+        TrackLinkObj.setStopDistance(0.0);
+        PushGoal(800, 2, rNoTarget);
+        PushGoal(799, 402, rComputerLocation);
+        PushGoal(798, 13, rComputer);
+        PushGoal(797, 14, rNoTarget);
+        PushGoal(796, 402, rSysAdmOffice);
+        PushGoal(795, 1, rNoTarget);
+        ProcessGoal();
+    }
+
+    state PickupKeyCard()
+    {
+        if (!bHasCard)
+        {
+            PlayAnimWait(aPutRight);
+            Item.SetOwner(iRefThis, rKeyCardRed);
+            Item.AttachRHand(iRefThis, rKeyCardRed);
+            bHasCard = 1;
+        }
+        FinishGoal();
+    }
+
+    state PutDownKeyCard()
+    {
+        if (bHasCard)
+        {
+            PlayAnimWait(aPutRight);
+            Item.DetachRHand(iRefThis, rKeyCardRed);
+            Item.SetOwner(rCardOwner, rKeyCardRed);
+            Scene.CopyObjectPosDir(rKeyCardRed, rKeyCardDestination);
+            bHasCard = 0;
+        }
+        FinishGoal();
+    }
+
+    state DoGetUpChairCard()
+    {
+        PushGoal(900, 10, rNoTarget);
+        PushGoal(800, 2, rNoTarget);
+        ProcessGoal();
+    }
+
+    state DoSitDownChairCard()
+    {
+        PushGoal(900, 11, rNoTarget);
+        PushGoal(800, 1, rNoTarget);
+        ProcessGoal();
+    }
+
+    state StandPuzzled()
+    {
+        PlayAnim(aStandRelaxedMan);
+        PlayAnimWait(aScratchHead);
+        PlayAnimWait(aShrugShoulders);
+        PlayAnimWait(aScratchButt);
+        PlayAnimWait(aLookAround);
+        PlayAnimWait(aScratchHead);
+        PlayAnimWait(aShrugShoulders);
+        FinishGoal();
+    }
+
+    state FaceComputer()
+    {
+        TurnToObject(rComputer, 0);
+        FinishGoal();
+    }
+
+    state FixComputer()
+    {
+        PlayAnimWait(aFix);
+        PlayAnimWait(aScratchHead);
+        PlayAnimWait(aShrugShoulders);
+        FinishGoal();
+    }
+
+    state UnlockServerRoom()
+    {
+        Geom.SendCommand(rLevelControl, "AdministratorUnlockServerRoom");
+        FinishGoal();
+    }
+
+    state LockServerRoom()
+    {
+        Geom.SendCommand(rLevelControl, "AdministratorLockServerRoom");
+        FinishGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ObjectVisible:
+        {
+            if (ev.rObject == iRefHitman)
+            {
+                sVisitorSuit = LevelControl.getSuitName(iRefHitman);
+                if (!AcceptSuit(sVisitorSuit))
+                {
+                    SwitchState(Neutral2.PanicRunForHelp);
+                }
+            }
+            InheritedHandler();
+        }
+        ServerOverheated: { SwitchState(DoRunToOverheatedServerRoom); }
+        WebCameraDestroyed:
+        {
+            if (!bCameraBroken)
+            {
+                bCameraBroken = 1;
+                SwitchState(DoGoFixDefectWebCamera);
+            }
+        }
+        ComputerDestroyed:
+        {
+            rComputer = ev.Computer;
+            rComputerLocation = ev.Location;
+            sComputerName = Scene.FullNameForObject(rComputer);
+            SwitchState(DoGoFixDestroyedComputer);
+        }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

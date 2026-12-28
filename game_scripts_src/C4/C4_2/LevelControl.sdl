@@ -1,0 +1,380 @@
+InEvent LevelCompletedEnter;
+InEvent VirusHasBeenPlaced;
+InEvent AirConditionHit;
+InEvent WebCameraDestroyed;
+InEvent HitmanServerRoomEnter;
+InEvent HitmanServerRoomExit;
+InEvent AdministratorLockServerRoom;
+InEvent AdministratorUnlockServerRoom;
+InEvent windowbroken;
+InEvent hitmandamagenotify;
+InEvent CutSequence_LastFrame { int Number; }
+
+Script LevelControl extends LevelControlBase
+{
+    NativeImport
+    {
+        SceneRef rSystemAdministrator;
+        SceneRef rServerRoomDoor;
+        SceneRef rCutPlaceHackingDevice;
+        SceneRef rPlantVirusAction;
+        SoundSetRef rSounds;
+        List_If Civilians;
+        GuardArbiter_if Guards;
+        SceneRef rWindowPos;
+        SceneRef rWindowSound;
+        SceneRef rCutSergeiHack;
+        SceneRef rNormalTempSign;
+        SceneRef rHighTempSign;
+        List_If SoundOutsideList;
+    }
+
+    SceneRef rController, rHitmanGround, rReserved, rNoTarget;
+    bool bPlanted, bAirConditionHit;
+    float fOverheatTime;
+    bool bOverheated;
+    int iReserved1;
+    float fReserved;
+    int iReserved2;
+    bool bInServerRoom, bLockDoor, bDeviceShown, bWindowBroken, bRestoreMusic;
+    int iAmbientStops;
+    bool bActionStopped, bPlacingDevice, bCanPlant, bCutFinished;
+    float fDialogDuration;
+    String sStaffLine;
+    float fStaffRoll;
+    int iStaffLine;
+    float fStaffChance;
+    String sGuardLine;
+    float fGuardRoll;
+    int iGuardLine;
+    float fGuardChance;
+    int iSergeiCut;
+    SceneRef rDevice;
+    int iRefreshMode, iStopMode;
+    bool bCanLeave;
+
+    constructor()
+    {
+        bPlacingDevice = 0;
+        bCanPlant = 1;
+        bCutFinished = 0;
+        rController = Geom.GetSceneRef();
+        bPlanted = 0;
+        bAirConditionHit = 0;
+        fOverheatTime = 0.0;
+        iReserved1 = 0;
+        iReserved2 = 0;
+        fReserved = 0.0;
+        bInServerRoom = 0;
+        bLockDoor = 1;
+        bDeviceShown = 0;
+        bWindowBroken = 0;
+        Scene.HideObject(rHighTempSign);
+        ChangeMode(0);
+        bRestoreMusic = 0;
+        iAmbientStops = 0;
+        bActionStopped = 0;
+        rHitmanGround = Scene.GetSceneRef("HitmanGround");
+        SetLocaleFolder("C4-2");
+        SetObjective(1, "C4-2/Laptop/1");
+        SetObjective(2, "C4-2/Laptop/2");
+        SetStartState(RunLevel);
+    }
+
+    function PlayDialog(String line, float duration)
+    {
+        fDialogDuration = Dialog.ShowText(line);
+        while (Bool(Dialog.IsShowingText()))
+            Sleep(0.01);
+        Dialog.ShowText(String());
+    }
+
+    function StaffRemark()
+    {
+        sStaffLine = "/C4-2/Staff/RandomRemarks";
+        fStaffRoll = Engine.random() * 8.0;
+        iStaffLine = Int(fStaffRoll + 1.0);
+        sStaffLine = sStaffLine # iStaffLine;
+        fStaffChance = Engine.random();
+        SwitchDist(fStaffChance)
+        {
+            Upto 0.5: { Dialog.ShowText(sStaffLine); }
+        }
+    }
+
+    function GuardRemark()
+    {
+        sGuardLine = "/C4-2/Guards/ActionMode";
+        fGuardRoll = Engine.random() * 8.0;
+        iGuardLine = Int(fGuardRoll + 1.0);
+        sGuardLine = sGuardLine # iGuardLine;
+        fGuardChance = Engine.random();
+        SwitchDist(fGuardChance)
+        {
+            Upto 0.5: { Dialog.ShowText(sGuardLine); }
+        }
+    }
+
+    function int CanLeave()
+    {
+        if (!bPlanted)
+            return 0;
+        return 1;
+    }
+
+    function PlaceDeviceCut()
+    {
+        Geom.sendCommand_r(rCutPlaceHackingDevice, "CutSequence_start", rController);
+    }
+
+    function PlaySergeiCut()
+    {
+        Guards.BroadcastMessage(rNoTarget, "HITMAN_DEAD");
+        Civilians.SendCommandList("HITMAN_DEAD");
+        iSergeiCut = Scene.CastRefToInt(rCutSergeiHack);
+        ChangeVolume(25.0, 0.2);
+        Geom.sendCommand_r(rCutSergeiHack, "CutSequence_start", rController);
+        WaitForEvent(CutSequence_LastFrame);
+        ChangeVolume(60.0, 0.2);
+    }
+
+    function WaitForDeviceCut()
+    {
+        Geom.sendCommand_r(rCutPlaceHackingDevice, "CutSequence_start", rController);
+        WaitForEvent(Cutsequence_End);
+    }
+
+    function StartDeviceCut()
+    {
+        Fork(MissionCompletedButNotQuiteFinished);
+    }
+
+    function int HasHackingDevice()
+    {
+        rDevice = Item.GetRef(rHitmanGround, "HackingDevice");
+        if (rDevice)
+            return 1;
+        else
+            return 0;
+    }
+
+    function RestoreMusic(int soundRef)
+    {
+        ResetEntry();
+        bPlaying = 0;
+        iCurrentWave = 0;
+        bAllowFade = 1;
+        ChangeMode(iPreviousMode);
+    }
+
+    function RefreshAmbient()
+    {
+        iRefreshMode = CurrentMode();
+        if (iRefreshMode == 0)
+            RefreshMode();
+    }
+
+    function StopAmbient()
+    {
+        iStopMode = CurrentMode();
+        if (iStopMode == 0)
+            QueueStop();
+    }
+
+    function ShowDevicePlanted()
+    {
+        bDeviceShown = 1;
+        if (bActionStopped)
+            SetEntryIndex(1, 1);
+        ChangeMode(1);
+        bRestoreMusic = 1;
+        GUI.DisplayInfo("C4-2/Info/DevicePlanted");
+        Geom.SendCommand(rPlantVirusAction, "ActionHide");
+    }
+
+    state RunLevel()
+    {
+        float remaining;
+        if (eagerAnd(bAirConditionHit, !bOverheated))
+        {
+            remaining = fOverheatTime - Engine.GetTime();
+            if (remaining < 0.0)
+            {
+                Geom.SendCommand(rSystemAdministrator, "ServerOverheated");
+                bOverheated = 1;
+                GUI.DisplayInfo("C4-2/Info/ServerOverheated");
+                Scene.HideObject(rNormalTempSign);
+                Scene.UnhideObject(rHighTempSign);
+            }
+        }
+        Sleep(1.0);
+    }
+
+    state IntroDialog()
+    {
+        PlayDialog("C4-2/Arrival_HM/Monologue", 6.0);
+        SwitchState(RunLevel);
+    }
+
+    state MissionCompletedButNotQuiteFinished()
+    {
+        SceneRef device;
+        LevelControl.OnHitmanDamageNotifyRef(rController);
+        bPlacingDevice = 1;
+        bCutFinished = 0;
+        Geom.SendCommand(rPlantVirusAction, "ActionHide");
+        LevelControl.ForceHitmanLookaround(1);
+        PlaceDeviceCut();
+        while (!bCutFinished)
+            Sleep(0.5);
+        Engine.print("Cutsequence finished");
+        LevelControl.ForceHitmanLookaround(0);
+        LevelControl.OnHitmanDamageNotifyRef(rNoTarget);
+        bPlacingDevice = 0;
+        if (bCanPlant && !LevelControl.IsHitmanDead())
+        {
+            bPlanted = 1;
+            device = Item.GetRef(rHitmanGround, "HackingDevice");
+            LevelControl.RemoveItemFromInventory(rHitmanGround, device);
+            ShowDevicePlanted();
+            LevelControl.SendCommand_i("dialog_playing", 1);
+            PlayDialog("C4-2/MissionBriefing/IngameBriefing2", 6.0);
+            LevelControl.SendCommand_i("dialog_playing", 0);
+            Sleep(1.0);
+            CompleteObjective(1);
+        }
+        else
+            Geom.SendCommand(rPlantVirusAction, "ActionShow");
+        Terminate();
+    }
+
+    state MissionCompletedState()
+    {
+        PlaySergeiCut();
+        LevelControl.MissionCompleted();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        LevelCompletedEnter:
+        {
+            bCanLeave = CanLeave();
+            if (bCanLeave)
+                SwitchState(MissionCompletedState);
+        }
+        VirusHasBeenPlaced:
+        {
+            if (HasHackingDevice())
+            {
+                if (!bPlanted)
+                {
+                    bCanPlant = 1;
+                    StartDeviceCut();
+                }
+            }
+        }
+        CutSequence_End:
+        {
+            Engine.print("LevelControl.sdl: recieved cutsequence end event");
+            bCutFinished = 1;
+        }
+        AirConditionHit:
+        {
+            if (!bAirConditionHit)
+            {
+                if (eagerAnd(bPlanted, bActionStopped))
+                    SetEntryIndex(1, 1);
+                ChangeMode(1);
+                bRestoreMusic = 1;
+                bAirConditionHit = 1;
+                fOverheatTime = Engine.GetTime() + 10.0;
+                GUI.DisplayInfo("C4-2/Info/AirConditionHit");
+            }
+        }
+        WebCameraDestroyed:
+        {
+            Geom.SendCommand(rSystemAdministrator, "WebCameraDestroyed");
+            GUI.DisplayInfo("C4-2/Info/WebCameraDestroyed");
+        }
+        HitmanServerRoomEnter:
+        {
+            bInServerRoom = 1;
+            Geom.SendCommand(rServerRoomDoor, "MSG_UNLOCKDOOR");
+        }
+        HitmanServerRoomExit:
+        {
+            bInServerRoom = 0;
+            if (bLockDoor)
+                Geom.SendCommand(rServerRoomDoor, "MSG_LOCKDOOR");
+        }
+        AdministratorLockServerRoom:
+        {
+            if (!bInServerRoom)
+            {
+                bLockDoor = 1;
+                Geom.SendCommand(rServerRoomDoor, "MSG_LOCKDOOR");
+            }
+        }
+        AdministratorUnlockServerRoom:
+        {
+            bLockDoor = 0;
+            Geom.SendCommand(rServerRoomDoor, "MSG_UNLOCKDOOR");
+        }
+        windowbroken:
+        {
+            if (!bWindowBroken)
+            {
+                Civilians.SendCommandList("windowbroken");
+                Guards.BroadcastMessageRef(rNoTarget, "windowbroken", rWindowPos);
+                GUI.DisplayInfo("C4-2/Info/BrokenWindow");
+                bWindowBroken = 1;
+                Scene.MakeActive(rWindowSound);
+                SoundOutsideList.SendCommandList("MSG_SOUNDSEGMENTSTART");
+            }
+        }
+        CheckInsideEnter: {}
+        CheckInsideLeave: {}
+        MSG_SOUNDNOTIFYSTOPPED:
+        {
+            if (ev.Sound == iAction2)
+            {
+                bActionStopped = 1;
+                if (bPlanted)
+                    InheritedHandler();
+            }
+            if (eagerAnd(eagerAnd(bRestoreMusic, bPlanted), ev.Sound != iAmbient2))
+            {
+                if (ev.Sound == iAmbient1)
+                {
+                    iAmbientStops++;
+                    if (iAmbientStops == 2)
+                    {
+                        iAmbientStops = 0;
+                        RestoreMusic(ev.Sound);
+                        bRestoreMusic = 0;
+                    }
+                    else
+                        InheritedHandler();
+                }
+            }
+            else if (eagerAnd(eagerAnd(bRestoreMusic, iMode != 2), ev.Sound != iAmbient2))
+            {
+                if (eagerAnd(ev.Sound == iAmbientActionWave, iAmbientStops > 0))
+                    SetEntryIndex(1, 1);
+                RestoreMusic(ev.Sound);
+                bRestoreMusic = 0;
+            }
+            else if (ev.Sound != iAmbient2)
+                InheritedHandler();
+        }
+        hitmandamagenotify:
+        {
+            if (bPlacingDevice)
+            {
+                bCanPlant = 0;
+                Geom.sendCommand_r(rCutPlaceHackingDevice, "CutSequence_End", rController);
+            }
+        }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

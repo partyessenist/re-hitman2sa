@@ -1,0 +1,77 @@
+InEvent CutSequence_LastFrame, MSG_OSDCANCEL;
+
+Script LogoMovies
+{
+    NativeImport
+    {
+        SceneRef m_rEidos;
+        SceneRef m_rIO;
+        SceneRef m_rKyd;
+        SceneRef m_rCopyRight;
+    }
+
+    Geom_If GeomObj;
+    Scene_If Scene;
+    Engine_If Engine;
+    SceneRef rThis, rNone;
+    int lStringOffset;
+
+    constructor()
+    {
+        rThis = GeomObj.GetSceneRef();
+        SetStartState(StartMovies);
+    }
+
+    function PlayNextMovie()
+    {
+        if (m_rEidos != rNone)
+        {
+            GeomObj.sendCommand_r(m_rEidos, "CutSequence_start", rThis);
+            m_rEidos = rNone;
+        }
+        else if (m_rIO != rNone)
+        {
+            GeomObj.sendCommand_r(m_rIO, "CutSequence_start", rThis);
+            m_rIO = rNone;
+        }
+        else if (m_rCopyRight != rNone)
+        {
+            GeomObj.sendCommand_r(m_rCopyRight, "CutSequence_start", rThis);
+            m_rCopyRight = rNone;
+        }
+        else if (m_rKyd != rNone)
+        {
+            GeomObj.sendCommand_r(m_rKyd, "CutSequence_start", rThis);
+            m_rKyd = rNone;
+        }
+        else
+        {
+            Scene.PopScene();
+            lStringOffset = Engine.GetGlobalInt("lStringOffset");
+            if (lStringOffset == 0)
+            {
+                Scene.PushScene("Intro/Eidos_IntroController");
+            }
+        }
+    }
+
+    state StartMovies()
+    {
+        PlayNextMovie();
+        Sleep(1000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CutSequence_LastFrame:
+        {
+            PlayNextMovie();
+        }
+
+        MSG_OSDCANCEL:
+        {
+            PlayNextMovie();
+        }
+        UnknownEvent: {}
+    }
+}

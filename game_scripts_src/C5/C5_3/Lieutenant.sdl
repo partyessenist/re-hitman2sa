@@ -1,0 +1,97 @@
+Script Lieutenant extends InsideGuard
+{
+    NativeImport
+    {
+        SceneRef rSeat;
+    }
+
+    int aListen1, aListen2, aListen4, aRise;
+
+    constructor()
+    {
+        aListen1 = TrackLinkObj.getAnimHandle("UB_Listening01");
+        aListen2 = TrackLinkObj.getAnimHandle("UB_Listening02");
+        aListen4 = TrackLinkObj.getAnimHandle("UB_Listening04");
+        aRise = TrackLinkObj.getAnimHandle("Crouch_Rise");
+        iDNACode = 0;
+        EnableWhistling();
+        EnableHumming();
+        SetStartState(sit);
+    }
+
+    function OnDeathCleanup()
+    {
+        TrackLinkObj.sendScriptCommand(rLevelControl, "LieutenantDead");
+        OnDeathExtra();
+        StopPath();
+        LockAim(rNoTarget);
+        LockFacing(rNoTarget);
+        TrackLinkObj.SlipLeftHandItem();
+        TrackLinkObj.SlipRightHandItem();
+    }
+
+    state sit()
+    {
+        WalkToRefLocationWait(rSeat);
+        PlayAnimSegmentWait(aSpotBodyKneel, 0, 10.0, 70.0, 1.0);
+        SwitchState(start);
+    }
+
+    state start()
+    {
+        SwitchState(doStuff);
+    }
+
+    state doStuff()
+    {
+        float fIdleRoll = Engine.random();
+        switchDist (fIdleRoll)
+        {
+            upto 0.4:
+            {
+                TrackLinkObj.PlayAnimLoop(aListen4);
+                fIdleRoll = Engine.random() * 10.0;
+                Sleep(fIdleRoll);
+            }
+            upto 0.6:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking01);
+                fIdleRoll = Engine.random() * 10.0;
+                Sleep(fIdleRoll);
+            }
+            upto 0.8:
+            {
+                TrackLinkObj.PlayAnimLoop(aListen2);
+                fIdleRoll = Engine.random() * 10.0;
+                Sleep(fIdleRoll);
+            }
+            upto 1.0:
+            {
+                TrackLinkObj.PlayAnimLoop(aListen1);
+                fIdleRoll = Engine.random() * 10.0;
+                Sleep(fIdleRoll);
+            }
+        }
+    }
+
+    state alarm()
+    {
+        DisableHumming();
+        DisableWhistling();
+        StopWhistlingAndHumming();
+        PlayAnimWait(aRise);
+        DrawWeapon();
+        WaitForLastAnim();
+        SwitchState(Guard);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        AlarmActivated:
+        {
+            bAlarmActivated = 1;
+            SwitchState(alarm);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

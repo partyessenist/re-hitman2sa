@@ -1,0 +1,109 @@
+InEvent doorOpen
+{
+    int iDoor;
+}
+InEvent doorClose
+{
+    int iDoor;
+}
+InEvent powerOff, powerOn;
+InEvent safeOpen, safeClosed;
+
+Script AlarmDisplay
+{
+    NativeImport
+    {
+        ConditionList_If doorGreenList;
+        ConditionList_If doorRedList;
+        SceneRef safeGreen, safeRed;
+        SceneRef statueGreen, statueRed;
+    }
+
+    Geom_If GeomObj;
+    Scene_If Scene;
+    int bSafeOpen;
+    int nDoors;
+
+    constructor()
+    {
+        bSafeOpen = 0;
+        nDoors = doorGreenList.getCount();
+        SetStartState(powerOn);
+    }
+
+    state powerOff()
+    {
+        Scene.makeActive(statueRed);
+        Scene.makeInActive(statueGreen);
+        Scene.makeActive(safeRed);
+        Scene.makeInActive(safeGreen);
+
+        SceneRef rRed, rGreen;
+        int iDoor = 0;
+        while (iDoor < nDoors)
+        {
+            rRed = doorRedList.getRefNr(iDoor);
+            rGreen = doorGreenList.getRefNr(iDoor);
+            Scene.makeActive(rRed);
+            Scene.makeInActive(rGreen);
+            iDoor = iDoor + 1;
+        }
+        SwitchState(running);
+    }
+
+    state powerOn()
+    {
+        Scene.makeActive(statueGreen);
+        Scene.makeInActive(statueRed);
+        Scene.makeActive(safeGreen);
+        Scene.makeInActive(safeRed);
+
+        SceneRef rRed, rGreen;
+        int iDoor = 0;
+        while (iDoor < nDoors)
+        {
+            rRed = doorRedList.getRefNr(iDoor);
+            rGreen = doorGreenList.getRefNr(iDoor);
+            Scene.makeActive(rGreen);
+            Scene.makeInActive(rRed);
+            iDoor = iDoor + 1;
+        }
+        SwitchState(running);
+    }
+
+    state running()
+    {
+        Sleep(1000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        safeOpen:
+        {
+            Scene.makeActive(safeRed);
+            Scene.makeInActive(safeGreen);
+            bSafeOpen = 1;
+        }
+
+        safeClosed:
+        {
+            Scene.makeActive(safeGreen);
+            Scene.makeInActive(safeRed);
+            bSafeOpen = 0;
+        }
+
+        powerOff:
+        {
+            SwitchState(powerOff);
+        }
+
+        powerOn:
+        {
+            SwitchState(powerOn);
+        }
+
+        doorOpen: {}
+        doorClose: {}
+        UnknownEvent: {}
+    }
+}

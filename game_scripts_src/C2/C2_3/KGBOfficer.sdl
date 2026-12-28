@@ -1,0 +1,235 @@
+InEvent stopTalking {}
+InEvent agentDied {}
+
+Script KGBOfficer extends Guard23
+{
+    NativeImport
+    {
+        SceneRef rAgent, rInitialPos;
+    }
+
+    int aInterrogate;
+    bool bInterrupted, bFirstVisit;
+
+    constructor()
+    {
+        aInterrogate = TrackLinkObj.getAnimHandle("KGB_New");
+        bInterrupted = 0;
+        bFirstVisit = 1;
+        iDNACode = 0;
+        Scene.CopyObjectPosDir(iRefThis, rInitialPos);
+        Actor.shootIntoGround(0);
+        SetStartState(StartUp);
+    }
+
+    function OnDeathExtra()
+    {
+        Geom.sendScriptCommand(rAgent, "safe");
+        bCancelText = 1;
+    }
+
+    function InvestigateCreepySound()
+    {
+        TrackLinkObj.EraseGoal(10);
+        PushGoalNow(1010, 12, rNoTarget);
+    }
+
+    function InvestigateCrimeScene()
+    {
+        TrackLinkObj.EraseGoal(10);
+        PushGoalNow(1010, 12, rNoTarget);
+    }
+
+    function OnLowHealth() {}
+
+    function int AcceptSuit(String sSuit)
+    {
+        return 0;
+    }
+
+    function StartInterrogation()
+    {
+        Fork(TalkToCIA);
+    }
+
+    function HandleOfficerGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 10: { SwitchState(DoTheAnim); }
+            case 11: { SwitchState(KillAgent); }
+            case 12: { SwitchState(preKillAgent); }
+            default: { HandlePagerGoal(iGoal, rTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        HandleOfficerGoal(iGoal, rTarget);
+    }
+
+    state StartUp()
+    {
+        PushGoalNow(200, 10, rNoTarget);
+    }
+
+    state Normal()
+    {
+        if (!LevelControl.isDeadBody(rAgent))
+        {
+            PushGoal(210, 402, rInitialPos);
+            PushGoalNow(200, 10, rNoTarget);
+        }
+        else
+            PushGoalNow(200, 500, rNoTarget);
+    }
+
+    state TalkToCIA()
+    {
+        Dialog.OneLiner("/C2-3/General_CIAguy/GeneralQ1", iRefThis, 100.0, 2.5);
+        Sleep(7.0);
+        if (bCancelText)
+            Terminate();
+        Dialog.OneLiner("/C2-3/General_CIAguy/CIAreply1", rAgent, 100.0, 2.5);
+        Sleep(5.0);
+        if (bCancelText)
+            Terminate();
+        Dialog.OneLiner("/C2-3/General_CIAguy/GeneralQ2", iRefThis, 100.0, 2.5);
+        Sleep(6.0);
+        if (bCancelText)
+            Terminate();
+        Dialog.OneLiner("/C2-3/General_CIAguy/CIAreply2", rAgent, 100.0, 2.5);
+        Sleep(4.0);
+        if (bCancelText)
+            Terminate();
+        Dialog.OneLiner("/C2-3/General_CIAguy/GeneralQ3", iRefThis, 100.0, 2.5);
+        Sleep(8.0);
+        if (bCancelText)
+            Terminate();
+        Dialog.OneLiner("/C2-3/General_CIAguy/CIAreply3", rAgent, 100.0, 2.5);
+        Sleep(4.0);
+        if (bCancelText)
+            Terminate();
+        Dialog.OneLiner("/C2-3/General_CIAguy/GeneralQ4", iRefThis, 100.0, 2.5);
+        Sleep(6.0);
+        if (bCancelText)
+            Terminate();
+        Dialog.OneLiner("/C2-3/General_CIAguy/CIAreply4", rAgent, 100.0, 2.5);
+        Sleep(3.0);
+        if (bCancelText)
+            Terminate();
+        Dialog.OneLiner("/C2-3/General_CIAguy/GeneralQ5", iRefThis, 100.0, 2.5);
+        Terminate();
+    }
+
+    state DoTheAnim()
+    {
+        Actor.SendScriptCommand_i(rAgent, "Anim", 1);
+        Scene.CopyObjectPosDir(iRefThis, rInitialPos);
+        PlayAnimWait(aInterrogate);
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_Impact: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state KillAgent()
+    {
+        LockAim(rAgent);
+        Sleep(0.5);
+        fire3shot();
+        Actor.sendScriptCommand(rAgent, "Msg_InstantDeath");
+        PopGoal();
+        NewTarget(iRefHitman);
+        SwitchState(AttackTarget);
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                if (iRefHitman == ev.rObject)
+                    bHitmanVisible = 1;
+            }
+            LNKANIMEND: { ParentHandler(); }
+            UnknownEvent: {}
+        }
+    }
+
+    state preKillAgent()
+    {
+        bCancelText = 1;
+        DrawWeapon();
+        Actor.shootIntoGround(1);
+        LookAt(rAgent);
+        PopGoal();
+        PushGoalNow(1010, 11, rNoTarget);
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                if (iRefHitman == ev.rObject)
+                    bHitmanVisible = 1;
+            }
+            HM2_ProjectileHit: { ParentHandler(); }
+            LNKANIMEND: { ParentHandler(); }
+            UnknownEvent: {}
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HM2_ProjectileHit:
+        {
+            bCancelText = 1;
+            if (!bInterrupted)
+            {
+                bInterrupted = 1;
+                TrackLinkObj.EraseGoal(10);
+                PushGoalNow(1010, 12, rNoTarget);
+                InheritedHandler(HANDLED);
+            }
+            else
+                InheritedHandler();
+        }
+        ObjectVisible:
+        {
+            bCancelText = 1;
+            if (eagerAnd(!bInterrupted, iRefHitman == ev.rObject))
+            {
+                bInterrupted = 1;
+                bHitmanVisible = 1;
+                TrackLinkObj.EraseGoal(10);
+                PushGoalNow(1010, 12, rNoTarget);
+            }
+            else if (!LevelControl.isDeadBody(ev.rObject))
+                InheritedHandler();
+        }
+        Thread_ActingStrange: {}
+        Msg_Sound_FootStep: {}
+        Thread_TurnAround: {}
+        Thread_TooClose: {}
+        Thread_ExamineHitman: {}
+        Thread_Angry: {}
+        Thread_Protective: {}
+        CheckInsideEnter:
+        {
+            if (bFirstVisit)
+            {
+                bFirstVisit = 0;
+                StartInterrogation();
+            }
+        }
+        agentDied:
+        {
+            bCancelText = 1;
+            TrackLinkObj.EraseGoal(10);
+            TrackLinkObj.EraseGoal(11);
+            NewTarget(iRefHitman);
+            SwitchState(AttackTarget);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

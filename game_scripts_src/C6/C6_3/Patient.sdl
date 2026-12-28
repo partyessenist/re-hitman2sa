@@ -1,0 +1,77 @@
+Script Patient extends HospitalPersonelBase
+{
+    int aSit, aRise, aBored, aImpatient;
+    int bSeated;
+
+    constructor()
+    {
+        aSit = TrackLinkObj.getAnimHandle("Sit_On_Chair_Right");
+        aRise = TrackLinkObj.getAnimHandle("Get_Up_Chair_Left");
+        aBored = TrackLinkObj.getAnimHandle("UB_Sit_On_chair_Bored");
+        aImpatient = TrackLinkObj.getAnimHandle("UB_Sit_on_chair_Impatient");
+        PopGoal();
+        TrackLinkObj.shootIntoGround(0);
+        bSeated = 0;
+        PushGoal(1500, 2, rNoTarget);
+        SetStartState(Startup);
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 1:  { SwitchState(SitDownChair); }
+            case 2:  { SwitchState(GetUpChair); }
+            case 3:  { SwitchState(SitInChairIdle); }
+            default: { DispatchHospitalGoal(iGoal, rTarget); }
+        }
+    }
+
+    state Startup()
+    {
+        Actor.shootIntoGround(0);
+        PlayAnimWait(aSit);
+        bSeated = 1;
+        SwitchState(SitInChairIdle);
+    }
+
+    state SitInChairIdle()
+    {
+        float fPatientPause;
+
+        switchDist (Engine.random())
+        {
+            upto 0.33: { PlayAnimLoop(aBored); }
+            upto 0.66: { PlayAnimWait(aImpatient); }
+            upto 1.0:
+            {
+                PlayAnimWait(aYawn);
+                PlayAnimLoop(aBored);
+            }
+        }
+        fPatientPause = Engine.random() * 10.0 + 17.0;
+        Sleep(fPatientPause);
+    }
+
+    state SitDownChair()
+    {
+        if (!bSeated)
+        {
+            Actor.shootIntoGround(0);
+            PlayAnimWait(aSit);
+            bSeated = 1;
+        }
+        FinishGoal();
+    }
+
+    state GetUpChair()
+    {
+        if (bSeated)
+        {
+            PlayAnimWait(aRise);
+            Actor.shootIntoGround(1);
+            bSeated = 0;
+        }
+        FinishGoal();
+    }
+}

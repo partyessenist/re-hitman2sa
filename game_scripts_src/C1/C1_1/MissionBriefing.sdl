@@ -1,0 +1,71 @@
+InEvent CutSequence_End
+{
+    int rCutSequenceList;
+}
+InEvent MSG_OSDCANCEL;
+
+Script C1_1_MissionBriefing
+{
+    Scene_If Scene;
+    Dialog_If Dialog;
+    int iReserved1, iReserved2;
+
+    constructor()
+    {
+        SetStartState(PlayBriefing);
+    }
+
+    function LoadMission()
+    {
+        Scene.PopScene();
+        Scene.PushScene("C1-1\C1-1__LOAD");
+    }
+
+    function WaitForText()
+    {
+        while (Bool(Dialog.IsShowingText()))
+        {
+            Sleep(0.01);
+        }
+    }
+
+    state Normal()
+    {
+        Sleep(1000.0);
+    }
+
+    state PlayBriefing()
+    {
+        Sleep(1.5);
+        String sPath = "C1-1/MissionBriefing/";
+        int iLine = 1;
+        float fDuration;
+
+        while (iLine < 8)
+        {
+            fDuration = Dialog.ShowText(sPath # iLine # "a");
+            WaitForText();
+            Dialog.RemoveText();
+            if (iLine != 2)
+            {
+                Sleep(0.3);
+            }
+            iLine++;
+        }
+        Sleep(1000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CutSequence_End:
+        {
+            LoadMission();
+        }
+
+        MSG_OSDCANCEL:
+        {
+            LoadMission();
+        }
+        UnknownEvent: {}
+    }
+}

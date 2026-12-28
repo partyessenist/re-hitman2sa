@@ -1,0 +1,69 @@
+Script MovingStorageGuard extends InsideGuard
+{
+    NativeImport
+    {
+        ConditionList_If waypoints;
+    }
+
+    // The first integer is cleared once and has no subsequent local use.
+    int iUnused;
+    int iPoint;
+    SceneRef rSelected;
+
+    constructor()
+    {
+        iUnused = 0;
+        SetStartState(guard);
+    }
+
+    function PlayGuardRoutine()
+    {
+        PatrolGuardPoint();
+        switchDist (Engine.random())
+        {
+            upto 0.25: { PlayAnimWait(aYawn); }
+            upto 0.5:  { PlayAnimWait(aLookDown); }
+            upto 0.75: { PlayAnimWait(aLookAround); }
+            upto 1.0:  { PlayAnimWait(aScratchHead); }
+        }
+    }
+
+    function PlayWaypointRoutine()
+    {
+        RelaxedLookout();
+    }
+
+    function int ChooseWaypoint()
+    {
+        iPoint = waypoints.getCount();
+        iPoint = Int(Engine.random() * Float(iPoint));
+        rSelected = waypoints.getRefNr(iPoint);
+        return rSelected;
+    }
+
+    state guard()
+    {
+        float fUntil;
+
+        WalkToRefLocationWait(GuardPoint);
+        fUntil = Engine.getTime() + Engine.random() * 20.0 + 20.0;
+        while (Engine.getTime() < fUntil)
+            PlayGuardRoutine();
+
+        SwitchState(goToRandomWaypoint);
+    }
+
+    state goToRandomWaypoint()
+    {
+        SceneRef rDestination;
+        float fUntil;
+
+        rDestination = ChooseWaypoint();
+        WalkToRefLocationWait(rDestination);
+        fUntil = Engine.getTime() + Engine.random() * 10.0 + 10.0;
+        while (Engine.getTime() < fUntil)
+            PlayWaypointRoutine();
+
+        SwitchState(guard);
+    }
+}

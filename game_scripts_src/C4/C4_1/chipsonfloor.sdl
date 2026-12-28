@@ -1,0 +1,47 @@
+InEvent CheckInsideEnter
+{
+    String name;
+}
+
+Script ChipsOnFloor
+{
+    NativeImport
+    {
+        SceneRef rCharlie;
+        SoundSetRef rSound;
+        SceneRef rFloor;
+    }
+
+    Geom_If GeomObj;
+    Scene_If Scene;
+    SceneRef rChips;
+
+    constructor()
+    {
+        rChips = GeomObj.GetSceneRef();
+        SetStartState(Idle);
+    }
+
+    state Idle()
+    {
+        Sleep(10000.0);
+    }
+
+    state MakeNoise()
+    {
+        if (eagerAnd(rSound, rFloor))
+        {
+            Scene.PlaySoundAtObject(rSound, "chip*", rFloor);
+        }
+        GeomObj.SendScriptCommand_r(rCharlie, "HMStepsInIt", rChips);
+        SwitchState(Idle);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckInsideEnter:
+        {
+            SwitchState(MakeNoise);
+        }
+    }
+}

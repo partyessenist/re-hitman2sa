@@ -1,0 +1,184 @@
+InEvent OpenSafe, CloseSafe;
+InEvent OpenPainting, ClosePainting;
+InEvent RegisterLC
+{
+    SceneRef rLevelControl;
+}
+InEvent FuseEvent
+{
+    int iValue;
+}
+
+Script Painting
+{
+    NativeImport
+    {
+        SoundRef rOpenSound, rCloseSound;
+        SceneRef rAlarmSound;
+    }
+
+    Geom_If GeomObj;
+    Sound_If Sound;
+    int bSafeOpen, bPaintingOpen, bAlarmEnabled;
+    SceneRef rSafe, rLevelControl;
+    int bShowOpen, bShowClose, bPaintingMoved;
+    int bFirstTime, bAlarmPlaying, iSound;
+
+    constructor()
+    {
+        bSafeOpen = 0;
+        bPaintingOpen = 0;
+        bAlarmEnabled = 1;
+        bShowOpen = 0;
+        bShowClose = 0;
+        bPaintingMoved = 0;
+        bFirstTime = 1;
+        bAlarmPlaying = 0;
+        rSafe = GeomObj.getSceneRef();
+        SetStartState(idle);
+    }
+
+    function ActivateFrames(SceneRef rObject, int iStart, int iEnd)
+    {
+        GeomObj.SendCommand_i(rObject, "FrameStart", iStart);
+        GeomObj.SendCommand_i(rObject, "FrameEnd", iEnd);
+        GeomObj.SendCommand(rObject, "Activate");
+    }
+
+    function PlayOpenSound()
+    {
+        iSound = Sound.CastToIdx2(rOpenSound);
+        Sound.Play3DSound2(iSound, rSafe, 0, 5000.0);
+    }
+
+    function PlayCloseSound()
+    {
+        Sound.Play3DSound(rCloseSound, rSafe);
+    }
+
+    function StartAlarm()
+    {
+        GeomObj.SendCommand(rAlarmSound, "MSG_SOUNDSEGMENTSTART");
+    }
+
+    function StopAlarm()
+    {
+        GeomObj.SendCommand(rAlarmSound, "MSG_SOUNDSEGMENTSTOP");
+    }
+
+    state AlarmHandler()
+    {
+        StartAlarm();
+        Sleep(4.5);
+        StopAlarm();
+        bAlarmPlaying = 0;
+        Terminate();
+    }
+
+    state idle()
+    {
+        if (bFirstTime)
+        {
+            bFirstTime = 0;
+            Fork(showDelayer);
+        }
+        Sleep(10000.0);
+    }
+
+    state openSafe()
+    {
+        ActivateFrames(rSafe, 50, 358);
+        PlayOpenSound();
+        bSafeOpen = 1;
+        GeomObj.sendScriptCommand(rLevelControl, "SafeOpen");
+        if (bAlarmEnabled)
+        {
+            GeomObj.sendScriptCommand(rLevelControl, "SafeAlarm");
+            if (!bAlarmPlaying)
+            {
+                bAlarmPlaying = 1;
+                Fork(AlarmHandler);
+            }
+        }
+        SwitchState(idle);
+    }
+
+    state closeSafe()
+    {
+        ActivateFrames(rSafe, 410, 500);
+        PlayCloseSound();
+        bSafeOpen = 0;
+        GeomObj.sendScriptCommand(rLevelControl, "SafeClosed");
+        SwitchState(idle);
+    }
+
+    state showDelayer()
+    {
+        if (bShowClose)
+        {
+            Sleep(4.0);
+            GeomObj.SendCommand(rSafe, "ShowCloseSafe");
+            bShowClose = 0;
+        }
+        if (bShowOpen)
+        {
+            Sleep(4.0);
+            if (bPaintingOpen)
+            {
+                GeomObj.SendCommand(rSafe, "ShowOpenSafe");
+            }
+            bShowOpen = 0;
+        }
+        if (bPaintingMoved)
+        {
+            Sleep(4.0);
+            if (bPaintingOpen)
+            {
+                GeomObj.SendCommand(rSafe, "ShowOpenSafe");
+            }
+            bPaintingMoved = 0;
+        }
+        WaitForCondition(eagerOr(eagerOr(bShowOpen, bShowClose), bPaintingMoved));
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        OpenSafe:
+        {
+            GeomObj.SendCommand(rSafe, "HideOpenSafe");
+            bShowClose = 1;
+            SwitchState(openSafe);
+        }
+
+        CloseSafe:
+        {
+            GeomObj.SendCommand(rSafe, "HideCloseSafe");
+            bShowOpen = 1;
+            SwitchState(closeSafe);
+        }
+
+        FuseEvent:
+        {
+            bAlarmEnabled = !bAlarmEnabled;
+        }
+
+        OpenPainting:
+        {
+            bPaintingOpen = 1;
+            bPaintingMoved = 1;
+        }
+
+        ClosePainting:
+        {
+            bPaintingOpen = 0;
+            GeomObj.SendCommand(rSafe, "HideOpenSafe");
+            GeomObj.SendCommand(rSafe, "HideCloseSafe");
+        }
+
+        RegisterLC:
+        {
+            rLevelControl = ev.rLevelControl;
+        }
+        UnknownEvent: {}
+    }
+}

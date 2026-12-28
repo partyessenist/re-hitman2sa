@@ -1,0 +1,124 @@
+InEvent ProtectHouse {}
+
+Script BaseGuard5_1 extends Guard2
+{
+    NativeImport
+    {
+        float TrespassAnnoyance = 1.0;
+        ConditionList_If FollowPoints;
+        SceneRef InsideHouse;
+    }
+
+    int iTrespassWarnings;
+    ConditionReturn tUnused;
+    SceneRef rTrailPoint;
+
+    constructor()
+    {
+        iTrespassWarnings = 0;
+        fRunAnnoyance = 1.0;
+        fSneakAnnoyance = 1.0;
+        fTrespassAnnoyance = 1.0;
+        fXenophobia = 0.5;
+    }
+
+    function DispatchHouseGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 1: { SwitchState(ProtectHouse); }
+            default: { HandleGuardGoal(goal, target); }
+        }
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        DispatchHouseGoal(goal, target);
+    }
+
+    function int AcceptSuit(String suit)
+    {
+        if (suit == "ArmySheikSoldier_01_HMas")
+        {
+            fTrespassAnnoyance = 0.0;
+            fRecognitionRadius = Float(iValue250);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        if (suit == "ArmySheikLieutenant_01_HMas" || suit == "ArmySheikColonel_01_HMas")
+        {
+            fTrespassAnnoyance = 0.0;
+            fRecognitionRadius = Float(iValue320);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        fRecognitionRadius = Float(iValue250);
+        return 0;
+    }
+
+    function OnLostHitman()
+    {
+        rTrailPoint = FollowPoints.GetTrailOnLocation(iRefThis);
+        if (rTrailPoint != rNoTarget)
+            WalkToRefLocationWait(rTrailPoint);
+    }
+
+    function StringPair TrespassWarning()
+    {
+        iTrespassWarnings++;
+        fAccumulatedAnger += 0.4;
+        switch (iTrespassWarnings)
+        {
+            case 1: { return StringPair("C5-1/Guards/Warn/13", "C5-1/Guards/Warn/13"); }
+            case 2: { return StringPair("C5-1/Guards/Warn/3", "C5-1/Guards/Warn/3"); }
+            case 3: { return StringPair("C5-1/Guards/Warn/2", "C5-1/Guards/Warn/2"); }
+            case 4: { return StringPair("C5-1/Guards/Warn/6", "C5-1/Guards/Warn/6"); }
+            default: { return StringPair("C5-1/Guards/Warn/7", "C5-1/Guards/Warn/7"); }
+        }
+    }
+
+    function StringPair ProximityWarning()
+    {
+        return StringPair("C5-1/Guards/Warn/10", "C5-1/Guards/Warn/10");
+    }
+
+    function StartHouseDefense()
+    {
+        fXenophobia = 1.0;
+        iValue320 = 500;
+        iValue450 = 600;
+        GuardPoint = InsideHouse;
+        fSentryRadius = 500.0;
+        bSentry = 1;
+        PushGoalNow(100, 1, rNoTarget);
+        ProcessGoal();
+    }
+
+    state ProtectHouse()
+    {
+        PlayAnimLoop(aStandTenseArmed);
+        if (Geom.GetDistanceToObject(GuardPoint) > 50.0)
+        {
+            Sleep(Engine.random() * 2.0);
+            RunToRefLocationWait(GuardPoint);
+            MatchObjectDirection(GuardPoint, 0);
+        }
+        Sleep(5.0);
+        iAlertMode = 0;
+        fGuardStart = Engine.getTime();
+        AlertLookout();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ProtectHouse: { StartHouseDefense(); }
+        Msg_Sound_SilentShot:
+        {
+            if (ev.fDistance < 2.0)
+                InheritedHandler();
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

@@ -1,0 +1,263 @@
+InEvent CheckInsideEnter
+{
+    String name;
+}
+InEvent CheckInsideLeave
+{
+    String name;
+}
+InEvent CharacterKilled
+{
+    SceneRef rCharacter;
+}
+InEvent CharacterHarmed
+{
+    SceneRef rCharacter;
+}
+InEvent SurveilanceDisabled;
+
+Script SurvalianceCams
+{
+    NativeImport
+    {
+        SceneRef rCameraList;
+        ConditionList_If CameraPos;
+        SceneRef rServerEnabled, rServerDisabled, rSmokeEffect;
+        SceneRef rSurvGuard1, rSurvGuard2, rSurvGuard3;
+        SceneRef rSurvGuard4, rSurvGuard5, rSurvGuard6;
+        ConditionList_If camListON, camListOFF;
+        SceneRef PIK;
+    }
+
+    Geom_If GeomObj;
+    Scene_If Scene;
+    Engine_If Engine;
+    GUI_if GUI;
+    LevelControl_if LevelControl;
+    SceneRef rAlarmPos, rNone, rHitmanGround;
+    String sSuit;
+    int iOff, nOff;
+    SceneRef rOff;
+    int iCamera, nCameras;
+    SceneRef rCamera, rPosition;
+    String sInsideName;
+    int iCameraRef;
+    SceneRef rCharacter;
+    String sCameraName;
+
+    constructor()
+    {
+        if (Bool(!CameraPos.GetCount()))
+        {
+        }
+        rHitmanGround = Scene.GetSceneRef("HitmanGround");
+        Scene.makeActive(rServerEnabled);
+        Scene.makeInactive(rServerDisabled);
+        Scene.makeInactive(rSmokeEffect);
+        HideDisabledCameras();
+        SetStartState(Idle);
+    }
+
+    function int AcceptSuit(String sCurrentSuit)
+    {
+        if (sSuit.contains("officer") || sSuit.contains("SoldierRussian"))
+        {
+            return 1;
+        }
+        else
+        {
+            return 0;
+        }
+    }
+
+    function HideDisabledCameras()
+    {
+        iOff = 0;
+        nOff = camListOFF.GetCount();
+        while (iOff < nOff)
+        {
+            rOff = camListOFF.GetRefNr(iOff);
+            Scene.makeInactive(rOff);
+            iOff++;
+        }
+    }
+
+    function DisableCameras()
+    {
+        iCamera = 0;
+        nCameras = camListOFF.GetCount();
+        while (iCamera < nCameras)
+        {
+            rCamera = camListOFF.GetRefNr(iCamera);
+            Scene.makeActive(rCamera);
+            iCamera++;
+        }
+
+        nCameras = camListON.GetCount();
+        iCamera = 0;
+        while (iCamera < nCameras)
+        {
+            rCamera = camListON.GetRefNr(iCamera);
+            Scene.makeInactive(rCamera);
+            iCamera++;
+        }
+    }
+
+    function SceneRef FindCameraPos(String sName)
+    {
+        if (Bool(sName.contains("Cam1")))
+        {
+            rPosition = CameraPos.GetRefNr(0);
+            return rPosition;
+        }
+        if (Bool(sName.contains("Cam2")))
+        {
+            rPosition = CameraPos.GetRefNr(1);
+            return rPosition;
+        }
+        if (Bool(sName.contains("Cam3")))
+        {
+            rPosition = CameraPos.GetRefNr(2);
+            return rPosition;
+        }
+        if (Bool(sName.contains("Cam4")))
+        {
+            rPosition = CameraPos.GetRefNr(3);
+            return rPosition;
+        }
+        if (Bool(sName.contains("Cam5")))
+        {
+            rPosition = CameraPos.GetRefNr(4);
+            return rPosition;
+        }
+        if (Bool(sName.contains("Cam6")))
+        {
+            rPosition = CameraPos.GetRefNr(5);
+            return rPosition;
+        }
+        if (Bool(sName.contains("Cam7")))
+        {
+            rPosition = CameraPos.GetRefNr(6);
+            return rPosition;
+        }
+        if (Bool(sName.contains("Cam8")))
+        {
+            rPosition = CameraPos.GetRefNr(7);
+            return rPosition;
+        }
+        if (Bool(sName.contains("Cam9")))
+        {
+            rPosition = CameraPos.GetRefNr(8);
+            return rPosition;
+        }
+        if (Bool(sName.contains("Cam10")))
+        {
+            rPosition = CameraPos.GetRefNr(9);
+            return rPosition;
+        }
+        if (Bool(sName.contains("Cam11")))
+        {
+            rPosition = CameraPos.GetRefNr(10);
+            return rPosition;
+        }
+        if (Bool(sName.contains("Cam12")))
+        {
+            rPosition = CameraPos.GetRefNr(11);
+            return rPosition;
+        }
+        return rNone;
+    }
+
+    state Idle()
+    {
+        Sleep(1000.0);
+    }
+
+    state Alarm()
+    {
+        GeomObj.SendScriptCommand_r(rSurvGuard1, "CameraAlarm", rAlarmPos);
+        GeomObj.SendScriptCommand_r(rSurvGuard2, "CameraAlarm", rAlarmPos);
+        GeomObj.SendScriptCommand_r(rSurvGuard5, "CameraAlarm", rAlarmPos);
+        GeomObj.SendScriptCommand_r(rSurvGuard6, "CameraAlarm", rAlarmPos);
+        SwitchState(Idle);
+    }
+
+    state NoSurveilance()
+    {
+        DisableCameras();
+        while (1)
+        {
+            Sleep(10000.0);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    state CameraSees()
+    {
+        Sleep(0.5);
+        if (eagerOr(
+                eagerOr(
+                    eagerOrFloat(
+                        fuzzy(eagerOrFloat(
+                            fuzzy(eagerOr(!AcceptSuit(sSuit), LevelControl.IsKilling(rHitmanGround))),
+                            LevelControl.IsDraggingBody(rHitmanGround))),
+                        LevelControl.IsChangingClothes(rHitmanGround)),
+                    LevelControl.IsPickingLock(rHitmanGround)),
+                LevelControl.IsPunching(rHitmanGround)))
+        {
+            SwitchState(Alarm);
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckInsideEnter:
+        {
+            sInsideName = ev.name;
+            rAlarmPos = FindCameraPos(sInsideName);
+            iCameraRef = Engine.RefToInt(rAlarmPos);
+            sSuit = LevelControl.GetSuitName(rHitmanGround);
+            SwitchState(CameraSees);
+        }
+
+        CheckInsideLeave:
+        {
+            SwitchState(Idle);
+        }
+
+        CharacterKilled:
+        {
+            rCharacter = ev.rCharacter;
+            sCameraName = GeomObj.IsInsideList(rCharacter, rCameraList);
+            if (sCameraName != String())
+            {
+                rAlarmPos = FindCameraPos(sCameraName);
+                SwitchState(Alarm);
+            }
+        }
+
+        CharacterHarmed:
+        {
+            rCharacter = ev.rCharacter;
+            sCameraName = GeomObj.IsInsideList(rCharacter, rCameraList);
+            if (sCameraName != String())
+            {
+                rAlarmPos = FindCameraPos(sCameraName);
+                SwitchState(Alarm);
+            }
+        }
+
+        SurveilanceDisabled:
+        {
+            Scene.makeActive(rServerDisabled);
+            Scene.makeInactive(rServerEnabled);
+            Scene.makeActive(rSmokeEffect);
+            GUI.DisplayInfo("AllLevels/Info/SurveilanceDisabled");
+            SwitchState(NoSurveilance);
+        }
+    }
+}

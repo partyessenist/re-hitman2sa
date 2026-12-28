@@ -1,0 +1,98 @@
+InEvent MissionCompleted {}
+InEvent HitmanOnTruck {}
+
+Script LevelControl3_2a extends LevelControlBase
+{
+    bool bOnTruck;
+
+    constructor()
+    {
+        bOnTruck = 0;
+        ChangeMode(0);
+        SetStartState(RunLevel);
+        SetLocaleFolder("C3-2a");
+        SetObjective(2, "C3-2a/Laptop/2");
+        Scene.setSceneBool("HitmanInTruck", 0);
+    }
+
+    function ScheduleMusicRestart()
+    {
+        Fork(WaitForMusicStart);
+    }
+
+    function ResetTruckMusic()
+    {
+        ResetEntry();
+        bPlaying = 0;
+        iCurrentWave = 0;
+        bAllowFade = 1;
+        ChangeMode(0);
+        bOnTruck = 0;
+    }
+
+    state WaitForMusicStart()
+    {
+        int iModeAtWake;
+        Sleep(60.0);
+        iModeAtWake = CurrentMode();
+        if (iModeAtWake == 0)
+        {
+            RefreshMode();
+        }
+        Terminate();
+    }
+
+    state RunLevel()
+    {
+        Sleep(1000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HitmanOnTruck:
+        {
+            ChangeMode(1);
+            bOnTruck = 1;
+        }
+        MissionCompleted:
+        {
+            QueueStop();
+        }
+        MSG_SOUNDNOTIFYSTOPPED:
+        {
+            if (eagerAnd(bOnTruck, (iMode != 2)))
+            {
+                ResetTruckMusic();
+                bOnTruck = 0;
+            } else {
+                if (eagerAnd((ev.Sound == iExploration), (iMode == 0)))
+                {
+                    bAllowFade = 0;
+                    ResetEntry();
+                    bPlaying = 0;
+                    iCurrentWave = 0;
+                    ScheduleMusicRestart();
+                } else {
+                    InheritedHandler();
+                }
+            }
+        }
+        CheckInsideEnter:
+        {
+            Scene.setSceneBool("HitmanInTruck", 1);
+            if (iMode != iActionMode)
+            {
+                ChangeMode(iPreActionMode);
+            }
+        }
+        CheckInsideLeave:
+        {
+            Scene.setSceneBool("HitmanInTruck", 0);
+            ChangeMode(iAmbientMode);
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

@@ -1,0 +1,444 @@
+Script DeliveryBoy extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef Crate1;
+        SceneRef Crate2;
+        SceneRef Crate3;
+        SceneRef DeliveryPlace1;
+        SceneRef DeliveryPlace2;
+        SceneRef DeliveryPlace3;
+        SceneRef Van;
+        SceneRef ExitMapPos;
+    }
+
+    Position start1, start2, start3;
+    int aGetIn, aHold, aPickup, aPutDown;
+    SceneRef rCrate, rDelivery;
+    bool bRun;
+    String sPoint;
+    SceneRef rPoint;
+    String sSeat;
+    SceneRef rSeat;
+    Vector vec;
+    String sDoor;
+    SceneRef rDoor, rCar;
+    String sFullName;
+    SceneRef rOtherCar;
+    String sOtherName;
+    SceneRef rFront;
+
+    constructor()
+    {
+        aGetIn = TrackLinkObj.getAnimHandle("GetInCar");
+        aHold = TrackLinkObj.getAnimHandle("UB_Hold_Box");
+        aPickup = TrackLinkObj.getAnimHandle("DeliveryBoy_PickUp");
+        aPutDown = TrackLinkObj.getAnimHandle("DeliveryBoy_PutDown");
+        start1 = Scene.GetObjectPos(Crate1);
+        start2 = Scene.GetObjectPos(Crate2);
+        start3 = Scene.GetObjectPos(Crate3);
+        PushGoal(42, 1, Crate1);
+        PushGoal(41, 1, Crate2);
+        PushGoal(40, 1, Crate3);
+        PushGoal(39, 1, rNoTarget);
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 1:
+            {
+                rCrate = target;
+                SwitchState(FetchCrate);
+            }
+            case 2:
+            {
+                if (target == rNoTarget)
+                {
+                    Terminate();
+                }
+                rDelivery = target;
+                SwitchState(DeliverCrate);
+            }
+            case 3:
+            {
+                SwitchState(LeaveInVan);
+            }
+            case 4:
+            {
+                SwitchState(RunToVan);
+            }
+            case 5:
+            {
+                SwitchState(PickupCrate);
+            }
+            case 6:
+            {
+                SwitchState(PutDownCrate);
+            }
+            case 401:
+            {
+            }
+        }
+    }
+
+    function ActivateRunToSafeLocation()
+    {
+        TrackLinkObj.SlipRightHandItem();
+        TrackLinkObj.setUbAnim(aHold, 0);
+        PlayAnim(aPanic);
+        bRun = 1;
+        PushGoalNow(800, 4, rNoTarget);
+    }
+
+    function ActivateRunToHelpLocation()
+    {
+        TrackLinkObj.SlipRightHandItem();
+        TrackLinkObj.setUbAnim(aHold, 0);
+        PlayAnim(aPanic);
+        bRun = 1;
+        PushGoalNow(800, 4, rNoTarget);
+    }
+
+    function UnknownHook18B2()
+    {
+        ProcessGoal();
+    }
+
+    function GoToCarPoint(String car, String point, int run)
+    {
+        sPoint = car # "\" # point;
+        rPoint = Scene.findGeom(sPoint);
+        if (Bool(!run))
+        {
+            WalkToRefLocationWait(rPoint);
+        } else {
+            RunToRefLocationWait(rPoint);
+        }
+        Scene.CopyObjectPosDir(iRefThis, rPoint);
+        Actor.shootIntoGround(0);
+    }
+
+    function LeaveSeat(String car, int number)
+    {
+        sSeat = car # "\Pos_LeaveCar_0" # number;
+        Actor.shootIntoGround(0);
+        rSeat = Scene.findGeom(sSeat);
+        if (rSeat == rNoTarget)
+        {
+            Engine.print("ERROR: Can't find seat position " # sSeat);
+        }
+        vec = Actor.getPosition();
+        vec = Scene.GetObjectPos(rSeat);
+        Scene.CopyObjectPosDir(iRefThis, rSeat);
+        vec = Actor.getPosition();
+    }
+
+    function AnimateDoor(String car, String door, int first, int last)
+    {
+        sDoor = car # "\Car_Body\" # door;
+        rDoor = Scene.findGeom(sDoor);
+        if (rDoor == rNoTarget)
+        {
+            sDoor = car # "\" # door;
+            rDoor = Scene.findGeom(sDoor);
+        }
+        Geom.SendCommand_i(rDoor, "FrameStart", first);
+        Geom.SendCommand_i(rDoor, "FrameEnd", last);
+        Geom.SendCommand(rDoor, "Activate");
+    }
+
+    function OpenDoor(String car, String door)
+    {
+        rCar = Scene.findGeom(car);
+        if (rCar != rNoTarget)
+        {
+            sFullName = Scene.FullNameForObject(rCar);
+            if (door == "VDoor_FrontLeft")
+            {
+                Geom.SendCommand_i(rCar, "OpenDoorStartFrameNo", 14);
+                Geom.SendCommand_i(rCar, "CloseDoorEndFrameNo", 108);
+            }
+            if (door == "VDoor_FrontRight")
+            {
+                Geom.SendCommand_i(rCar, "OpenDoorStartFrameNo", 4);
+                Geom.SendCommand_i(rCar, "CloseDoorEndFrameNo", 136);
+            }
+            if (door == "VDoor_BackLeft")
+            {
+                Geom.SendCommand_i(rCar, "OpenDoorStartFrameNo", 8);
+                Geom.SendCommand_i(rCar, "CloseDoorEndFrameNo", 227);
+            }
+            if (door == "VDoor_BackRight")
+            {
+                Geom.SendCommand_i(rCar, "OpenDoorStartFrameNo", 11);
+                Geom.SendCommand_i(rCar, "CloseDoorEndFrameNo", 243);
+            }
+            Geom.SendCommand_s(rCar, "OpenVehicleDoor", door);
+        } else {
+            Engine.print("Unable to find car " # car);
+        }
+        AnimateDoor(car, door, 0, 299);
+    }
+
+    function OpenVehicleDoor(String car, String door, int first, int last, int side)
+    {
+        rOtherCar = Scene.findGeom(car);
+        if (rOtherCar != rNoTarget)
+        {
+            sOtherName = Scene.FullNameForObject(rOtherCar);
+            switch (side)
+            {
+                case 1:
+                {
+                    Geom.SendCommand_i(rOtherCar, "OpenDoorStartFrameNo", 10);
+                    Geom.SendCommand_i(rOtherCar, "CloseDoorEndFrameNo", 86);
+                }
+                case 2:
+                {
+                    Geom.SendCommand_i(rOtherCar, "OpenDoorStartFrameNo", 4);
+                    Geom.SendCommand_i(rOtherCar, "CloseDoorEndFrameNo", 67);
+                }
+                case 3:
+                {
+                    Geom.SendCommand_i(rOtherCar, "OpenDoorStartFrameNo", 11);
+                    Geom.SendCommand_i(rOtherCar, "CloseDoorEndFrameNo", 0);
+                }
+                case 4:
+                {
+                    Geom.SendCommand_i(rOtherCar, "OpenDoorStartFrameNo", 11);
+                    Geom.SendCommand_i(rOtherCar, "CloseDoorEndFrameNo", 0);
+                }
+                case 5:
+                {
+                    Geom.SendCommand_i(rOtherCar, "OpenDoorStartFrameNo", 3);
+                    Geom.SendCommand_i(rOtherCar, "CloseDoorEndFrameNo", 69);
+                }
+                case 8:
+                {
+                    Geom.SendCommand_i(rOtherCar, "OpenDoorStartFrameNo", 11);
+                    Geom.SendCommand_i(rOtherCar, "CloseDoorEndFrameNo", 90);
+                }
+            }
+            Geom.SendCommand_s(rOtherCar, "CloseVehicleDoor", door);
+        } else {
+            Engine.print("Unable to find car " # car);
+        }
+        AnimateDoor(car, door, first, last);
+    }
+
+    function FrontDoor(String car, String part)
+    {
+        rFront = Scene.findGeom(car);
+        if (rFront != rNoTarget)
+        {
+            Geom.SendCommand_i(rFront, "OpenDoorStartFrameNo", 9);
+            Geom.SendCommand_i(rFront, "CloseDoorEndFrameNo", 86);
+            Geom.SendCommand_s(rFront, "OpenVehicleDoor", "Body");
+        }
+        AnimateDoor(car, "VDoor_FrontLeft", 0, 106);
+    }
+
+    state RunToVan()
+    {
+        String sCar;
+        sCar = Scene.FullNameForObject(Van);
+        GoToCarPoint(sCar, "Pos_Open_Door_LeftFront", bRun);
+        PopGoal();
+        SwitchState(LeaveInVan);
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_Impact:
+            {
+            }
+            Msg_Sound_Shot:
+            {
+            }
+            Msg_Sound_Empty:
+            {
+            }
+            Msg_Sound_Die:
+            {
+            }
+            Msg_Sound_Strangulated:
+            {
+            }
+            Msg_Sound_SilentShot:
+            {
+            }
+            Msg_Sound_FootStep:
+            {
+            }
+            Msg_Sound_Pain:
+            {
+            }
+            HelpRequest:
+            {
+            }
+            Thread_TooClose:
+            {
+            }
+            Thread_TurnAround:
+            {
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state LeaveInVan()
+    {
+        String sCar;
+        SceneRef rVan;
+        Position exitPos;
+        sCar = Scene.FullNameForObject(Van);
+        rVan = Scene.findGeom(sCar);
+        if (rVan != rNoTarget)
+        {
+            Geom.SendCommand_i(rVan, "OpenDoorStartFrameNo", 9);
+            Geom.SendCommand_i(rVan, "CloseDoorEndFrameNo", 86);
+            Geom.SendCommand_s(rVan, "OpenVehicleDoor", "Body");
+        }
+        AnimateDoor(sCar, "VDoor_FrontLeft", 0, 106);
+        PlayAnimWait(aGetIn);
+        Geom.SendCommand_i(iRefThis, "ShowMapIcon", 0);
+        Scene.HideRecursive(iRefThis);
+        exitPos = Scene.GetObjectPos(ExitMapPos);
+        TrackLinkObj.SetPosition(exitPos.fx, exitPos.fy, exitPos.fz);
+        TrackLinkObj.SendScriptCommand_i(Van, "Drive", bRun);
+        SwitchState(ImDone);
+
+        HandleEvent(InEvent ev)
+        {
+            LNKANIMEND:
+            {
+                ParentHandler();
+            }
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    state FetchCrate()
+    {
+        Position pos;
+        SceneRef rPlace;
+        float fDistance;
+        if (rCrate == rNoTarget)
+        {
+            bRun = 0;
+            PopGoal();
+            PushGoalNow(700, 4, rNoTarget);
+        }
+        if (rCrate == Crate1)
+        {
+            rPlace = DeliveryPlace1;
+            pos.fx = start1.fx;
+            pos.fy = start1.fy;
+            pos.fz = start1.fz;
+        } else {
+            if (rCrate == Crate2)
+            {
+                rPlace = DeliveryPlace2;
+                pos.fx = start2.fx;
+                pos.fy = start2.fy;
+                pos.fz = start2.fz;
+            } else {
+                if (rCrate == Crate3)
+                {
+                    rPlace = DeliveryPlace3;
+                    pos.fx = start3.fx;
+                    pos.fy = start3.fy;
+                    pos.fz = start3.fz;
+                }
+            }
+        }
+        TrackLinkObj.setStopDistance(0.7);
+        WalkToAbsLocationWait(pos.fx, pos.fy, pos.fz);
+        fDistance = Geom.GetDistanceToObject(rCrate);
+        if (eagerAnd((fDistance < 200.0), (Item.GetOwner(rCrate) == rNoTarget)))
+        {
+            TurnToObject(rCrate, 0);
+            if (fDistance > 70.0)
+            {
+                TrackLinkObj.setStopDistance(0.7);
+                WalkToRefLocationWait(rCrate);
+            }
+            PopGoal();
+            PushGoal(50, 2, rPlace);
+            PushGoalNow(1000, 5, rNoTarget);
+        } else {
+            FinishGoal();
+        }
+    }
+
+    state PickupCrate()
+    {
+        SceneRef rOwner;
+        PlayAnimSegmentWait(aPickup, 0, 0.0, 30.0, 1.0);
+        rOwner = Item.GetOwner(rCrate);
+        if (rOwner == iRefHitman)
+        {
+            PopGoal();
+            PopGoal();
+            ProcessGoal();
+        }
+        Item.SetOwner(iRefThis, rCrate);
+        Item.AttachRHand(iRefThis, rCrate);
+        PlayAnimSegmentWait(aPickup, 0, 30.0, 108.0, 1.0);
+        TrackLinkObj.setUbAnim(aHold, 1);
+        FinishGoal();
+    }
+
+    state DeliverCrate()
+    {
+        TrackLinkObj.setStopDistance(0.7);
+        WalkToRefLocationWait(rDelivery);
+        PopGoal();
+        PushGoalNow(1000, 6, rNoTarget);
+    }
+
+    state PutDownCrate()
+    {
+        TrackLinkObj.setUbAnim(aHold, 0);
+        PlayAnimSegmentWait(aPutDown, 0, 0.0, 18.0, 1.0);
+        TrackLinkObj.SlipRightHandItem();
+        Item.SetOwner(rNoTarget, rCrate);
+        PlayAnimSegmentWait(aPutDown, 0, 18.0, 63.0, 1.0);
+        FinishGoal();
+    }
+
+    state ImDone()
+    {
+        while (1) { Sleep(10000.0); }
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        VehicleNear:
+        {
+        }
+        VehicleLastCall:
+        {
+        }
+        VehicleHit:
+        {
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

@@ -1,0 +1,23 @@
+Script GenericCar extends GenericVehicle
+{
+    Car_If Car;
+
+    constructor()
+    {
+    }
+
+    state Dead()
+    {
+        Sleep(10000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

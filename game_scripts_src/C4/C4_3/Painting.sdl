@@ -1,0 +1,114 @@
+InEvent OpenPainting, ClosePainting;
+InEvent OpenSafe, CloseSafe;
+
+Script Painting
+{
+    NativeImport
+    {
+        SoundRef rSound;
+    }
+
+    Geom_If GeomObj;
+    Sound_If Sound;
+    int bPaintingOpen, bSafeOpen;
+    SceneRef rPainting;
+    int bShowOpen, bShowClose, bFirstTime;
+    int iSound;
+
+    constructor()
+    {
+        bPaintingOpen = 0;
+        bSafeOpen = 0;
+        bShowOpen = 0;
+        bShowClose = 0;
+        bFirstTime = 1;
+        rPainting = GeomObj.getSceneRef();
+        SetStartState(idle);
+    }
+
+    function ActivateFrames(SceneRef rObject, int iStart, int iEnd)
+    {
+        GeomObj.SendCommand_i(rObject, "FrameStart", iStart);
+        GeomObj.SendCommand_i(rObject, "FrameEnd", iEnd);
+        GeomObj.SendCommand(rObject, "Activate");
+    }
+
+    function PlaySlideSound()
+    {
+        iSound = Sound.CastToIdx2(rSound);
+        Sound.Play3DSound2(iSound, rPainting, 0, 100.0);
+    }
+
+    state idle()
+    {
+        if (bFirstTime)
+        {
+            bFirstTime = 0;
+            Fork(showDelayer);
+        }
+        Sleep(10000.0);
+    }
+
+    state openPainting()
+    {
+        ActivateFrames(rPainting, 50, 358);
+        PlaySlideSound();
+        bPaintingOpen = 1;
+        SwitchState(idle);
+    }
+
+    state closePainting()
+    {
+        ActivateFrames(rPainting, 410, 500);
+        PlaySlideSound();
+        bPaintingOpen = 0;
+        SwitchState(idle);
+    }
+
+    state showDelayer()
+    {
+        if (bShowClose)
+        {
+            Sleep(4.0);
+            GeomObj.SendCommand(rPainting, "ShowClosePainting");
+            bShowClose = 0;
+        }
+        if (bShowOpen)
+        {
+            Sleep(3.5);
+            GeomObj.SendCommand(rPainting, "ShowOpenPainting");
+            bShowOpen = 0;
+        }
+        WaitForCondition(eagerOr(bShowOpen, bShowClose));
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        OpenPainting:
+        {
+            GeomObj.SendCommand(rPainting, "HideOpenPainting");
+            bShowClose = 1;
+            SwitchState(openPainting);
+        }
+
+        ClosePainting:
+        {
+            GeomObj.SendCommand(rPainting, "HideClosePainting");
+            bShowOpen = 1;
+            SwitchState(closePainting);
+        }
+
+        OpenSafe:
+        {
+            bSafeOpen = 1;
+            GeomObj.SendCommand(rPainting, "HideClosePainting");
+        }
+
+        CloseSafe:
+        {
+            bSafeOpen = 0;
+            GeomObj.SendCommand(rPainting, "ShowClosePainting");
+        }
+        UnknownEvent: {}
+    }
+}

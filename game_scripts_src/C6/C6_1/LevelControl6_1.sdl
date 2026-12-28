@@ -1,0 +1,343 @@
+InEvent NeverHappens {}
+InEvent ExitCarpetShop {}
+InEvent CutSequence_LastFrame {}
+InEvent PictureTaken {}
+InEvent CharacterDied {}
+InEvent ContactsDialogFinished {}
+InEvent CIA_Agent_Finished {}
+InEvent SpawnFirstAssassins {}
+InEvent HitmanFollowed {}
+InEvent ScriptCharacterKilled { SceneRef Victim; }
+
+Script LevelControl6_1 extends LevelControlBase
+{
+    NativeImport
+    {
+        ConditionList_If CIAShopsOutside;
+        ConditionList_If CIAShopsInside;
+        ConditionList_If NotCIAShopsOutside;
+        ConditionList_If NotCIAShopsInside;
+        SceneRef ExitCutScene;
+        Geom_If Hitman;
+        SceneRef ArriveCutScene;
+        SoundRef m_rCameraSound;
+        SceneRef m_rPrayer1;
+        SceneRef m_rPrayer2;
+    }
+
+    SceneRef rThis, rHitman, rFirst, rSecond, rThird, rFourth, rFifth;
+    bool bPhotoFirst, bPhotoSecond, bFirstDead, bSecondDead, bThirdDead;
+    int iLastAmbient, iShop, i;
+    SceneRef rOutside, rInside, rChosen;
+    String sShop;
+    float fDistance;
+    Position head;
+    V2 angle;
+    String sDetails;
+    int iCameraSound;
+    String sVictim;
+
+    constructor()
+    {
+        bPhotoFirst = 0;
+        bPhotoSecond = 0;
+        bFirstDead = 0;
+        bSecondDead = 0;
+        bThirdDead = 0;
+        iLastAmbient = 0;
+        iShop = Int((Engine.random() * Float(CIAShopsOutside.GetCount())));
+        Scene.SetSceneInt("iCarpetShop", iShop);
+        rThis = Geom.GetSceneRef();
+        i = 0;
+        while ((i < CIAShopsOutside.GetCount()))
+        {
+            if (i == iShop)
+            {
+                rOutside = NotCIAShopsOutside.GetRefNr(i);
+                rInside = NotCIAShopsInside.GetRefNr(i);
+                rChosen = CIAShopsOutside.GetRefNr(i);
+                sShop = "Selected carpet shop is " # Scene.FullNameForObject(rChosen);
+            } else {
+                rOutside = CIAShopsOutside.GetRefNr(i);
+                rInside = CIAShopsInside.GetRefNr(i);
+            }
+            Scene.HideRecursive(rOutside);
+            Scene.HideRecursive(rInside);
+            i = (i + 1);
+        }
+        rFirst = LevelControl.FindActor("ContractKillerCult_01");
+        rSecond = LevelControl.FindActor("ContractKillerCult_02");
+        rThird = LevelControl.FindActor("ContractKillerCult_03");
+        rFourth = LevelControl.FindActor("ContractKillerCult_04");
+        rFifth = LevelControl.FindActor("ContractKillerCult_05");
+        if (rFirst)
+        {
+            rFirst = rFirst;
+        }
+        if (rSecond)
+        {
+            rSecond = rSecond;
+        }
+        rHitman = Scene.GetSceneRef("HitmanGround");
+        ChangeMode(0);
+        SetLocaleFolder("C6-1");
+        SetObjective(1, "C6-1/Laptop/1");
+        Fork(Prayer);
+        iLastAmbient = iIraqSlow;
+        SetStartState(InitLevel);
+    }
+
+    function int InFrame(SceneRef actor)
+    {
+        fDistance = Hitman.GetDistanceToObject(actor);
+        head = Scene.GetLinkPos(actor, "HEAD");
+        angle = LevelControl.GetCameraAngles(head.fx, head.fy, head.fz);
+        sDetails = "Taking picture. Dist = " # fDistance # ", fAngle = "
+                 # ConvertString(angle.fx) # "," # ConvertString(angle.fy);
+        if (eagerAnd(eagerAnd(eagerAnd(eagerAnd((fDistance < 1000.0), (angle.fx < 25.0)), (angle.fx > -25.0)), (angle.fy < 15.0)), (angle.fy > -15.0)))
+        {
+            return 1;
+        }
+        return 0;
+    }
+
+    function RestoreMode()
+    {
+        ResetEntry();
+        bPlaying = 0;
+        iCurrentWave = 0;
+        bAllowFade = 1;
+        ChangeMode(0);
+    }
+
+    function StartCamera()
+    {
+        iCameraSound = Sound.Play3DSound(m_rCameraSound, rHitman);
+        Sound.SetVolume(iCameraSound, 90);
+        Fork(TakePicture);
+    }
+
+    state TakePicture()
+    {
+        bool bTaken;
+        float fDuration;
+        SceneRef rSmith;
+        int iLine;
+        bTaken = 0;
+        if (eagerAnd(bFirstDead, !bPhotoFirst))
+        {
+            if (InFrame(rFirst))
+            {
+                bPhotoFirst = 1;
+                bTaken = 1;
+            } else {
+            }
+        }
+        if (eagerAnd(bSecondDead, !bPhotoSecond))
+        {
+            if (InFrame(rSecond))
+            {
+                bPhotoSecond = 1;
+                bTaken = 1;
+            } else {
+            }
+        }
+        rSmith = LevelControl.FindActor("AgentSmithCult");
+        if (bTaken)
+        {
+            if (bPhotoFirst)
+            {
+                if (bPhotoSecond)
+                {
+                    GUI.displayInfo("C6-1/Info/Assassin2_Photographed");
+                    fDuration = 0.0;
+                    Geom.SendCommand_i(rSmith, "PicturesTaken", 2);
+                } else {
+                    GUI.displayInfo("C6-1/Info/Assassin1_Photographed");
+                    fDuration = 0.0;
+                    Geom.SendCommand_i(rSmith, "PicturesTaken", 1);
+                }
+            } else {
+                GUI.displayInfo("C6-1/Info/Assassin1_Photographed");
+                fDuration = 0.0;
+                Geom.SendCommand_i(rSmith, "PicturesTaken", 1);
+            }
+        } else {
+            iLine = Int(((Engine.random() * 3.0) + 1.0));
+            fDuration = Dialog.ShowText("/C6-1/MissionBriefing/NoPicture" # iLine);
+        }
+        Sleep(fDuration);
+        Dialog.RemoveText();
+        Terminate();
+    }
+
+    state InitLevel()
+    {
+        SceneRef rPlayer;
+        SceneRef rParent;
+        rPlayer = Scene.GetSceneRef("HitmanGround");
+        SwitchState(RunLevel);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_End:
+            {
+                Scene.UnhideObject(rPlayer);
+                rParent = Scene.GetParent(ArriveCutScene);
+                rParent = Scene.GetParent(rParent);
+                Scene.MakeInactive(rParent);
+                SwitchState(RunLevel);
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state RunLevel()
+    {
+        Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state RunCutScene()
+    {
+        Geom.SendCommand_r(ExitCutScene, "CutSequence_Start", rThis);
+        while (1)
+        {
+            Sleep(1000.0);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_LastFrame:
+            {
+                LevelControl.MissionCompleted();
+            }
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    state Prayer()
+    {
+        Sleep(25.0);
+        Geom.SendCommand(m_rPrayer1, "MSG_SOUNDSEGMENTSTART");
+        Geom.SendCommand(m_rPrayer2, "MSG_SOUNDSEGMENTSTART");
+        Sleep(30.0);
+        Geom.SendCommand(m_rPrayer1, "MSG_SOUNDSEGMENTSTART");
+        Geom.SendCommand(m_rPrayer2, "MSG_SOUNDSEGMENTSTART");
+        Sleep(200.0);
+    }
+
+    state missionFailed()
+    {
+        Sleep(3.0);
+        LevelControl.missionFailed();
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ExitCarpetShop:
+        {
+            SwitchState(RunCutScene);
+        }
+        PictureTaken:
+        {
+            StartCamera();
+        }
+        HitmanFollowed:
+        {
+            if (!bThirdDead)
+            {
+                ChangeMode(1);
+            }
+        }
+        ScriptCharacterKilled:
+        {
+            sVictim = Scene.FullNameForObject(ev.Victim);
+            if (Bool(sVictim.contains("AgentSmithCult")))
+            {
+                SwitchState(missionFailed);
+            }
+            if (ev.Victim == rFirst)
+            {
+                bFirstDead = 1;
+            } else {
+                if (ev.Victim == rSecond)
+                {
+                    bSecondDead = 1;
+                } else {
+                    if (ev.Victim == rThird)
+                    {
+                        if (iMode == 1)
+                        {
+                            bThirdDead = 1;
+                            ChangeMode(0);
+                        }
+                    }
+                }
+            }
+        }
+        SpawnFirstAssassins:
+        {
+            Geom.SendCommand(rFirst, "SpawnFirstAssassins");
+            Geom.SendCommand(rSecond, "SpawnFirstAssassins");
+            Geom.SendCommand(rThird, "SpawnFirstAssassins");
+        }
+        CIA_Agent_Finished:
+        {
+            Geom.SendCommand(rFourth, "LastAssassinSpawn");
+            Geom.SendCommand(rFifth, "LastAssassinSpawn");
+        }
+        MSG_SOUNDNOTIFYSTOPPED:
+        {
+            if (eagerAnd((ev.Sound == iAmbient1), (iMode != iActionMode)))
+            {
+                RestoreMode();
+            } else {
+                InheritedHandler();
+            }
+        }
+        MusicStackSize:
+        {
+            if (bUseEntryInterrupt == 1)
+            {
+                if (eagerAnd((iAmbientWave[0] == iIraqSlow), (iLastAmbient == iIraqSlow)))
+                {
+                    iAmbientWave[0] = stacked(iIndiaSlow);
+                } else {
+                    if (eagerAnd((iAmbientWave[0] == iIndiaSlow), (iLastAmbient == iIndiaSlow)))
+                    {
+                        iAmbientWave[0] = stacked(iIraqSlow);
+                    }
+                }
+                if (eagerOr((iAmbientWave[0] == iIraqSlow), (iAmbientWave[0] == iIndiaSlow)))
+                {
+                    iLastAmbient = iAmbientWave[0];
+                }
+            }
+            InheritedHandler();
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

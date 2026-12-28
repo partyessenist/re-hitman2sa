@@ -1,0 +1,67 @@
+InEvent Greetings {}
+
+Script Chef extends BaseGuard_C31
+{
+    NativeImport
+    {
+        SceneRef m_rSmokePoint;
+    }
+
+    int bSkipBreak;
+
+    constructor()
+    {
+        bSkipBreak = 1;
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit == "ChefJapanese_HMas")
+        {
+            fRecognitionRadius = 200.0;
+            fTrespassAnnoyance = 0.0;
+            fSuitFamiliarity = 1.0;
+            return 0;
+        }
+
+        if (sSuit == "BodyguardMafiaJapanese_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue320);
+            fTrespassAnnoyance = Float(KitchenGuard);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    state Smoking()
+    {
+        int iCount;
+
+        if (bSkipBreak == 0)
+        {
+            bSkipBreak++;
+            Sleep(10.0);
+            WalkToRefLocationWait(m_rSmokePoint);
+            iCount = 0;
+            while (iCount < 5)
+            {
+                SmokeOnce();
+                iCount++;
+            }
+            WalkToRefLocationWait(GuardPoint);
+        }
+        else if (bSkipBreak == 1)
+            bSkipBreak = 0;
+
+        SwitchState(Guard);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Greetings: { SwitchState(Smoking); }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

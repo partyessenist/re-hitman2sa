@@ -1,0 +1,141 @@
+InEvent HitmanVisible {}
+InEvent LastAssassinSpawn {}
+
+Script K5Sniper extends Guard2
+{
+    NativeImport
+    {
+        SceneRef SpawnPosition;
+    }
+
+    int aRise;
+    int aSit1, aSweat, aTapFoot, aShift1;
+    int aSit2, aScratch, aWatch, aShift2;
+    Position tSpawn;
+    String sHitmanSuit;
+    Position tCurrent;
+
+    constructor()
+    {
+        aRise = TrackLinkObj.getAnimHandle("Get_Up_Chair_Front");
+        aSit1 = TrackLinkObj.getAnimHandle("sitrelaxed_1");
+        aSweat = TrackLinkObj.getAnimHandle("UB_sweat");
+        aTapFoot = TrackLinkObj.getAnimHandle("tapfoot");
+        aShift1 = TrackLinkObj.getAnimHandle("shift_1");
+        aSit2 = TrackLinkObj.getAnimHandle("sitrelaxed_2");
+        aScratch = TrackLinkObj.getAnimHandle("UB_scratch");
+        aWatch = TrackLinkObj.getAnimHandle("UB_watch");
+        aShift2 = TrackLinkObj.getAnimHandle("shift_2");
+        tSpawn = Scene.GetObjectPos(SpawnPosition);
+        NewTarget(iRefHitman);
+        iDNACode = 0;
+        SetStartState(LookForHM);
+    }
+
+    function int RecognizeHitman()
+    {
+        sHitmanSuit = LevelControl.getSuitName(iRefHitman);
+        if (sHitmanSuit == "CultMember")
+            return 0;
+        else if (sHitmanSuit == "RegularMaleIndian")
+            return 0;
+        else
+            return 1;
+    }
+
+    function BroadcastAttack() {}
+
+    function OnUnconsciousTick()
+    {
+        tCurrent = Geom.getPosition();
+        if (tSpawn.fY - tCurrent.fY > 200.0)
+            SwitchState(Dead);
+    }
+
+    state Guard()
+    {
+        WalkToRefLocationWait(SpawnPosition);
+        SwitchState(LookForHM);
+    }
+
+    state LookForHM()
+    {
+        LockAim(rNoTarget);
+        LookAt(rNoTarget);
+        Actor.shootIntoGround(0);
+        if (bHitmanVisible)
+            SwitchState(StandUp);
+        SwitchState(Anim1);
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                if (iRefHitman == ev.rObject)
+                {
+                    if (RecognizeHitman())
+                        Actor.sendScriptCommand(iRefThis, "HitmanVisible");
+                }
+                ParentHandler(HANDLED);
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+
+        state StandUp()
+        {
+            PlayAnimWait(aRise);
+            NewTarget(iRefHitman);
+            SwitchAbsDerivedState(AttackTarget);
+        }
+
+        state Anim1()
+        {
+            PlayAnimLoop(aSit1);
+            switchDist (Engine.random())
+            {
+                upto 0.7: { Sleep(2.0); }
+                upto 0.8: { PlayAnimWait(aSweat); }
+                upto 0.9: { PlayAnimWait(aTapFoot); }
+                upto 1.0:
+                {
+                    PlayAnimWait(aShift1);
+                    SwitchState(Anim2);
+                }
+            }
+
+            HandleEvent(InEvent ev)
+            {
+                HitmanVisible: { SwitchState(StandUp); }
+                UnknownEvent: { ParentHandler(); }
+            }
+        }
+
+        state Anim2()
+        {
+            PlayAnimLoop(aSit2);
+            switchDist (Engine.random())
+            {
+                upto 0.7: { Sleep(2.0); }
+                upto 0.8: { PlayAnimWait(aScratch); }
+                upto 0.9: { PlayAnimWait(aWatch); }
+                upto 1.0:
+                {
+                    PlayAnimWait(aShift2);
+                    SwitchState(Anim1);
+                }
+            }
+
+            HandleEvent(InEvent ev)
+            {
+                HitmanVisible: { SwitchState(StandUp); }
+                UnknownEvent: { ParentHandler(); }
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        LastAssassinSpawn: { Scene.CopyObjectPosDir(iRefThis, SpawnPosition); }
+        UnknownEvent: { InheritedHandler(HANDLED); }
+    }
+}

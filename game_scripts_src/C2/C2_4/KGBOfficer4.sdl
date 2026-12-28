@@ -1,0 +1,353 @@
+InEvent drinkPoisoned {}
+InEvent dieByPoison {}
+
+Script KGBOfficer4 extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef rLevelControl;
+        SceneRef rDrink;
+        SceneRef rDrink2;
+        SceneRef rDrink3;
+        SceneRef rToilet;
+        SceneRef rToiletLid;
+        SoundSetRef pukeSounds;
+        SceneRef rOffice;
+        SceneRef rOutsideOffice;
+        SceneRef guestTransmitter;
+    }
+
+    int aVomitEnd, aDeny, aListen, aVomit, aVomitLoop;
+    int aHoldGlass, aDrink, aLookLeftRight, aSmile, aStop;
+    bool bDrinkPoisoned, bPoisoned, bDeathByPoison;
+    float fPoisonTime;
+    bool bFled;
+    int iSound;
+    SceneRef rStart;
+    StateRef stResume;
+    float fVisitTime, fIdleDelay, fGestureTime, fOfficerTextDuration;
+    SceneRef rOwner;
+    String sSuit;
+    SceneRef rHeld;
+    String sItem;
+
+    constructor()
+    {
+        aVomitEnd = TrackLinkObj.getAnimHandle("Puke_End");
+        aDeny = TrackLinkObj.getAnimHandle("Deny_Access");
+        aListen = TrackLinkObj.getAnimHandle("UB_Listening02");
+        aVomit = TrackLinkObj.getAnimHandle("Puke_Start");
+        aVomitLoop = TrackLinkObj.getAnimHandle("Puke_Loop");
+        aHoldGlass = TrackLinkObj.getAnimHandle("Ub_Hold_Champagne");
+        aDrink = TrackLinkObj.getAnimHandle("Ub_Drink_Champagne");
+        aLookLeftRight = TrackLinkObj.getAnimHandle("UB_look_left_right");
+        aSmile = TrackLinkObj.getAnimHandle("FA_smile");
+        aStop = TrackLinkObj.getAnimHandle("Piss_Stop");
+        bFled = 0;
+        stResume = StateRef(doStuff);
+        fVisitTime = Engine.getTime();
+        bDrinkPoisoned = 0;
+        bPoisoned = 0;
+        bDeathByPoison = 0;
+        iDNACode = 0;
+        rStart = Actor.GetInitialRefPos();
+    }
+
+    function AnimateLid(SceneRef rObject, int iStart, int iEnd)
+    {
+        Geom.SendCommand_i(rObject, "FrameStart", iStart);
+        Geom.SendCommand_i(rObject, "FrameEnd", iEnd);
+        Geom.SendCommand(rObject, "Activate");
+    }
+
+    function OnDeathCleanup()
+    {
+        Dialog.RemoveText();
+        TrackLinkObj.sendScriptCommand(rLevelControl, "KGBAgentDead");
+        if (bDeathByPoison) {
+            Gui.displayInfo("C2-4/Info/GeneralDead");
+            AnimateLid(rToiletLid, 205, 321);
+            PlayAnim(aVomitEnd);
+            SetMute(1);
+        }
+    }
+
+    function int IsWaiter(String sSuit)
+    {
+        if (sSuit == "Waiter_HMas") {
+            return 1;
+        }
+        return 0;
+    }
+
+    function IdleAtParty()
+    {
+        fIdleDelay = Engine.random();
+        switchDist (fIdleDelay) {
+            upto 0.4: {
+                TrackLinkObj.PlayAnimLoop(aSmoking);
+                fIdleDelay = (Engine.random() * 10.0);
+                Sleep(fIdleDelay);
+            }
+            upto 0.6: {
+                TrackLinkObj.PlayAnimLoop(aListening01);
+                fIdleDelay = (Engine.random() * 10.0);
+                Sleep(fIdleDelay);
+            }
+            upto 0.8: {
+                Cough();
+                fIdleDelay = (Engine.random() * 10.0);
+                Sleep(fIdleDelay);
+            }
+            upto 1.0: {
+                TrackLinkObj.PlayAnimLoop(aListen);
+                fIdleDelay = (Engine.random() * 10.0);
+                Sleep(fIdleDelay);
+            }
+        }
+    }
+
+    function OnRunToSafeLocation()
+    {
+        TrackLinkObj.SlipRightHandItem();
+        bFled = 1;
+    }
+
+    function IdleStanding()
+    {
+        fGestureTime = Engine.random();
+        PlayAnimLoop(aStandRelaxedMan);
+        switchDist (fGestureTime) {
+            upto 0.5: {
+                PlayAnimWait(aScratchNose);
+                fGestureTime = (Engine.random() * 3.0);
+                Sleep(fGestureTime);
+            }
+            upto 0.9: {
+                PlayAnimWait(aCough);
+                fGestureTime = (Engine.random() * 3.0);
+                Sleep(fGestureTime);
+            }
+            upto 1.0: {
+                PlayAnimWait(aPanic);
+                fGestureTime = (Engine.random() * 3.0);
+                Sleep(fGestureTime);
+            }
+        }
+    }
+
+    function ShowLine(String sText, float fDelay)
+    {
+        Sleep(fDelay);
+        fOfficerTextDuration = Dialog.ShowText(sText);
+        WaitUntilTextHidden();
+        Dialog.RemoveText();
+    }
+
+    function SceneRef FindDrink()
+    {
+        rOwner = Item.GetOwner(rDrink);
+        if ((rOwner == iRefHitman)) {
+            return rDrink;
+        }
+        rOwner = Item.GetOwner(rDrink2);
+        if ((rOwner == iRefHitman)) {
+            return rDrink2;
+        }
+        rOwner = Item.GetOwner(rDrink3);
+        if ((rOwner == iRefHitman)) {
+            return rDrink3;
+        }
+        return rNoTarget;
+    }
+
+    state normal()
+    {
+        SwitchVarState(stResume);
+    }
+
+    state doStuff()
+    {
+        stResume = CurrentState();
+        if (bPoisoned) {
+            SwitchState(AgentPoisoned);
+        }
+        IdleAtParty();
+        if ((Engine.getTime() > fVisitTime)) {
+            SwitchState(kigger);
+        }
+    }
+
+    state kigger()
+    {
+        SceneRef rDoor;
+        float fUntil;
+        stResume = CurrentState();
+        fVisitTime = (Engine.getTime() + 80.0);
+        WalkToRefLocationWait(rOffice);
+        Geom.SendCommand_r(rDoor, "DoorClose", iRefThis);
+        fUntil = (Engine.getTime() + 30.0);
+        while ((Engine.getTime() < fUntil)) {
+            PlayAnimLoop(aSmile);
+            PlayAnim(aStandRelaxedMan);
+            PlayAnimWait(aLookLeftRight);
+        }
+        WalkToRefLocationWait(rOutsideOffice);
+        WalkToRefLocationWait(rStart);
+        SwitchState(doStuff);
+
+        HandleEvent(InEvent ev)
+        {
+            PATHOPENDOOR:
+            {
+                rDoor = ev.Door;
+            }
+            Thread_TooClose: {}
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state poisonBackup()
+    {
+        Geom.SendCommand(guestTransmitter, "AnimalBite");
+        while (((Engine.getTime() - fPoisonTime) < 30.0)) {
+            Sleep(1.0);
+        }
+        Geom.sendScriptCommand(iRefThis, "dieByPoison");
+        Terminate();
+    }
+
+    state AgentPoisoned()
+    {
+        stResume = CurrentState();
+        IdleAtParty();
+        Fork(poisonBackup);
+        TrackLinkObj.SlipRightHandItem();
+        RunToRefLocationWait(rToilet);
+        PlayAnimWait(aVomit);
+        PlayAnimLoop(aVomitLoop);
+        Dialog.OneLiner("/C2-4/General_Puking/1", iRefThis, 100.0, 1.5);
+        while (1) {
+            iSound = Scene.PlaySoundAtObject(pukeSounds, String(), iRefThis);
+            Sleep((Engine.random() * 3.0));
+        }
+        Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            PATHERROR:
+            {
+                bRunning = 0;
+                iPathResult = -1;
+            }
+            PATHFINISHED:
+            {
+                bRunning = 0;
+                iPathResult = 1;
+            }
+            PATHCANCELED:
+            {
+                bRunning = 0;
+                iPathResult = 2;
+            }
+            LNKANIMEND:
+            {
+                ParentHandler();
+            }
+            dieByPoison:
+            {
+                ParentHandler();
+            }
+            ObjectVisible: {}
+            HM2_ProjectileHit:
+            {
+                ProcessDeath();
+                SwitchAbsDerivedState(Dead);
+            }
+            UnknownEvent: {}
+        }
+    }
+
+    state requestDrink()
+    {
+        SceneRef rGlass;
+        stResume = CurrentState();
+        TrackLinkObj.Stop();
+        TurnToObject(iRefHitman, 0);
+        FaceObject(iRefHitman);
+        if (bHitmanVisible) {
+            PlayAnimWait(aTalking03);
+            rGlass = FindDrink();
+            if ((rGlass != rNoTarget)) {
+                Dialog.OneLiner("/C2-4/General/G_At_Party2", iRefThis, 100.0, 1.5);
+                if (bDrinkPoisoned) {
+                    bPoisoned = 1;
+                }
+                Item.transferItem(iRefHitman, iRefThis, rGlass);
+                Item.AttachRHand(iRefThis, rGlass);
+                PlayAnim(aHoldGlass);
+                Sleep(Engine.random());
+                PlayAnimWait(aDrink);
+                PlayAnim(aHoldGlass);
+                Sleep(3.0);
+                if (bDrinkPoisoned) {
+                    PlayAnimWait(aCough);
+                    fPoisonTime = Engine.getTime();
+                    bPoisoned = 1;
+                    Geom.sendScriptCommand(rGlass, "KGBPoisoned");
+                    Geom.SendCommand(guestTransmitter, "AnimalBite");
+                    SwitchState(AgentPoisoned);
+                }
+            } else {
+                Dialog.OneLiner("/C2-4/General/G_At_Party4", iRefThis, 100.0, 1.5);
+            }
+        }
+        SwitchState(doStuff);
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TooClose: {}
+            Thread_TurnAround: {}
+            CheckInsideEnter: {}
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckInsideEnter:
+        {
+            if (eagerAnd(!(bPoisoned), !(bFled))) {
+                sSuit = LevelControl.getSuitName(iRefHitman);
+                rHeld = Item.GetRHandItem(iRefHitman);
+                if (rHeld) {
+                    sItem = Item.GetName(rHeld);
+                }
+                if ((IsWaiter(sSuit) && sItem.contains("champagne"))) {
+                    SwitchState(requestDrink);
+                }
+            }
+        }
+        drinkPoisoned:
+        {
+            bDrinkPoisoned = 1;
+        }
+        dieByPoison:
+        {
+            bDeathByPoison = 1;
+            ProcessDeath();
+            SwitchAbsDerivedState(Dead);
+        }
+        Thread_TurnAround: {}
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

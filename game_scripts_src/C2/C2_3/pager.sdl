@@ -1,0 +1,85 @@
+InEvent MSG_SCRIPTPAGE;
+
+Script pager
+{
+    NativeImport
+    {
+        SoundRef rSoundPager;
+        SoundRef rSoundPhone;
+        SceneRef rPhone;
+    }
+
+    Geom_If GeomObj;
+    Scene_If Scene;
+    Engine_If Engine;
+    Sound_If Sound;
+    Item_If Item;
+    int bPaging;
+    SceneRef rPager, rNoOwner, rOwner;
+
+    constructor()
+    {
+        bPaging = 0;
+        rPager = GeomObj.GetSceneRef();
+        Scene.SetSceneRef("rPager", rPager);
+        SetStartState(idle);
+    }
+
+    function PlayAtPhone()
+    {
+        Sound.Play3dSound(rSoundPager, rPhone);
+    }
+
+    state ThreatBip()
+    {
+        int iBeep = 0;
+        int iGroup = 0;
+        while (iGroup < 3)
+        {
+            while (iBeep < 3)
+            {
+                Item.PlayItemSound(rPager, rSoundPager);
+                Sleep(0.35);
+                iBeep++;
+            }
+            iBeep = 0;
+            Sleep(4.0);
+            iGroup++;
+        }
+        Terminate();
+    }
+
+    state idle()
+    {
+        Sleep(10000.0);
+    }
+
+    state page()
+    {
+        int iUnused = 0;
+        bool bUnused = 0;
+        SceneRef rUnused;
+
+        Fork(ThreatBip);
+        Sleep(4.0);
+        GeomObj.sendCommand(rPager, "page");
+        Sleep(20.0);
+        bPaging = 0;
+        SwitchState(idle);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        MSG_SCRIPTPAGE:
+        {
+            PlayAtPhone();
+            rOwner = Item.GetOwner(rPager);
+            if (eagerAnd(!bPaging, rOwner == rNoOwner))
+            {
+                bPaging = 1;
+                SwitchState(page);
+            }
+        }
+        UnknownEvent: {}
+    }
+}

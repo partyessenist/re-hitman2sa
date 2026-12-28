@@ -1,0 +1,197 @@
+InEvent startChat {}
+InEvent talkOver {}
+
+Script limodriver extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef rCarGroup;
+        SceneRef rOtherDriver;
+        SceneRef rSmokingPos;
+    }
+
+    int aGreet, aLook, aListen1, aListen2, aListen4;
+    int aLookDown, aLookUp, aWatch, aKeepWarm, aFreezing;
+    String sCar;
+    float fChatTime, fNextChat;
+    StateRef stResume;
+    float fChance;
+    int iCount, iUnused;
+
+    constructor()
+    {
+        aGreet = TrackLinkObj.getAnimHandle("UB_Greeting01");
+        aLook = TrackLinkObj.getAnimHandle("UB_Head_look");
+        aListen1 = TrackLinkObj.getAnimHandle("UB_Listening01");
+        aListen2 = TrackLinkObj.getAnimHandle("UB_Listening02");
+        aListen4 = TrackLinkObj.getAnimHandle("UB_Listening04");
+        aLookDown = TrackLinkObj.getAnimHandle("Ub_LookDown");
+        aLookUp = TrackLinkObj.getAnimHandle("Ub_Lookup");
+        aWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        aKeepWarm = TrackLinkObj.getAnimHandle("RoadBlock Ambient_KeepWarm");
+        aFreezing = TrackLinkObj.getAnimHandle("Stand_Freezing");
+        stResume = StateRef(init);
+        sCar = Scene.FullNameForObject(rCarGroup);
+        fNextChat = ((Engine.getTime() + (Engine.random() * 60.0)) + 20.0);
+    }
+
+    function Chat()
+    {
+        fChance = Engine.random();
+        switchDist (fChance) {
+            upto 0.5: {
+                iCount = Int((fChance * 5.0));
+                Talk(iCount);
+            }
+            upto 1.0: {
+                iCount = Int((fChance * 3.0));
+                Listen(iCount);
+            }
+        }
+    }
+
+    function Greet()
+    {
+        Cough();
+        Talk(1);
+        PlayAnimWait(aGreet);
+    }
+
+    function KeepWarm()
+    {
+        if ((Engine.random() < 0.5)) {
+            PlayAnimSegmentWait(aKeepWarm, 1, 0.0, 40.0, 1.0);
+            TrackLinkObj.Breathe();
+            TrackLinkObj.Breathe();
+            PlayAnimSegmentWait(aKeepWarm, 1, 41.0, 200.0, 1.0);
+            TrackLinkObj.Breathe();
+            TrackLinkObj.Breathe();
+            PlayAnimSegmentWait(aKeepWarm, 1, 201.0, 215.0, 1.0);
+        } else {
+            PlayAnimSegmentWait(aFreezing, 1, 0.0, 40.0, 1.0);
+            TrackLinkObj.Breathe();
+            TrackLinkObj.Breathe();
+            PlayAnimSegmentWait(aFreezing, 1, 41.0, 300.0, 1.0);
+        }
+    }
+
+    function IdleGesture()
+    {
+        switchDist (Engine.random()) {
+            upto 0.1: {
+                PlayAnimWait(aLook);
+            }
+            upto 0.25: {
+                PlayAnimWait(aListen1);
+            }
+            upto 0.45: {
+                PlayAnimWait(aListen2);
+            }
+            upto 0.65: {
+                PlayAnimWait(aListen4);
+            }
+            upto 0.8: {
+                PlayAnimWait(aLookDown);
+            }
+            upto 0.9: {
+                PlayAnimWait(aLookUp);
+            }
+            upto 1.0: {
+                PlayAnimWait(aWatch);
+            }
+        }
+    }
+
+    state normal()
+    {
+        SwitchVarState(stResume);
+    }
+
+    state preSmokingState()
+    {
+        float fDelay;
+        stResume = CurrentState();
+        fDelay = (Engine.random() * 3.0);
+        Sleep(fDelay);
+        SwitchState(smokingState);
+    }
+
+    state smokingState()
+    {
+        stResume = CurrentState();
+        EnableBreathing(1);
+        WalkToRefLocationWait(rSmokingPos);
+        while (1) {
+            switchDist (Engine.random()) {
+                upto 0.8: {
+                    Chat();
+                }
+                upto 1.0: {
+                    KeepWarm();
+                }
+            }
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            talkOver:
+            {
+                PlayAnim(aGreet);
+                SwitchState(endSmoking);
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state endSmoking()
+    {
+        stResume = CurrentState();
+        fNextChat = ((Engine.getTime() + (Engine.random() * 30.0)) + 60.0);
+        EnableBreathing(0);
+        SwitchState(idle);
+    }
+
+    state init()
+    {
+        stResume = CurrentState();
+        SwitchState(preSmokingState);
+    }
+
+    state idle()
+    {
+        if ((Engine.getTime() > fNextChat)) {
+            fChatTime = ((Engine.getTime() + (Engine.random() * 30.0)) + 30.0);
+            TrackLinkObj.sendScriptCommand(rOtherDriver, "startChat");
+            SwitchState(smokingState);
+        } else {
+            IdleGesture();
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_Empty: {}
+            Msg_Sound_Pain: {}
+            Msg_Sound_Die: {}
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        startChat:
+        {
+            fChatTime = ((Engine.getTime() + (Engine.random() * 30.0)) + 30.0);
+            SwitchState(preSmokingState);
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

@@ -1,0 +1,218 @@
+InEvent ShowInvitation {}
+InEvent GateOpened {}
+InEvent atPathEnd {}
+InEvent toggleBreath {}
+
+Script RandomGuest extends Pedestrian2
+{
+    NativeImport
+    {
+        SceneRef rGateGuard, rPartyInvite;
+        ConditionList_If PaintingList;
+        SceneRef rPianoPos;
+    }
+
+    int aGuestTense, aGuestLookAround, aGuestListening01, aGuestListening02, aLookUp, aShowInvite;
+    bool bEntering, bBreath, bDroppedInvite;
+    float fListenTime;
+    int iPainting;
+    SceneRef rPainting;
+    int iLooks, iLookIndex;
+
+    constructor()
+    {
+        aGuestTense = TrackLinkObj.getAnimHandle("Stand_Tense");
+        aGuestLookAround = TrackLinkObj.getAnimHandle("UB_lookaround");
+        aGuestListening01 = TrackLinkObj.getAnimHandle("UB_Listening01");
+        aGuestListening02 = TrackLinkObj.getAnimHandle("UB_Listening02");
+        aLookUp = TrackLinkObj.getAnimHandle("UB_LookUp");
+        aShowInvite = TrackLinkObj.getAnimHandle("UB_Hold_Gun");
+        bEntering = 0;
+        bBreath = 1;
+        bDroppedInvite = 0;
+        Item.setOwner(iRefThis, rPartyInvite);
+        Item.AttachRHand(iRefThis, rPartyInvite);
+        EnableBreathing(bBreath);
+        SetStartState(start);
+    }
+
+    function WaitGesture()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.3: { PlayAnimLoop(aStandRelaxedMan); }
+            upto 0.6: { PlayAnimLoop(aGrumble); }
+            upto 0.9: { PlayAnimLoop(aYawn); }
+            upto 1.0:
+            {
+                if (Bool(!TrackLinkObj.PlayAnimLoop(aGuestTense)))
+                    PlayAnimLoop(aGuestLookAround);
+            }
+        }
+        Sleep(Engine.random() * 5.0 + 2.0);
+    }
+
+    function OnDeathCleanup()
+    {
+        TrackLinkObj.SlipRightHandItem();
+    }
+
+    function ListenGesture()
+    {
+        fListenTime = Engine.random();
+        switchDist (fListenTime)
+        {
+            upto 0.5:
+            {
+                TrackLinkObj.PlayAnimLoop(aGuestListening01);
+                fListenTime = Engine.random() * 10.0;
+                Sleep(fListenTime);
+            }
+            upto 1.0:
+            {
+                TrackLinkObj.PlayAnimLoop(aGuestListening02);
+                fListenTime = Engine.random() * 10.0;
+                Sleep(fListenTime);
+            }
+        }
+    }
+
+    function int ChoosePainting()
+    {
+        iPainting = PaintingList.getCount();
+        iPainting = Int(Engine.random() * Float(iPainting));
+        rPainting = PaintingList.getRefNr(iPainting);
+        return rPainting;
+    }
+
+    function AdmirePainting()
+    {
+        iLooks = Int(Engine.random() * 10.0);
+        iLookIndex = 0;
+        PlayAnim(aStandRelaxedMan);
+        while (iLookIndex < iLooks)
+        {
+            switchDist (Engine.random())
+            {
+                upto 0.33: { PlayAnimWait(aLookUp); }
+                upto 0.66: { PlayAnimWait(aGrumble); }
+                upto 1.0:  { PlayAnimWait(aStandRelaxedMan); }
+            }
+            iLookIndex++;
+        }
+    }
+
+    function OnUnconscious()
+    {
+        if (!bDroppedInvite)
+        {
+            bDroppedInvite = 1;
+            TrackLinkObj.SlipRightHandItem();
+        }
+    }
+
+    state start()
+    {
+        ProcessGoal();
+    }
+
+    state normal()
+    {
+        if (bPaused == 1)
+            ResumeWalk();
+        else
+            SwitchState(walk);
+    }
+
+    state atParty()
+    {
+        PauseWalk();
+        SwitchState(Party);
+    }
+
+    state ShowInvitationToGuard()
+    {
+        PauseWalk();
+        bEntering = !bEntering;
+        LockFacing(rGateGuard);
+        TurnToObject(rGateGuard, 0);
+        Sleep(2.0);
+        PlayAnimWait(aShowInvite);
+        LockFacing(rNoTarget);
+        SwitchState(waitForGate);
+    }
+
+    state waitForGate()
+    {
+        WaitGesture();
+    }
+
+    state gateReady()
+    {
+        PlayAnim(aStandRelaxedMan);
+        ResumeWalk();
+    }
+
+    state Party()
+    {
+        if (bEntering)
+        {
+            switchDist (Engine.random())
+            {
+                upto 0.4: { SwitchState(admireArt); }
+                upto 0.8: { SwitchState(listenToPiano); }
+                upto 1.0: { SwitchState(leaveParty); }
+            }
+        }
+        else
+        {
+            Sleep(Engine.random() * 30.0 + 20.0);
+            SwitchState(leaveParty);
+        }
+    }
+
+    state leaveParty()
+    {
+        ResumeWalk();
+    }
+
+    state admireArt()
+    {
+        SceneRef rChoice;
+        rChoice = ChoosePainting();
+        TrackLinkObj.setStopDistance(1.5);
+        WalkToRefLocation(rChoice);
+        WaitForPathResult();
+        if (iPathResult == 1)
+            AdmirePainting();
+        SwitchState(Party);
+    }
+
+    state listenToPiano()
+    {
+        float fUntil;
+        fUntil = Engine.getTime() + Engine.random() * 60.0;
+        TrackLinkObj.setStopDistance(1.5);
+        WalkToRefLocation(rPianoPos);
+        WaitForPathResult();
+        if (iPathResult == 1)
+        {
+            while (Engine.getTime() < fUntil)
+                ListenGesture();
+        }
+        SwitchState(Party);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ShowInvitation: { SwitchState(ShowInvitationToGuard); }
+        GateOpened: { SwitchState(gateReady); }
+        atPathEnd: { SwitchState(atParty); }
+        toggleBreath:
+        {
+            bBreath = !bBreath;
+            EnableBreathing(bBreath);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

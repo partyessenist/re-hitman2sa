@@ -1,0 +1,135 @@
+InEvent KampradDead {}
+
+Script PatientConsulting extends PatientTalking
+{
+    NativeImport
+    {
+        SceneRef rDrKamprad;
+        SceneRef rLevelControl;
+        ConditionList_If Waypoints;
+        ConditionList_If LookWaypoints;
+    }
+
+    int iPointCount, iLookCount, iPoint, iLook;
+    SceneRef rNextPoint, rNextLook;
+    bool bLooking;
+    int iUnused;
+    bool bEntered;
+    String sBodyName;
+
+    constructor()
+    {
+        iPoint = 0;
+        iLook = 0;
+        bLooking = 0;
+        iUnused = 0;
+        bEntered = 0;
+        iPointCount = Waypoints.GetCount();
+        iLookCount = LookWaypoints.GetCount();
+        rNextPoint = Waypoints.getRefNr(iPoint);
+        rNextLook = LookWaypoints.getRefNr(iLook);
+        SetStartState(Startup);
+    }
+
+    function OnPathRequest()
+    {
+        if (!bLooking)
+        {
+            iPoint++;
+            if (iPoint == iPointCount)
+                iPoint = 0;
+            rNextPoint = Waypoints.getRefNr(iPoint);
+            SwitchState(WalkAround);
+        }
+        else
+        {
+            iLook++;
+            if (iLook == iLookCount)
+                bLooking = 0;
+            rNextLook = LookWaypoints.getRefNr(iLook);
+            SwitchState(WalkAroundLooking);
+        }
+    }
+
+    function OnRunToHelpLocation()
+    {
+        PlayAnim(aStandRelaxedMan);
+        Sleep(0.2);
+    }
+
+    function OnRunToSafeLocation()
+    {
+        PlayAnim(aStandRelaxedMan);
+        Sleep(0.2);
+    }
+
+    function DispatchConsultationGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 1: { SwitchAbsDerivedState(WalkAround); }
+            case 2: { SwitchAbsDerivedState(WalkAroundLooking); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        DispatchConsultationGoal(iGoal, rTarget);
+    }
+
+    state Normal()
+    {
+        if (bLooking)
+            PushGoalNow(110, 2, rNoTarget);
+        else
+            PushGoalNow(110, 1, rNoTarget);
+    }
+
+    state Startup()
+    {
+        PushGoalNow(110, 1, rNoTarget);
+    }
+
+    state WalkAround()
+    {
+        WalkToRefLocationWait(rNextPoint);
+    }
+
+    state WalkAroundLooking()
+    {
+        WalkToRefLocationWait(rNextLook);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckInsideEnter:
+        {
+            if (!bEntered)
+            {
+                iLook = 0;
+                rNextPoint = Waypoints.getRefNr(0);
+                PopGoal();
+                PushGoalNow(110, 1, rNoTarget);
+            }
+            bEntered = 1;
+        }
+        KampradDead:
+        {
+            rNextLook = LookWaypoints.getRefNr(iLook);
+            bLooking = 1;
+            PopGoal();
+            PushGoalNow(110, 2, rNoTarget);
+        }
+        ObjectVisible:
+        {
+            if (LevelControl.isDeadBody(ev.rObject))
+            {
+                sBodyName = Scene.NameForParentObject(ev.rObject);
+                if (Bool(sBodyName.contains("Kraut")))
+                    Actor.sendScriptCommand(rLevelControl, "KrautFound");
+            }
+            InheritedHandler();
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

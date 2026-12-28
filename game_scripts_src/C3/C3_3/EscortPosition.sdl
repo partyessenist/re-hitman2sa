@@ -1,0 +1,68 @@
+InEvent CheckInsideEnter
+{
+    String name;
+}
+
+Script EscortPosition
+{
+    NativeImport
+    {
+        List_If m_EscortPosList;
+        List_If m_EscortPeople;
+        int m_iType;
+    }
+
+    Geom_If GeomObj;
+    Scene_If Scene;
+    Engine_If Engine;
+    int nPeople, nPositions, iPair;
+    SceneRef rEscort, rPosition;
+
+    constructor()
+    {
+        SetStartState(RunEscort);
+    }
+
+    function AssignEscortPositions()
+    {
+        nPeople = m_EscortPeople.GetCount();
+        nPositions = m_EscortPosList.GetCount();
+        if (nPeople > nPositions)
+        {
+            iPair = nPositions;
+        }
+        else
+        {
+            iPair = nPeople;
+        }
+
+        while (iPair)
+        {
+            rEscort = m_EscortPeople.GetRefNr(iPair - 1);
+            rPosition = m_EscortPosList.GetRefNr(iPair - 1);
+
+            if (m_iType == 0)
+            {
+                GeomObj.SendCommand_r(rEscort, "msg_escortlocation", rPosition);
+            }
+            else
+            {
+                GeomObj.SendCommand_r(rEscort, "msg_escortlocationheli", rPosition);
+            }
+            iPair--;
+        }
+    }
+
+    state RunEscort()
+    {
+        Sleep(100000000000000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckInsideEnter:
+        {
+            AssignEscortPositions();
+        }
+    }
+}

@@ -1,0 +1,109 @@
+InEvent WindowBroken { SceneRef rLocation; }
+
+Script SecurityGuardOnABreak extends SecurityGuard
+{
+    int aSitRight, aBored, aImpatient, aGetUpLeft;
+    bool bStanding;
+    SceneRef rChair, rWindow;
+
+    constructor()
+    {
+        aSitRight = TrackLinkObj.getAnimHandle("Sit_On_Chair_Right");
+        aBored = TrackLinkObj.getAnimHandle("UB_Sit_On_chair_Bored");
+        aImpatient = TrackLinkObj.getAnimHandle("UB_Sit_on_chair_Impatient");
+        aGetUpLeft = TrackLinkObj.getAnimHandle("Get_Up_Chair_Left");
+        rChair = Actor.GetInitialRefPos();
+        Actor.shootIntoGround(0);
+        bStanding = 1;
+        PopGoal();
+        PushGoal(1500, 2, rNoTarget);
+        SetStartState(GuardOnABreak);
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 1: { SwitchState(SitDownChair); }
+            case 2: { SwitchState(GetUpChair); }
+            case 3: { SwitchState(GuardOnABreak); }
+            case 4: { SwitchState(CheckOutBrokenWindow); }
+        }
+    }
+
+    state GuardOnABreak()
+    {
+        float delay;
+        Actor.shootIntoGround(0);
+        Scene.CopyObjectPosDir(iRefThis, rChair);
+        PlayAnimWait(aSitRight);
+        bStanding = 0;
+        while (1)
+        {
+            SwitchDist(Engine.random())
+            {
+                Upto 0.5:
+                {
+                    Actor.PlayAnimLoop(aBored);
+                    delay = Engine.random() * 13.7;
+                    Sleep(delay);
+                }
+                Upto 1.0:
+                {
+                    Actor.PlayAnimLoop(aImpatient);
+                    delay = Engine.random() * 17.3;
+                    Sleep(delay);
+                }
+            }
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible: { ProcessGoal(); ParentHandler(); }
+            Msg_Sound_FootStep: { ProcessGoal(); ParentHandler(); }
+            Msg_Sound_Shot: { ProcessGoal(); ParentHandler(); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state SitDownChair()
+    {
+        Actor.shootIntoGround(0);
+        if (bStanding)
+        {
+            Scene.CopyObjectPosDir(iRefThis, rChair);
+            PlayAnimWait(aSitRight);
+            bStanding = 0;
+        }
+        FinishGoal();
+    }
+
+    state GetUpChair()
+    {
+        if (!bStanding)
+        {
+            PlayAnimWait(aGetUpLeft);
+            bStanding = 1;
+        }
+        Actor.shootIntoGround(1);
+        FinishGoal();
+    }
+
+    state CheckOutBrokenWindow()
+    {
+        RunToRefLocationWait(rWindow);
+        AlertLookout();
+        SwitchState(SecurityGuard.AlarmMode);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        WindowBroken:
+        {
+            rWindow = ev.rLocation;
+            PopGoal();
+            PushGoalNow(350, 4, rNoTarget);
+        }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

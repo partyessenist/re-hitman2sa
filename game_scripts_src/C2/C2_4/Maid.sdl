@@ -1,0 +1,123 @@
+Script Maid extends Neutral2
+{
+    NativeImport
+    {
+        ConditionList_If CleaningPos;
+        SceneRef dustThingy, kgbOfficer, hallWayPos;
+    }
+
+    int aDustTable, iPositionCount, iIndex;
+    StateRef stResume;
+    bool bCheckOfficer;
+    float fNextCheck;
+    SceneRef rDestination;
+    bool bRetry;
+
+    constructor()
+    {
+        aDustTable = TrackLinkObj.getAnimHandle("Dust_Table");
+        iPositionCount = CleaningPos.getCount();
+        iIndex = 0;
+        stResume = StateRef(walkToOffice);
+        bCheckOfficer = 0;
+        fNextCheck = 0.0;
+        bRetry = 0;
+        fProximityAnnoyance = 0.0;
+        Item.setOwner(iRefThis, dustThingy);
+        Item.AttachRHand(iRefThis, dustThingy);
+        if (kgbOfficer != rNoTarget)
+            bCheckOfficer = 1;
+    }
+
+    function OnWake()
+    {
+        ProcessGoal();
+    }
+
+    function OnRunToHelpLocation()
+    {
+        MessageHook("setting sr=walktooffice");
+        stResume = StateRef(walkToOffice);
+    }
+
+    function ResetOffice()
+    {
+        MessageHook("setting sr=walktooffice");
+        stResume = StateRef(walkToOffice);
+    }
+
+    state normal()
+    {
+        SwitchVarState(stResume);
+    }
+
+    state walkToOffice()
+    {
+        stResume = CurrentState();
+        if (!bRetry)
+        {
+            rDestination = CleaningPos.getRefNr(iIndex);
+            iIndex++;
+            if (iIndex == iPositionCount)
+                iIndex = 0;
+        }
+        WalkToRefLocationWait(rDestination);
+        bRetry = 0;
+        SwitchState(Clean);
+
+        HandleEvent(InEvent ev)
+        {
+            PATHERROR:
+            {
+                bRetry = 0;
+                SwitchState(walkToOffice);
+            }
+            Thread_TurnAround:
+            {
+                bRetry = 1;
+                ParentHandler();
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state Clean()
+    {
+        float fDustTime, fDustCheckTime;
+        MatchObjectDirection(rDestination, 0);
+        PlayAnimLoop(aDustTable);
+        fDustTime = Engine.random() * 10.0 + 10.0;
+        Sleep(fDustTime);
+        if (bCheckOfficer)
+        {
+            fDustCheckTime = Engine.getTime();
+            if (eagerAnd(LevelControl.isDeadBody(kgbOfficer), fNextCheck == 0.0))
+                fNextCheck = fDustCheckTime + 60.0;
+            if (eagerAnd(fNextCheck != 0.0, fDustCheckTime > fNextCheck))
+            {
+                fNextCheck = fDustCheckTime + 60.0;
+                SwitchState(CheckHallway);
+            }
+        }
+        SwitchState(walkToOffice);
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state CheckHallway()
+    {
+        WalkToRefLocationWait(hallWayPos);
+        PlayAnimWait(aLookAround);
+        PlayAnimWait(aShrugShoulders);
+        SwitchState(walkToOffice);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

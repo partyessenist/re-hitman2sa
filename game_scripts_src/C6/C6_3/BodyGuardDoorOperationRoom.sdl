@@ -1,0 +1,41 @@
+Script BodyGuardDoorOperationRoom extends BodyGuardDoorBase
+{
+    float fLastAdmission;
+    String sLine;
+    float fChoice;
+    int iLine;
+    String sSuit;
+
+    constructor()
+    {
+        fLastAdmission = 0.0;
+    }
+
+    function PlayAdmissionLine()
+    {
+        if (!LevelControl.IsDeadBody(iRefThis))
+        {
+            sLine = "/C6-3/Walk_Through_B/Soldiers/Admitting_HM/";
+            fChoice = Engine.random() * 3.0;
+            iLine = Int(fChoice + 1.0);
+            sLine = sLine # iLine;
+            SpeakLine(sLine, 100.0, 2.5);
+        }
+        else {}  // Both paths jump to the same exit.
+    }
+
+    function int HasAccess(SceneRef rVisitor)
+    {
+        sSuit = LevelControl.GetSuitName(iRefHitman);
+        if (sSuit == "Doctor_01_HMas")
+        {
+            if (Engine.getTime() > fLastAdmission + 15.0)
+            {
+                PlayAdmissionLine();
+                fLastAdmission = Engine.getTime();
+            }
+            return 1;
+        }
+        return 0;
+    }
+}

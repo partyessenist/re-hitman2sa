@@ -1,0 +1,40 @@
+Script _1stBsmtPatrolGuard extends KGBHQPatrolGuard
+{
+    int bDeathHandled;
+
+    constructor()
+    {
+        bDeathHandled = 0;
+        switchDist (Engine.random())
+        {
+            upto 0.5: { EnableWhistling(); }
+            upto 1.0: { EnableHumming(); }
+        }
+        SetStartState(Patrol);
+    }
+
+    // The numbers follow the argument order of EvaluateFuzzy in Man2.
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit.contains("Officer") || sSuit.contains("Soldier"))
+        {
+            fXenophobia = 0.0;
+            fTrespassAnnoyance = 0.0;
+            fSuitFamiliarity = 1.0;
+            fRunAnnoyance = 0.5;
+            fProximityAnnoyance = 0.5;
+            fRecognitionRadius = Float(iValue320);
+            return 1;
+        }
+
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function OnDeathExtra()
+    {
+        bDeathHandled = 1;
+    }
+}

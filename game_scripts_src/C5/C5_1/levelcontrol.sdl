@@ -1,0 +1,239 @@
+InEvent ScriptCharacterKilled { SceneRef Victim; }
+InEvent CutSequence_Start { SceneRef Sequence; }
+InEvent ColonelEscaped {}
+
+Script LevelControl extends LevelControlBase
+{
+    SceneRef rThis, rHitman, rNone;
+    int iTargetsDown;
+    bool bColonelEscaped, bHasKey, bHasMap, bIntro;
+    SceneRef rVictim;
+    String sVictim;
+    SceneRef rKey, rMap;
+
+    constructor()
+    {
+        bColonelEscaped = 0;
+        bIntro = 1;
+        rThis = Geom.GetSceneRef();
+        rHitman = Scene.GetSceneRef("HitmanGround");
+        SetStartState(RunLevel);
+        SetLocaleFolder("C5-1");
+        SetObjective(1, "C5-1/Laptop/1");
+        SetObjective(2, "C5-1/Laptop/2");
+        SetObjective(3, "C5-1/Laptop/3");
+        SetObjective(4, "C5-1/Laptop/4");
+        Fork(PollForItems);
+    }
+
+    function PlayIntro()
+    {
+        SetEntry(0, iCustomMode, iIraqSlow, 0, 0, 1.0, 50.0, 2.0);
+        ChangeMode(iCustomMode);
+        UseEntryInterrupt(0);
+    }
+
+    function ScheduleMusicRestart()
+    {
+        Fork(WaitForMusicStart);
+    }
+
+    function RestoreMode()
+    {
+        ResetEntry();
+        bPlaying = 0;
+        iCurrentWave = 0;
+        bAllowFade = 1;
+        if (iPreviousMode == iCustomMode)
+        {
+            ChangeMode(iAmbientMode);
+        } else {
+            ChangeMode(iPreviousMode);
+        }
+    }
+
+    state WaitForMusicStart()
+    {
+        while (iMusicCheckCount < 60)
+        {
+            if (iMode == iActionMode)
+            {
+                ChangeMode(iAmbientMode);
+                iMusicCheckCount = 0;
+                Terminate();
+            }
+            iMusicCheckCount++;
+            Sleep(1.0);
+        }
+        iMusicCheckCount = 0;
+        UseEntryInterrupt(1);
+        if (iMode == iAmbientMode)
+        {
+            RefreshMode();
+        } else {
+            if (iMode == iPreActionMode)
+            {
+                ResetEntry();
+                bPlaying = 0;
+                iCurrentWave = 0;
+                bAllowFade = 1;
+                ChangeMode(iAmbientMode);
+            }
+        }
+        Terminate();
+    }
+
+    state PollForItems()
+    {
+        SceneRef rItem;
+        while (Bool(!iTargetsDown))
+        {
+            Sleep(0.2);
+        }
+        rItem = Item.GetRef(rHitman, "MapNukeLocation");
+        if (eagerAnd(rItem, !bHasMap))
+        {
+            CompleteObjective(2);
+            bHasMap = 1;
+        }
+        if (eagerAnd((rItem == rNone), bHasMap))
+        {
+            ReopenObjective(2);
+            bHasMap = 0;
+        }
+        rItem = Item.GetRef(rHitman, "KeyWarheads");
+        if (eagerAnd(rItem, !bHasKey))
+        {
+            CompleteObjective(4);
+            bHasKey = 1;
+        }
+        if (eagerAnd((rItem == rNone), bHasKey))
+        {
+            ReopenObjective(4);
+            bHasKey = 0;
+        }
+        Sleep(0.2);
+    }
+
+    state RunLevel()
+    {
+        Sleep(15.0);
+        if (bIntro)
+        {
+            PlayIntro();
+            bIntro = 0;
+        }
+        Sleep(1000.0);
+    }
+
+    state TalkDiana()
+    {
+        float fDuration;
+        ChangeVolume(20.0, 0.5);
+        fDuration = Dialog.ShowText("C5-1/MissionBriefing/HM_to_Diana");
+        WaitForDialog();
+        fDuration = Dialog.ShowText("C5-1/MissionBriefing/Ingame_Briefing/Ingame_Briefing1");
+        WaitForDialog();
+        fDuration = Dialog.ShowText("C5-1/MissionBriefing/Ingame_Briefing/Ingame_Briefing2");
+        WaitForDialog();
+        fDuration = Dialog.ShowText("C5-1/MissionBriefing/Ingame_Briefing/Ingame_Briefing3");
+        WaitForDialog();
+        ChangeMode(iPreActionMode);
+        Sleep(0.5);
+        Dialog.RemoveText();
+        Sleep(9.5);
+        SwitchState(RunLevel);
+    }
+
+    state ColonelEscaped()
+    {
+        GUI.DisplayInfo("C5-1/Info/ColonelEscaped");
+        Sleep(3.0);
+        LevelControl.MissionFailed();
+        while (1)
+        {
+            Sleep(1000.0);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ScriptCharacterKilled:
+        {
+            rVictim = ev.Victim;
+            sVictim = Scene.NameForParentObject(rVictim);
+            if (Bool(sVictim.contains("Lieutenant")))
+            {
+                iTargetsDown++;
+                if (eagerAnd((iTargetsDown == 1), !bColonelEscaped))
+                {
+                    SwitchState(TalkDiana);
+                }
+                CompleteObjective(1);
+            }
+            if (Bool(sVictim.contains("Colonel")))
+            {
+                CompleteObjective(3);
+                iTargetsDown++;
+                iCustomCount = 0;
+                iCustomIndex = 0;
+                SetEntry(0, iCustomMode, iIndiaAction, 0, 0, 1.0, 60.0, 2.0);
+                ChangeMode(iCustomMode);
+                UseEntryInterrupt(0);
+            }
+        }
+        ColonelEscaped:
+        {
+            bColonelEscaped = 1;
+            SwitchState(ColonelEscaped);
+        }
+        CheckInsideEnter:
+        {
+            rKey = Item.GetRef(rHitman, "KeyWarheads");
+            rMap = Item.GetRef(rHitman, "MapNukeLocation");
+            if (eagerAnd(rKey, rMap))
+            {
+                LevelControl.MissionCompleted();
+            }
+        }
+        MSG_SOUNDNOTIFYSTOPPED:
+        {
+            if (eagerAnd((iMode != iActionMode), eagerOr(eagerOr((ev.Sound == iIraqSlow), (ev.Sound == iIraqAction)), (ev.Sound == iIndiaAction))))
+            {
+                RestoreMode();
+                UseEntryInterrupt(1);
+            } else {
+                if (eagerAnd((ev.Sound == iExploration), (iMode == iAmbientMode)))
+                {
+                    bAllowFade = 0;
+                    ResetEntry();
+                    bPlaying = 0;
+                    iCurrentWave = 0;
+                    ScheduleMusicRestart();
+                }
+            }
+        }
+        HITMAN_DEAD:
+        {
+            Dialog.RemoveText();
+            SwitchState(RunLevel);
+            InheritedHandler();
+        }
+        CutSequence_Start:
+        {
+            Dialog.RemoveText();
+            SwitchState(RunLevel);
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

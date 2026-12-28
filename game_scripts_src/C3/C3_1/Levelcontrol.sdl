@@ -1,0 +1,174 @@
+InEvent HayamotoAteTransmitter {}
+InEvent ScriptCharacterKilled { SceneRef Victim; }
+InEvent PoisonFish {}
+InEvent PlantBug_Appetizer {}
+InEvent PlantBug_MainCourse {}
+InEvent PlantPoison_Appetizer {}
+InEvent PlantPoison_MainCourse {}
+InEvent CutSequence_LastFrame {}
+InEvent CheckInsideWaterEnter {}
+InEvent lort {}
+InEvent tisserlort {}
+InEvent ExplodeBomb {}
+InEvent ActivateObject {}
+InEvent AnimalBite {}
+
+Script LevelControl extends LevelControlBase
+{
+    NativeImport
+    {
+        SceneRef EscapeCutSeq;
+        SceneRef PoisonFishCutSeq;
+        SceneRef PlantBugCS;
+        SceneRef PlantPoisonCS;
+        SceneRef AppetizerCSPos;
+        SceneRef MainCourseCSPos;
+        SceneRef AppetizerItem;
+        SceneRef MainCourseItem;
+        SceneRef HayamotoJR;
+        SceneRef HonkHornCS;
+        SceneRef HonkHornGuard;
+        SceneRef FuguFish;
+        SceneRef Concubine;
+        SceneRef KitchenKnife;
+    }
+
+    bool bEscaping, bPoisoning;
+    int iObjectivesDone;
+    SceneRef rGround;
+    int iUnused670;
+    SceneRef rThis, rTransmitter, rVictim;
+    String sParentName;
+
+    constructor()
+    {
+        bEscaping = 0;
+        bPoisoning = 0;
+        iObjectivesDone = 0;
+        rGround = Scene.GetSceneRef("HitmanGround");
+        rThis = Geom.GetSceneRef();
+        rTransmitter = Item.GetRef(rGround, "GpsTransmitterMicro");
+        ChangeMode(iAmbientMode);
+        SetStartState(Idle);
+        SetLocaleFolder("C3-1");
+        SetObjective(1, "C3-1/Laptop/1");
+        SetObjective(2, "C3-1/Laptop/2");
+        SetObjective(3, "C3-1/Laptop/3");
+        Item.EnablePickup(AppetizerItem, 0);
+        Item.EnablePickup(MainCourseItem, 0);
+        Item.EnablePickup(KitchenKnife, 0);
+    }
+
+    function OnTransmitterSwallowed()
+    {
+        CompleteObjective(2);
+        iObjectivesDone++;
+        Item.EnablePickup(rTransmitter, 0);
+        Geom.sendCommand(rTransmitter, "ActionHide");
+        if (iMode != iPreActionMode)
+        {
+            bInterruptible = 1;
+            ChangeMode(iPreActionMode);
+            UseEntryInterrupt(0);
+        }
+    }
+
+    state Idle()
+    {
+        Sleep(10000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        AnimalBite:
+        {
+            OnTransmitterSwallowed();
+        }
+        ScriptCharacterKilled:
+        {
+            rVictim = ev.Victim;
+            sParentName = Scene.NameForParentObject(rVictim);
+            if (Bool(sParentName.contains("Hayamoto")))
+            {
+                CompleteObjective(1);
+                iObjectivesDone++;
+            }
+        }
+        CheckInsideEnter:
+        {
+            if (iObjectivesDone >= 2)
+            {
+                bEscaping = 1;
+                Geom.SendCommand_r(EscapeCutSeq, "CutSequence_Start", rThis);
+                QueueStop();
+            }
+        }
+        CutSequence_LastFrame:
+        {
+            if (bEscaping)
+            {
+                LevelControl.MissionCompleted();
+            } else {
+                if (bPoisoning)
+                {
+                    Scene.UnhideRecursive(KitchenKnife);
+                    Item.EnablePickup(KitchenKnife, 1);
+                    bPoisoning = 0;
+                }
+            }
+        }
+        PoisonFish:
+        {
+            bInterruptible = 1;
+            ChangeMode(iPreActionMode);
+            UseEntryInterrupt(0);
+            bPoisoning = 1;
+            Scene.HideRecursive(KitchenKnife);
+            Geom.SendCommand_r(PoisonFishCutSeq, "CutSequence_Start", rThis);
+            LevelControl.AddItemToHitman("FishFuguPoisonPiece");
+            Geom.sendCommand(FuguFish, "ActionHide");
+            Geom.SendScriptCommand(Concubine, "HonkHorn");
+        }
+        HayamotoAteTransmitter:
+        {
+            OnTransmitterSwallowed();
+        }
+        lort:
+        {
+        }
+        tisserlort:
+        {
+        }
+        CheckInsideWaterEnter:
+        {
+        }
+        ExplodeBomb:
+        {
+            Geom.sendCommand(HonkHornCS, "CutSequence_Start");
+            Geom.SendScriptCommand(HonkHornGuard, "HonkHorn");
+        }
+        MSG_SOUNDNOTIFYSTOPPED:
+        {
+            if (ev.Sound == iJapanAction)
+            {
+                UseEntryInterrupt(1);
+                bAllowFade = 0;
+                ResetEntry();
+                bPlaying = 0;
+                iCurrentWave = 0;
+                if (iMode == iActionMode)
+                {
+                    ChangeMode(iActionMode);
+                } else {
+                    ChangeMode(iAmbientMode);
+                }
+            } else {
+                InheritedHandler();
+            }
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

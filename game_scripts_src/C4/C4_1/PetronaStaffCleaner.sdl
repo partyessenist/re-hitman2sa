@@ -1,0 +1,186 @@
+InEvent Pee;
+InEvent DontPee;
+
+Script PetronaStaffCleaner extends PetronaNeutral
+{
+    NativeImport
+    {
+        SceneRef rPis1;
+        SceneRef rPis2;
+        SceneRef rSink1;
+        SceneRef rSink2;
+        int iFemale = 0;
+        SceneRef rSofaGroupPoint1;
+        SceneRef rSofaGroupPoint2;
+    }
+
+    int aBored, aSleeping, aWatch, aImpatient;
+    int aRelaxed, aSit, aPiss, aPissStop;
+    bool bSkipToilet, bAtToilet;
+    float fRest;
+
+    constructor()
+    {
+        aBored = TrackLinkObj.getAnimHandle("UB_Sit_On_chair_Bored");
+        aSleeping = TrackLinkObj.getAnimHandle("Sit_On_Chair_Sleeping");
+        aWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        aImpatient = TrackLinkObj.getAnimHandle("UB_Sit_on_chair_Impatient");
+        aRelaxed = TrackLinkObj.getAnimHandle("Sit_Relaxed");
+        aSit = TrackLinkObj.getAnimHandle("Sit_On_Chair_Front");
+        aPiss = TrackLinkObj.getAnimHandle("Piss");
+        aPissStop = TrackLinkObj.getAnimHandle("Piss_Stop");
+        bSkipToilet = 0;
+        bAtToilet = 0;
+        SetStartState(goToToilet);
+    }
+
+    function RestOnSofa()
+    {
+        fRest = Engine.random();
+        SwitchDist(fRest)
+        {
+            upto 0.1:
+            {
+                PlayAnimWait(aBored);
+                PlayAnimWait(aSleeping);
+                PlayAnimWait(aSleeping);
+                PlayAnimWait(aSleeping);
+                PlayAnimWait(aSleeping);
+            }
+            upto 0.5:
+            {
+                PlayAnimWait(aBored);
+                PlayAnimWait(aBored);
+                PlayAnimWait(aBored);
+                PlayAnimWait(aWatch);
+                PlayAnimWait(aImpatient);
+            }
+            upto 0.75:
+            {
+                PlayAnimWait(aBored);
+                PlayAnimWait(aImpatient);
+                PlayAnimWait(aImpatient);
+                PlayAnimWait(aScratchNose);
+            }
+            upto 1.0:
+            {
+                PlayAnimWait(aRelaxed);
+                PlayAnimWait(aRelaxed);
+                PlayAnimWait(aRelaxed);
+            }
+        }
+    }
+
+    state resumeWhatever()
+    {
+        resume = CurrentState();
+        SwitchState(goToToilet);
+    }
+
+    state goToToilet()
+    {
+        resume = CurrentState();
+        if (bSkipToilet)
+        {
+            SwitchState(gotoSink);
+        }
+        bAtToilet = 1;
+        SwitchState(sitOnToilet);
+    }
+
+    state sitOnToilet()
+    {
+        if (Engine.random() > 0.5)
+        {
+            WalkToRefLocationWait(rPis1);
+        }
+        else
+        {
+            WalkToRefLocationWait(rPis2);
+        }
+        if (iFemale)
+        {
+            Actor.shootIntoGround(0);
+            PlayAnimWait(aSit);
+        }
+        else
+        {
+            PlayAnimWait(aPiss);
+        }
+        sleep(Engine.random() * 10.0 + 10.0);
+        if (Bool(!iFemale))
+        {
+            PlayAnimWait(aPissStop);
+        }
+        else
+        {
+            Actor.shootIntoGround(1);
+        }
+        SwitchState(gotoSink);
+    }
+
+    state gotoSink()
+    {
+        resume = CurrentState();
+        bAtToilet = 0;
+        if (Engine.random() > 0.5)
+        {
+            WalkToRefLocationWait(rSink1);
+        }
+        else
+        {
+            WalkToRefLocationWait(rSink2);
+        }
+        PlayAnimWait(aSwapHands);
+        PlayAnimWait(aSwapHands);
+        PlayAnimWait(aSwapHands);
+        PlayAnimWait(aSwapHands);
+        SwitchState(gotoSofa);
+    }
+
+    state gotoSofa()
+    {
+        resume = CurrentState();
+        if (Engine.random() > 0.5)
+        {
+            WalkToRefLocationWait(rSofaGroupPoint1);
+        }
+        else
+        {
+            WalkToRefLocationWait(rSofaGroupPoint2);
+        }
+        Actor.shootIntoGround(0);
+        PlayAnimWait(aSit);
+        SwitchState(sitDownSofa);
+    }
+
+    state sitDownSofa()
+    {
+        RestOnSofa();
+        Actor.shootIntoGround(1);
+        SwitchState(goToToilet);
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep: {}
+            Thread_TurnAround: {}
+            Thread_TooClose: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        DontPee:
+        {
+            bSkipToilet = 1;
+            if (bAtToilet)
+            {
+                bAtToilet = 0;
+                SwitchState(gotoSink);
+            }
+        }
+        Pee: { bSkipToilet = 0; }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

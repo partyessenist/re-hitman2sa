@@ -1,0 +1,178 @@
+InEvent LtDead {}
+InEvent ScheduleTalk {}
+InEvent SaySomething { int iTurn; }
+InEvent Greetings { SceneRef rSpeaker; }
+
+Script PatrolGuard5_1 extends BaseGuard5_1
+{
+    NativeImport
+    {
+        SceneRef WalkTo1, WalkTo2, Stop1, Inside, Stairs_wpt, Upstairs, Opponent;
+    }
+
+    int iSmokes, iLine;
+    bool bGreeted, bSentLastLine, bProtectHouse;
+    String sLines[16];
+
+    constructor()
+    {
+        iLine = 0;
+        bGreeted = 0;
+        bSentLastLine = 0;
+        bProtectHouse = 0;
+        Actor.ReplaceMove("Walk", "Forward", aPatrolRelaxed);
+        fRunAnnoyance = 0.0;
+        SetStartState(Guard);
+        sLines[0] = "1a";
+        sLines[1] = "1b";
+        sLines[2] = "2a";
+        sLines[3] = "2b";
+        sLines[4] = "3a";
+        sLines[5] = "3b";
+        sLines[6] = "4a";
+        sLines[7] = "4aa";
+        sLines[8] = "4b";
+        sLines[9] = "5a";
+        sLines[10] = "5b";
+        sLines[11] = "6a";
+        sLines[12] = "6b";
+        sLines[13] = "7a";
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 5: { SwitchState(Smoke); }
+            case 6: { SwitchState(DiscussWomenInside); }
+            case 102:
+            {
+                rGoalTarget = target;
+                SwitchAbsDerivedState(WalkToRefWaitTodo);
+            }
+            default: { DispatchHouseGoal(goal, target); }
+        }
+    }
+
+    function LeaveGoal(int goal)
+    {
+        switch (goal)
+        {
+            case 1: { TrackLinkObj.lockUbAnim(1); }
+        }
+    }
+
+    function StartHouseDefense()
+    {
+        bProtectHouse = 1;
+        fXenophobia = 1.0;
+        iValue320 = 500;
+        iValue450 = 600;
+        GuardPoint = InsideHouse;
+        fSentryRadius = 500.0;
+        bSentry = 1;
+        TrackLinkObj.EraseGoal(402);
+        TrackLinkObj.EraseGoal(102);
+        TrackLinkObj.EraseGoal(5);
+        TrackLinkObj.EraseGoal(6);
+        PushGoalNow(100, 1, rNoTarget);
+        ProcessGoal();
+    }
+
+    state Talk()
+    {
+        String sSuffix, sText;
+        int iSound;
+
+        if (iLine >= 14)
+        {
+            if (!bSentLastLine)
+            {
+                bSentLastLine = 1;
+                TrackLinkObj.SendScriptCommand_i(Opponent, "SaySomething", 14);
+                ProcessGoal();
+            }
+            else
+                ProcessGoal();
+        }
+        sSuffix = String.retain(sLines[iLine]);
+        sText = "C5-1/Guards/SmallTalk/" # sSuffix;
+        iSound = Dialog.OneLiner(sText, iRefThis, 100.0, 1.5);
+        switchDist (Engine.random())
+        {
+            upto 0.2: { PlayAnim(aTalking01); }
+            upto 0.5: { PlayAnim(aTalking02); }
+            upto 0.8: { PlayAnim(aTalking03); }
+            upto 1.0: { PlayAnim(aTalking04); }
+        }
+        WaitForSound(iSound);
+        iLine++;
+        TrackLinkObj.SendScriptCommand_i(Opponent, "SaySomething", iLine);
+        Sleep(120.0);
+        ProcessGoal();
+    }
+
+    state DiscussWomenInside()
+    {
+        PlayAnimLoop(aGuardRelaxed);
+        if (Opponent)
+        {
+            PopGoal();
+            if (!bGreeted)
+            {
+                bGreeted = 1;
+                TrackLinkObj.SendScriptCommand_r(Opponent, "Greetings", iRefThis);
+            }
+            else
+                TrackLinkObj.SendScriptCommand_i(Opponent, "SaySomething", 0);
+        }
+        Sleep(60.0);
+        ProcessGoal();
+    }
+
+    state Guard()
+    {
+        if (!bProtectHouse)
+        {
+            Sleep(Engine.random() * 2.0);
+            PushGoal(14, 102, Stop1);
+            iSmokes = 2;
+            PushGoal(13, 5, rNoTarget);
+            PushGoal(12, 102, WalkTo1);
+            PushGoal(11, 102, WalkTo2);
+        }
+        ProcessGoal();
+    }
+
+    state Smoke()
+    {
+        TrackLinkObj.lockUbAnim(0);
+        while (iSmokes > 0)
+        {
+            SmokeOnce();
+            iSmokes--;
+        }
+        FinishGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        LtDead:
+        {
+            PushGoalNow(51, 102, Stop1);
+            PushGoalNow(50, 102, Inside);
+            PushGoalNow(49, 6, rNoTarget);
+        }
+        Greetings:
+        {
+            bGreeted = 1;
+            Opponent = ev.rSpeaker;
+        }
+        SaySomething:
+        {
+            iLine = ev.iTurn;
+            SwitchState(Talk);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

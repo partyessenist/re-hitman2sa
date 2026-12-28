@@ -1,0 +1,137 @@
+InEvent Play22Speech;
+InEvent Play61Speech;
+
+Script LevelControl0_2 extends LevelControlBase
+{
+    NativeImport
+    {
+        SceneRef Parcel;
+    }
+
+    constructor()
+    {
+        Scene.makeInActive(Parcel);
+        ChangeMode(0);
+        SetStartState(Idle);
+    }
+
+    function PlayLine(String path)
+    {
+        Dialog.ShowText(path);
+        WaitForDialog();
+        Dialog.RemoveText();
+    }
+
+    function StartCustomMusic()
+    {
+        Fork(CustomMusic);
+    }
+
+    state CustomMusic()
+    {
+        Sleep(210.0);
+        SetEntry(0, iCustomMode, iAmbient1, 0, 0, 1.0, 60.0, 2.0);
+        if (iMode != iCustomMode)
+        {
+            ChangeMode(iCustomMode);
+        }
+        else
+        {
+            RefreshMode();
+        }
+    }
+
+    state Play22Speech()
+    {
+        PlayLine("/C2-2/DianaHM_TurningPoint/Dialogue/1a");
+        Sleep(0.5);
+        PlayLine("/C2-2/DianaHM_TurningPoint/Dialogue/2a");
+        Sleep(0.5);
+        PlayLine("/C2-2/DianaHM_TurningPoint/Dialogue/3b");
+        Sleep(0.5);
+        PlayLine("/C2-2/DianaHM_TurningPoint/Dialogue/4a");
+        Sleep(0.5);
+        PlayLine("/C2-2/DianaHM_TurningPoint/Dialogue/5b");
+        Sleep(0.5);
+        PlayLine("/C2-2/DianaHM_TurningPoint/Dialogue/6a");
+        Sleep(0.5);
+        PlayLine("/C2-2/DianaHM_TurningPoint/Dialogue/7b");
+        Sleep(0.5);
+        PlayLine("/C2-2/DianaHM_TurningPoint/Dialogue/8a");
+        Sleep(0.5);
+        PlayLine("/C2-2/DianaHM_TurningPoint/Dialogue/9b");
+        Dialog.RemoveText();
+        SwitchState(Idle);
+    }
+
+    state Play61Speech()
+    {
+        PlayLine("/C0-2/Diana_HM/1a");
+        Sleep(0.5);
+        PlayLine("/C0-2/Diana_HM/2a");
+        Sleep(0.5);
+        PlayLine("/C0-2/Diana_HM/3b");
+        Sleep(0.5);
+        PlayLine("/C0-2/Diana_HM/4a");
+        Sleep(0.5);
+        PlayLine("/C0-2/Diana_HM/5b");
+        Sleep(0.5);
+        PlayLine("/C0-2/Diana_HM/6a");
+        Sleep(0.5);
+        PlayLine("/C0-2/Diana_HM/7b");
+        Sleep(0.5);
+        PlayLine("/C0-2/Diana_HM/8a");
+        Sleep(0.5);
+        PlayLine("/C0-2/Diana_HM/9b");
+        Dialog.RemoveText();
+        SwitchState(Idle);
+    }
+
+    state Idle()
+    {
+        Sleep(1000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Play22Speech:
+        {
+            SwitchState(Play22Speech);
+        }
+
+        Play61Speech:
+        {
+            SwitchState(Play61Speech);
+        }
+
+        CheckInsideLeave:
+        {
+            Dialog.RemoveText();
+            SwitchState(Idle);
+        }
+
+        MSG_SOUNDNOTIFYSTOPPED:
+        {
+            if (eagerAnd(ev.sound == iAction2, iMode == iAmbientMode))
+            {
+                ResetEntry();
+                bPlaying = 0;
+                iCurrentWave = 0;
+                bAllowFade = 1;
+                StartCustomMusic();
+            }
+            else if (ev.sound == iAmbient1)
+            {
+                ResetEntry();
+                bPlaying = 0;
+                iCurrentWave = 0;
+                bAllowFade = 1;
+            }
+        }
+
+        UnknownEvent:
+        {
+            ParentHandler();
+        }
+    }
+}

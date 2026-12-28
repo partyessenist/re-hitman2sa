@@ -1,0 +1,63 @@
+InEvent DenyAccess {}
+
+Script Pedestrian2_1 extends Pedestrian2
+{
+    NativeImport
+    {
+        SceneRef SubwayExit;
+    }
+
+    int bCanFlee;
+    int bRunningForHelp;
+    float fHelpTime;
+
+    constructor()
+    {
+        bCanFlee = 1;
+    }
+
+    function ActivateRunToSafeLocation()
+    {
+        ActivateRunToHelpLocation();
+    }
+
+    function OnRunToHelpLocation()
+    {
+        if (bCanFlee)
+        {
+            bCanFlee = 0;
+            RunToRefLocation(SubwayExit);
+            bRunningForHelp = 1;
+
+            while (bRunningForHelp)
+            {
+                Sleep(0.5);
+                fHelpTime = Engine.getTime();
+
+                if (fTimeToNextYell < fHelpTime)
+                {
+                    PlaySoundFromSet("*Panic", 0);
+                    fTimeToNextYell = fHelpTime + 5.0 + Engine.random() * 5.0;
+                }
+
+                if (eagerAnd(iRefThreat == iRefHitman, fNextBroadcast < fHelpTime))
+                {
+                    TrackLinkObj.BroadcastHelpRequest(tThreatPos.fx, tThreatPos.fy, tThreatPos.fz,
+                                                      iHelpType, sThreatSuit, iRefThreat);
+                    fNextBroadcast = fHelpTime + 2.0;
+                }
+
+                if (iPathResult != 0)
+                    bRunningForHelp = 0;
+            }
+        }
+    }
+
+    state normal()
+    {
+        Sleep(Engine.random() * 5.0);
+        rWalkPoint = NextWalkPoint();
+        bCanFlee = 1;
+        SwitchState(walk);
+    }
+}

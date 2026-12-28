@@ -1,0 +1,123 @@
+Script SimpleSniper extends BasicSniper
+{
+    NativeImport
+    {
+        int UseGoggles = 0;
+    }
+
+    String sAttackerSuit;
+
+    constructor()
+    {
+        sAttackerSuit = "";
+        fKneelingPrecision = 0.0;
+        fStandingPrecision = 0.0;
+        fMediumPrecision = 0.0;
+        fDrawPrecision = 0.0;
+        fSecondShotDelay = 1.0;
+        fWarningDelay = 2.0;
+        if (UseGoggles)
+        {
+            TrackLinkObj.SetVisLightMultiplier(10.0);
+        }
+        else
+        {
+            TrackLinkObj.SetVisLightMultiplier(2.5);
+        }
+        rTarget = iRefHitman;
+        Scene.setSceneString("ReportedTargetDress", "n/a");
+    }
+
+    function int AcceptSuit(String suit)
+    {
+        if (suit == sAttackerSuit)
+        {
+            return 0;
+        }
+        if (suit == Scene.GetSceneString("ReportedTargetDress"))
+        {
+            return 0;
+        }
+        if (suit == "Hero_as_wintercoat")
+        {
+            fSuitFamiliarity = 0.0;
+            fRecognitionRadius = Float(iValue320 + iValueMinus120);
+            fRunAnnoyance = 1.0;
+            fSneakAnnoyance = 1.0;
+            return 0;
+        }
+        if (suit == "SoldierNinjaOutside_01_HMas")
+        {
+            fSuitFamiliarity = 1.0;
+            fRecognitionRadius = Float(iValue320 + iValueMinus120);
+            fRunAnnoyance = 0.0;
+            fSneakAnnoyance = 1.0;
+            return 1;
+        }
+        else if (suit == "SoldierNinjaInside_01_HMas")
+        {
+            fSuitFamiliarity = 1.0;
+            fRecognitionRadius = Float(iValue320 + iValueMinus120);
+            fRunAnnoyance = 0.0;
+            fSneakAnnoyance = 1.0;
+            return 1;
+        }
+        else
+        {
+            return 0;
+        }
+    }
+
+    function UnknownHook6B66() {}
+
+    state ShootTarget()
+    {
+        int iAttempt, iLevel;
+        float precision;
+        SetPriority(10);
+        iAttempt = 0;
+        while (iAttempt < 5)
+        {
+            if (Bool(TrackLinkObj.CheckFireTarget()))
+            {
+                iLevel = Engine.GetGlobalInt("lethed");
+                precision = 0.4 - Float(iLevel) / 15.0;
+                TrackLinkObj.SetWeaponPrecision(precision);
+                if (Bool(TrackLinkObj.IsAimingAtTarget(rTarget)))
+                {
+                    fireshot();
+                    Sleep(fSecondShotDelay);
+                    fireshot();
+                    Sleep(fReaimDelay);
+                    SwitchAbsDerivedState(AimForTarget);
+                }
+            }
+            iAttempt++;
+            Sleep(0.1);
+        }
+        SwitchAbsDerivedState(LookForTarget);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HelpRequest:
+        {
+            InheritedHandler();
+        }
+
+        HM2_ProjectileHit:
+        {
+            if (eagerAnd(ev.Source == iRefHitman, bHitmanVisible))
+            {
+                sAttackerSuit = LevelControl.getSuitName(iRefHitman);
+                SwitchAbsDerivedState(AimForTarget);
+            }
+            InheritedHandler();
+        }
+
+        UnknownEvent:
+        {
+            ParentHandler();
+        }
+    }
+}

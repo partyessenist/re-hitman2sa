@@ -1,0 +1,313 @@
+InEvent LevelEndBoxEntered;
+InEvent SpetsnazEscaped;
+InEvent SpetsnazDead;
+InEvent KGBAgentDead;
+InEvent ChampagnePoisoned;
+InEvent StartSuitCaseCut;
+InEvent SuitCaseDropped;
+InEvent MsgInsideEmbassy;
+InEvent MsgOutsideEmbassy;
+InEvent hitmanEnteredOffice;
+InEvent hitmanLeftOffice;
+InEvent PianoPlaying;
+InEvent PianoStopped;
+InEvent CutSequence_LastFrame;
+InEvent tisserlort;
+InEvent safeNr { int Number; }
+
+Script LevelControl2_4 extends LevelControlBase
+{
+    NativeImport
+    {
+        SceneRef rKGBAgent;
+        SceneRef rSuitCase;
+        SceneRef rPoison;
+        ConditionList_If SuitcaseCutLocations;
+    }
+
+    bool bKGBAgentDead, bSpetsnazDead, bHasSuitcase;
+    bool bInsideEmbassy, bArrived, bChampagnePoisoned, bSuitcaseCut;
+    SceneRef rHitmanGround, rController;
+    int iReserved, iSafeNumber;
+    bool bPianoPlaying, bReducedVolume, bEmptyStack, bAwaitMusicLeave;
+    int iAmbientStops;
+
+    constructor()
+    {
+        bInsideEmbassy = 0;
+        bArrived = 0;
+        bChampagnePoisoned = 0;
+        bSuitcaseCut = 0;
+        bPianoPlaying = 0;
+        bReducedVolume = 0;
+        bEmptyStack = 0;
+        bAwaitMusicLeave = 0;
+        iAmbientStops = 0;
+        bKGBAgentDead = 0;
+        bSpetsnazDead = 0;
+        bHasSuitcase = 0;
+        rController = Geom.GetSceneRef();
+        Item.addseeableItem(rPoison);
+        rHitmanGround = Scene.GetSceneRef("HitmanGround");
+        ChangeMode(iAmbientMode);
+        SetObjectives();
+        SetStartState(StartArriveCutsequence);
+    }
+
+    function SetObjectives()
+    {
+        SetLocaleFolder("C2-4");
+        SetObjective(1, "C2-4/Laptop/1");
+        SetObjective(2, "C2-4/Laptop/2");
+    }
+
+    function UpdateEmbassy()
+    {
+        if (bInsideEmbassy)
+        {
+        }
+        else
+        {
+        }
+    }
+
+    function StartMusicDelay()
+    {
+        Fork(WaitForMusicStart);
+    }
+
+    function RestoreAmbient()
+    {
+        ResetEntry();
+        bPlaying = 0;
+        iCurrentWave = 0;
+        bAllowFade = 1;
+        UseEntryInterrupt(0);
+        ChangeMode(iAmbientMode);
+    }
+
+    function SetCustomMusic()
+    {
+        bInterruptible = 1;
+        iCustomCount = 0;
+        iCustomIndex = 0;
+        if (bChampagnePoisoned)
+        {
+            SetEntry(0, iCustomMode, iAmbient1, 0, 0, 1.0, 60.0, 2.0);
+            SetEntry(1, iCustomMode, iAmbient1, 0, 0, 1.0, 60.0, 2.0);
+            SetEntry(2, iCustomMode, iAmbient1, 0, 0, 1.0, 60.0, 2.0);
+        }
+        if (bSuitcaseCut)
+        {
+            SetEntry(0, iCustomMode, iRussiaAction, 0, 0, 1.0, 60.0, 2.0);
+        }
+        ChangeMode(iCustomMode);
+        UseEntryInterrupt(0);
+    }
+
+    state WaitForMusicStart()
+    {
+        int mode;
+        Sleep(60.0);
+        mode = CurrentMode();
+        if (mode == 0)
+            RefreshMode();
+        Terminate();
+    }
+
+    state StartArriveCutsequence()
+    {
+        bArrived = 1;
+        SwitchState(idle);
+    }
+
+    state StartExitCutsequence()
+    {
+        QueueStop();
+        SwitchState(SuitcaseCutSequence);
+    }
+
+    state SuitcaseCutSequence()
+    {
+        LevelControl.MissionCompleted();
+        SwitchState(idle);
+    }
+
+    state idle()
+    {
+        Sleep(1000.0);
+    }
+
+    state checkLevelEnd()
+    {
+        SceneRef owner;
+        if (bKGBAgentDead)
+        {
+        }
+        else
+        {
+        }
+        owner = Item.getOwner(rSuitCase);
+        if (owner == rHitmanGround)
+            bHasSuitcase = 1;
+
+        if (bHasSuitcase)
+        {
+        }
+        else
+        {
+        }
+        if (eagerAnd(bKGBAgentDead, bHasSuitcase))
+            SwitchState(StartExitCutsequence);
+        SwitchState(idle);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        LevelEndBoxEntered:
+        {
+            if (bArrived)
+                SwitchState(checkLevelEnd);
+        }
+        SpetsnazEscaped:
+        {
+            LevelControl.MissionFailed();
+        }
+        SpetsnazDead: { bSpetsnazDead = 1; }
+        KGBAgentDead:
+        {
+            if (iCurrentWave == iAmbient1)
+            {
+                if (bEmptyStack)
+                {
+                    bAwaitMusicLeave = 1;
+                    QueueStop();
+                }
+                else
+                {
+                    bInterruptible = 1;
+                    ChangeMode(iAmbientMode);
+                }
+            }
+            CompleteObjective(1);
+            bKGBAgentDead = 1;
+        }
+        ChampagnePoisoned:
+        {
+            if (!bChampagnePoisoned)
+            {
+                bChampagnePoisoned = 1;
+                SetCustomMusic();
+            }
+            Geom.sendScriptCommand(rKGBAgent, "drinkPoisoned");
+        }
+        StartSuitCaseCut:
+        {
+            if (!bSuitcaseCut)
+            {
+                bSuitcaseCut = 1;
+                SetCustomMusic();
+            }
+            CompleteObjective(2);
+        }
+        SuitCaseDropped:
+        {
+            ReopenObjective(2);
+        }
+        safeNr:
+        {
+            iSafeNumber = ev.Number;
+        }
+        MsgInsideEmbassy:
+        {
+            bInsideEmbassy = 1;
+            UpdateEmbassy();
+        }
+        MsgOutsideEmbassy:
+        {
+            bInsideEmbassy = 0;
+            UpdateEmbassy();
+        }
+        hitmanEnteredOffice: { Scene.setSceneBool("bHitmanInOffice", 1); }
+        hitmanLeftOffice: { Scene.setSceneBool("bHitmanInOffice", 0); }
+        MusicStackSize:
+        {
+            if (eagerAnd(eagerAnd(ev.Ambient == 0, ev.PreAction == 0), ev.Action == 0))
+            {
+                bEmptyStack = 1;
+                if (bPianoPlaying)
+                {
+                    bReducedVolume = 1;
+                    if (iCurrentWave == iAmbient1)
+                        ChangeVolume(20.0, 1.0);
+                    else
+                        QueueFade(1);
+                }
+            }
+            else
+                InheritedHandler();
+        }
+        MusicLeave:
+        {
+            bEmptyStack = 0;
+            if (bAwaitMusicLeave)
+            {
+                bAwaitMusicLeave = 0;
+                bInterruptible = 1;
+                bReducedVolume = 0;
+                ChangeMode(iAmbientMode);
+            }
+            if (bReducedVolume)
+            {
+                bReducedVolume = 0;
+                if (iCurrentWave == iAmbient1)
+                    ChangeVolume(60.0, 1.0);
+                else
+                    QueueFade(0);
+            }
+        }
+        PianoPlaying: { bPianoPlaying = 1; }
+        PianoStopped:
+        {
+            bPianoPlaying = 0;
+            if (bReducedVolume)
+            {
+                bReducedVolume = 0;
+                if (iCurrentWave == iAmbient1)
+                    ChangeVolume(60.0, 1.0);
+                else
+                    QueueFade(0);
+            }
+        }
+        MSG_SOUNDNOTIFYSTOPPED:
+        {
+            if (eagerAnd(ev.Sound == iExploration, iMode == iAmbientMode))
+            {
+                bAllowFade = 0;
+                ResetEntry();
+                bPlaying = 0;
+                iCurrentWave = 0;
+                UseEntryInterrupt(0);
+                StartMusicDelay();
+            }
+            else if (eagerAnd(ev.Sound == iRussiaAction, iMode == iCustomMode))
+            {
+                RestoreAmbient();
+            }
+            else if (eagerAnd(ev.Sound == iAmbient1, iMode == iCustomMode))
+            {
+                if (!bAwaitMusicLeave)
+                {
+                    iAmbientStops++;
+                    if (iAmbientStops == 3)
+                        RestoreAmbient();
+                    else
+                        InheritedHandler();
+                }
+            }
+            else if (iMode != iActionMode)
+                InheritedHandler();
+        }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

@@ -1,0 +1,6 @@
+#ifndef REH2_ZSTL_MAP
+#define REH2_ZSTL_MAP
+
+#include "engine/zstl/zstl_stl_map.h"
+
+#endif

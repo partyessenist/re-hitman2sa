@@ -1,0 +1,62 @@
+InEvent ActionPoisonWater;
+
+Script drink
+{
+    NativeImport
+    {
+        SceneRef rDoctorKamprad;
+        SceneRef rPoison1, rPoison2;
+    }
+
+    Geom_If GeomObj;
+    Engine_If Engine;
+    Item_If Item;
+    GUI_if GUI;
+    SceneRef rGlass;
+    SceneRef rNoOwner;
+    int bPoisoned;
+
+    constructor()
+    {
+        bPoisoned = 0;
+        rGlass = GeomObj.GetSceneRef();
+        Item.EnablePickup(rGlass, 0);
+        SetStartState(idle);
+    }
+
+    state idle()
+    {
+        Sleep(1000.0);
+    }
+
+    state CheckPoison()
+    {
+        SceneRef rOwner = Item.GetOwner(rPoison1);
+        if (rOwner == rNoOwner)
+        {
+            rOwner = Item.GetOwner(rPoison2);
+        }
+
+        if (eagerAnd(rOwner, !bPoisoned))
+        {
+            bPoisoned = 1;
+            GUI.displayInfo("C6-2/Info/WaterPoisoned");
+            GeomObj.sendScriptCommand(rDoctorKamprad, "WaterPoisoned");
+            GeomObj.sendCommand(rGlass, "DisableAction");
+        }
+        else if (!bPoisoned)
+        {
+            GUI.displayInfo("C6-2/Info/PoisonNeeded");
+        }
+        SwitchState(idle);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ActionPoisonWater:
+        {
+            SwitchState(CheckPoison);
+        }
+        UnknownEvent: {}
+    }
+}

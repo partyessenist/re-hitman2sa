@@ -1,0 +1,184 @@
+InEvent Thread_WakeUp {}
+InEvent ColonelDead {}
+
+Script Lieutenant extends BaseGuard5_1
+{
+    NativeImport
+    {
+        SoundSetRef m_SnoreSoundSet;
+        SceneRef PatrolGuard1, PatrolGuard2, DoorGuard1, DoorGuard2;
+        SceneRef MarketGuard1, MarketGuard2, AlarmPoint;
+    }
+
+    int aSleeping, aTurnInSleep, aWakeUp;
+    float fFootstepAlert;
+    bool bReinforceHouse, bInvestigating, bShowReinforcementInfo;
+    String sHitmanSuit;
+
+    constructor()
+    {
+        aSleeping = TrackLinkObj.getAnimHandle("Sleeping");
+        aTurnInSleep = TrackLinkObj.getAnimHandle("Sleeping_Turn");
+        aWakeUp = TrackLinkObj.getAnimHandle("Wakes_Up");
+        fFootstepAlert = 0.0;
+        bReinforceHouse = 0;
+        bInvestigating = 0;
+        bShowReinforcementInfo = 1;
+        m_iHitpoints = 6;
+        fTrespassAnnoyance = 1.0;
+        SetStartState(Guard);
+        iDNACode = 0;
+    }
+
+    function DispatchLieutenantGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 2: { SwitchState(HeardSomething); }
+            default: { DispatchHouseGoal(goal, target); }
+        }
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        DispatchLieutenantGoal(goal, target);
+    }
+
+    function OnDeathCleanup()
+    {
+        Geom.sendScriptCommand(PatrolGuard1, "LtDead");
+        Geom.sendScriptCommand(PatrolGuard2, "LtDead");
+    }
+
+    function OnAttackTarget()
+    {
+        CallDoorGuards();
+    }
+
+    // No virtual slot identified for this routine.
+    function BoostHealthAndCheckSuit()
+    {
+        m_iHitpoints = m_iHitpoints + 10;
+        sHitmanSuit = LevelControl.getSuitName(iRefHitman);
+        AcceptSuit(sHitmanSuit);
+        if (eagerAnd(fTrespassAnnoyance > 0.5, bHitmanVisible))
+            NewTarget(iRefHitman);
+    }
+
+    function CallDoorGuards()
+    {
+        bReinforceHouse = 1;
+        Geom.sendScriptCommand(DoorGuard1, "ProtectHouse");
+        Geom.sendScriptCommand(DoorGuard2, "ProtectHouse");
+    }
+
+    function CallPatrolGuards()
+    {
+        Geom.sendScriptCommand(PatrolGuard1, "ProtectHouse");
+        Geom.sendScriptCommand(PatrolGuard2, "ProtectHouse");
+        if (bShowReinforcementInfo)
+        {
+            bShowReinforcementInfo = 0;
+            GUI.DisplayInfo("C5-1/Info/HouseReinforced");
+        }
+    }
+
+    function CallMarketGuards()
+    {
+        Geom.sendScriptCommand(MarketGuard1, "ProtectHouse");
+        Geom.sendScriptCommand(MarketGuard2, "ProtectHouse");
+    }
+
+    state HeardSomething()
+    {
+        int iIntervals;
+        if (eagerAnd(bReinforceHouse, !bInvestigating))
+        {
+            PushGoalNow(1, 2, rNoTarget);
+            GuardPoint = AlarmPoint;
+        }
+        bInvestigating = 1;
+        DrawWeapon();
+        TurnToObject(iRefHitman, 1);
+        WalkToRefLocationWait(AlarmPoint);
+        PlayAnimLoop(aStandTenseArmed);
+        iIntervals = 0;
+        while (eagerOr(bReinforceHouse, iIntervals < 10))
+        {
+            Sleep(10.0);
+            if (eagerAnd(bReinforceHouse, iIntervals == 0))
+                CallPatrolGuards();
+            if (eagerAnd(bReinforceHouse, iIntervals == 1))
+                CallMarketGuards();
+            iIntervals++;
+        }
+        WalkToRefLocationWait(GuardPoint);
+        bInvestigating = 0;
+        fFootstepAlert = 0.0;
+        SwitchState(Guard);
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                Handler
+                {
+                    if (ev.rObject == iRefHitman)
+                    {
+                        CallDoorGuards();
+                        NewTarget(iRefHitman);
+                        SwitchState(AttackTarget);
+                    }
+                }
+                ParentHandler();
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Msg_Sound_SilentShot:
+        {
+            if (eagerAnd(eagerAnd(ev.fDistance < 5.0, ev.rSource == iRefHitman), !bInvestigating))
+            {
+                GUI.DisplayInfo("C5-1/Info/LieutenantAwakened");
+                CallDoorGuards();
+                SwitchState(HeardSomething);
+            }
+            InheritedHandler();
+        }
+        Msg_Sound_Shot:
+        {
+            if (!bInvestigating)
+            {
+                if (ev.fDistance < 20.0)
+                {
+                    GUI.DisplayInfo("C5-1/Info/LieutenantAwakened");
+                    CallDoorGuards();
+                    SwitchState(HeardSomething);
+                }
+                else
+                    SwitchState(HeardSomething);
+            }
+            InheritedHandler();
+        }
+        Msg_Sound_FootStep:
+        {
+            if (eagerAnd(eagerAnd(!bInvestigating, ev.fDistance < 5.0), ev.rSource == iRefHitman))
+            {
+                fFootstepAlert += 0.24;
+                if (fFootstepAlert > 0.5)
+                    SwitchState(HeardSomething);
+            }
+            InheritedHandler();
+        }
+        ColonelDead:
+        {
+            GUI.DisplayInfo("C5-1/Info/LieutenantAwakened");
+            CallDoorGuards();
+            SwitchState(HeardSomething);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

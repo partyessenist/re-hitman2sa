@@ -1,0 +1,458 @@
+InEvent ownsCheque {}
+InEvent talk { SceneRef rTarget; }
+InEvent listen { SceneRef rTarget; }
+InEvent AnimalBite {}
+
+Script Guest extends Neutral2
+{
+    NativeImport
+    {
+        ConditionList_If guestList;
+        ConditionList_If talkArbiterList;
+        ConditionList_If PaintingList;
+        SceneRef rPianoPos;
+        SceneRef rGlass;
+        SceneRef rAmbassador;
+        SceneRef rCheck;
+        SceneRef rCheckTable;
+        SceneRef rCheckPos;
+        SceneRef rToilet;
+        int bFemale;
+    }
+
+    int aLookUp, aListen1, aListen2, aDrink, aListen4;
+    int aPutRight, aToilet, aToiletEnd;
+    int iGuest;
+    SceneRef rSelf;
+    int iGuestCount;
+    SceneRef rStart;
+    bool bCheque;
+    SceneRef rArbiter;
+    bool bRegistered;
+    float fTalkUntil;
+    bool bTalking;
+    SceneRef rSpeaker, rListener;
+    String sRelaxed;
+    StateRef stResume;
+    bool bCanUseToilet;
+    SceneRef rCandidate;
+    int iIndex, iGestures, iStep;
+    float fListenDelay, fTalkDelay;
+    int iArbiter;
+    SceneRef rSelectedArbiter;
+    int iPainting;
+    SceneRef rPainting;
+
+    constructor()
+    {
+        aLookUp = TrackLinkObj.getAnimHandle("UB_LookUp");
+        aListen1 = TrackLinkObj.getAnimHandle("UB_Listening01");
+        aListen2 = TrackLinkObj.getAnimHandle("UB_Listening02");
+        aDrink = TrackLinkObj.getAnimHandle("UB_Drink_Champagne");
+        aListen4 = TrackLinkObj.getAnimHandle("UB_Listening04");
+        aPutRight = TrackLinkObj.getAnimHandle("UB_Put_Item_Right");
+        aToilet = TrackLinkObj.getAnimHandle("Piss");
+        aToiletEnd = TrackLinkObj.getAnimHandle("Piss_Stop");
+        iGuest = -1;
+        bCheque = 0;
+        bRegistered = 0;
+        bTalking = 0;
+        rSpeaker = rNoTarget;
+        rListener = rNoTarget;
+        stResume = StateRef(Party);
+        bCanUseToilet = 1;
+        iGuestCount = guestList.getCount();
+        Scene.SetSceneBool("toiletFree", 1);
+        fProximityAnnoyance = 0.0;
+        iIndex = 0;
+        if ((bFemale && (Engine.random() > 0.5))) {
+            sRelaxed = "Stand_Relaxed_Alt01";
+        } else {
+            sRelaxed = "Stand_Relaxed";
+        }
+        while ((iIndex < iGuestCount)) {
+            rCandidate = guestList.getRefNr(iIndex);
+            if ((rCandidate == iRefThis)) {
+                iGuest = iIndex;
+                rSelf = rCandidate;
+                iIndex = iGuestCount;
+            }
+            iIndex++;
+        }
+        if (iGuest == -1) {}
+        rStart = Actor.GetInitialRefPos();
+        if ((rGlass != rNoTarget)) {
+            Item.setOwner(iRefThis, rGlass);
+            Item.AttachRHand(iRefThis, rGlass);
+        }
+        if (Bool(sParentName.contains("Female"))) {
+            Link.SetFootWear("*Heel*");
+        }
+    }
+
+    function AdmirePainting()
+    {
+        iGestures = Int((Engine.random() * 10.0));
+        iStep = 0;
+        PlayAnim(aStandRelaxedMan);
+        while ((iStep < iGestures)) {
+            switchDist (Engine.random()) {
+                upto 0.33: {
+                    PlayAnimWait(aLookUp);
+                }
+                upto 0.66: {
+                    PlayAnimWait(aGrumble);
+                }
+                upto 1.0: {
+                    PlayAnimWait(aStandRelaxedMan);
+                }
+            }
+            iStep++;
+        }
+    }
+
+    function DeliverCheque()
+    {
+        Scene.UnhideObject(rCheck);
+        bCheque = 0;
+        TrackLinkObj.sendScriptCommand(rAmbassador, "CheckOnTable");
+    }
+
+    function ListenGesture()
+    {
+        fListenDelay = Engine.random();
+        switchDist (fListenDelay) {
+            upto 0.33: {
+                TrackLinkObj.PlayAnimLoop(aListen1);
+                fListenDelay = (Engine.random() * 10.0);
+                Sleep(fListenDelay);
+            }
+            upto 0.66: {
+                TrackLinkObj.PlayAnimLoop(aListen2);
+                fListenDelay = (Engine.random() * 10.0);
+                Sleep(fListenDelay);
+            }
+            upto 0.8: {
+                if ((rGlass != rNoTarget)) {
+                    PlayAnimWait(aDrink);
+                } else {
+                    TrackLinkObj.PlayAnimLoop(aListen4);
+                    fListenDelay = (Engine.random() * 10.0);
+                    Sleep(fListenDelay);
+                }
+            }
+            upto 1.0: {
+                TrackLinkObj.PlayAnimLoop(aListen4);
+                fListenDelay = (Engine.random() * 10.0);
+                Sleep(fListenDelay);
+            }
+        }
+    }
+
+    function FemaleLine()
+    {
+        switchDist ((Engine.random() * 4.0)) {
+            upto 1.0: {
+                Dialog.OneLiner("C2-4/Civilians/female/1", iRefThis, 100.0, 1.5);
+            }
+            upto 2.0: {
+                Dialog.OneLiner("C2-4/Civilians/female/2", iRefThis, 100.0, 1.5);
+            }
+            upto 3.0: {
+                Dialog.OneLiner("C2-4/Civilians/female/3", iRefThis, 100.0, 1.5);
+            }
+            upto 4.0: {
+                Dialog.OneLiner("C2-4/Civilians/female/4", iRefThis, 100.0, 1.5);
+            }
+        }
+    }
+
+    function OnRunToSafeLocation()
+    {
+        if (bFemale) {
+            Fork(runDialog);
+        }
+    }
+
+    function TalkGesture()
+    {
+        fTalkDelay = Engine.random();
+        switchDist (fTalkDelay) {
+            upto 0.4: {
+                TrackLinkObj.PlayAnimLoop(aTalking01);
+                fTalkDelay = (Engine.random() * 10.0);
+                Sleep(fTalkDelay);
+            }
+            upto 0.6: {
+                TrackLinkObj.PlayAnimLoop(aTalking02);
+                fTalkDelay = (Engine.random() * 10.0);
+                Sleep(fTalkDelay);
+            }
+            upto 0.8: {
+                TrackLinkObj.PlayAnimLoop(aTalking03);
+                fTalkDelay = (Engine.random() * 10.0);
+                Sleep(fTalkDelay);
+            }
+            upto 0.9: {
+                if ((rGlass != rNoTarget)) {
+                    PlayAnimWait(aDrink);
+                } else {
+                    TrackLinkObj.PlayAnimLoop(aTalking04);
+                    fTalkDelay = (Engine.random() * 10.0);
+                    Sleep(fTalkDelay);
+                }
+            }
+            upto 1.0: {
+                TrackLinkObj.PlayAnimLoop(aTalking04);
+                fTalkDelay = (Engine.random() * 10.0);
+                Sleep(fTalkDelay);
+            }
+        }
+    }
+
+    function OnDeathCleanup()
+    {
+        Dialog.RemoveText();
+        if (bCheque) {
+            DeliverCheque();
+        }
+        if (bRegistered) {
+            TrackLinkObj.sendScriptCommand_i(rArbiter, "unregisterGuest", iGuest);
+        }
+    }
+
+    function SceneRef ChooseArbiter()
+    {
+        iArbiter = talkArbiterList.getCount();
+        iArbiter = Int((Engine.random() * Float(iArbiter)));
+        rSelectedArbiter = talkArbiterList.getRefNr(iArbiter);
+        return rSelectedArbiter;
+    }
+
+    function SceneRef ChoosePainting()
+    {
+        iPainting = PaintingList.getCount();
+        iPainting = Int((Engine.random() * Float(iPainting)));
+        rPainting = PaintingList.getRefNr(iPainting);
+        return rPainting;
+    }
+
+    function WaitToSpeak()
+    {
+        PlayAnimWait(aStandRelaxedMan);
+    }
+
+    state runDialog()
+    {
+        FemaleLine();
+        Terminate();
+    }
+
+    state giveCheque()
+    {
+        stResume = CurrentState();
+        WalkToRefLocationWait(rCheckTable);
+        PlayAnimWait(aPutRight);
+        DeliverCheque();
+        SwitchState(Party);
+    }
+
+    state normal()
+    {
+        SwitchVarState(stResume);
+    }
+
+    state smallTalk()
+    {
+        stResume = CurrentState();
+        while ((Engine.getTime() < fTalkUntil)) {
+            if (bTalking) {
+                TurnToObject(rListener, 0);
+                SwitchState(talk);
+            } else {
+                if (eagerAnd(!(bTalking), (rSpeaker != rNoTarget))) {
+                    TurnToObject(rSpeaker, 0);
+                    SwitchState(listen);
+                } else {
+                    WaitToSpeak();
+                }
+            }
+        }
+        TrackLinkObj.sendScriptCommand_i(rArbiter, "unregisterGuest", iGuest);
+        bRegistered = 0;
+        PlayAnim(aStandRelaxedMan);
+        SwitchState(Party);
+
+        HandleEvent(InEvent ev)
+        {
+            talk:
+            {
+                bTalking = 1;
+                rListener = ev.rTarget;
+                SwitchState(smallTalk);
+            }
+            listen:
+            {
+                bTalking = 0;
+                rSpeaker = ev.rTarget;
+                SwitchState(smallTalk);
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+
+        state listen()
+        {
+            stResume = CurrentState();
+            ListenGesture();
+            SwitchState(smallTalk);
+        }
+
+        state talk()
+        {
+            stResume = CurrentState();
+            TalkGesture();
+            SwitchState(smallTalk);
+        }
+    }
+
+    state Party()
+    {
+        Position tCenter;
+        Position tTarget;
+        stResume = CurrentState();
+        if (bCheque) {
+            SwitchState(giveCheque);
+        } else {
+            switchDist (Engine.random()) {
+                upto 0.65: {
+                    rArbiter = ChooseArbiter();
+                    tCenter = Scene.GetObjectPos(rArbiter);
+                    tTarget = TrackLinkObj.getCirclePos(tCenter.fX, (tCenter.fY + 50.0), tCenter.fZ, 150.0, (360.0 * Engine.random()));
+                    while (Bool(!(TrackLinkObj.PFCheckLine(tTarget.fX, tTarget.fY, tTarget.fZ, tCenter.fX, (tCenter.fY + 50.0), tCenter.fZ)))) {
+                        tTarget = TrackLinkObj.getCirclePos(tCenter.fX, (tCenter.fY + 50.0), tCenter.fZ, 100.0, (360.0 * Engine.random()));
+                    }
+                    WalkToAbsLocation(tTarget.fX, tTarget.fY, tTarget.fZ);
+                    WaitForPathResult();
+                    if ((iPathResult == 1)) {
+                        TrackLinkObj.sendScriptCommand_i(rArbiter, "registerGuest", iGuest);
+                        bRegistered = 1;
+                        fTalkUntil = ((Engine.getTime() + (Engine.random() * 30.0)) + 30.0);
+                        bTalking = 0;
+                        rSpeaker = rNoTarget;
+                        SwitchState(smallTalk);
+                    }
+                }
+                upto 0.75: {
+                    SwitchState(admireArt);
+                }
+                upto 0.9: {
+                    if (((Scene.getSceneBool("toiletFree") && bCanUseToilet) && !(bFemale))) {
+                        Scene.SetSceneBool("toiletFree", 0);
+                        SwitchState(gotoToilet);
+                    } else {
+                        SwitchState(listenToPiano);
+                    }
+                }
+                upto 1.0: {
+                    SwitchState(listenToPiano);
+                }
+            }
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround: {}
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state gotoToilet()
+    {
+        WalkToRefLocationWait(rToilet);
+        if ((Geom.GetDistanceToObject(rToilet) < 300.0)) {
+            Scene.CopyObjectPosDir(iRefThis, rToilet);
+            PlayAnimWait(aToilet);
+            PlayAnimWait(aToiletEnd);
+            Scene.SetSceneBool("toiletFree", 1);
+        }
+        TrackLinkObj.setStopDistance(2.0);
+        WalkToRefLocationWait(rPianoPos);
+        SwitchState(Party);
+
+        HandleEvent(InEvent ev)
+        {
+            AnimalBite:
+            {
+                SwitchState(Party);
+                ParentHandler();
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state admireArt()
+    {
+        SceneRef rPicture;
+        stResume = CurrentState();
+        rPicture = ChoosePainting();
+        TrackLinkObj.setStopDistance(1.5);
+        WalkToRefLocation(rPicture);
+        WaitForPathResult();
+        if ((iPathResult == 1)) {
+            AdmirePainting();
+        }
+        SwitchState(Party);
+    }
+
+    state listenToPiano()
+    {
+        float fUntil;
+        stResume = CurrentState();
+        fUntil = (Engine.getTime() + (Engine.random() * 60.0));
+        TrackLinkObj.setStopDistance(1.5);
+        WalkToRefLocation(rPianoPos);
+        WaitForPathResult();
+        if ((iPathResult == 1)) {
+            while ((Engine.getTime() < fUntil)) {
+                ListenGesture();
+            }
+        }
+        SwitchState(Party);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        talk:
+        {
+            TrackLinkObj.sendScriptCommand_i(rArbiter, "unregisterGuest", iGuest);
+            bRegistered = 0;
+        }
+        listen:
+        {
+            TrackLinkObj.sendScriptCommand_i(rArbiter, "unregisterGuest", iGuest);
+            bRegistered = 0;
+        }
+        ownsCheque:
+        {
+            bCheque = 1;
+        }
+        Thread_TurnAround: {}
+        AnimalBite:
+        {
+            bCanUseToilet = 0;
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

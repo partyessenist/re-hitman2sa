@@ -1,0 +1,6 @@
+#ifndef REH2_ZSTL_LIST
+#define REH2_ZSTL_LIST
+
+#include "engine/zstl/zstl_stl_list.h"
+
+#endif

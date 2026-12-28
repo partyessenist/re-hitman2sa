@@ -1,0 +1,153 @@
+InEvent CheckInsideEnterRestricted {}
+InEvent CheckInsideLeaveRestricted {}
+
+Script CultMemberDoorBase extends CultMemberBase
+{
+    int iWarningStage;
+    float fWarningLevel;
+    bool bStageChanged, bInside;
+    String sVisitorSuit;
+    String sRefusalLine;
+    float fRefusalRoll;
+    int iRefusalLine;
+
+    constructor()
+    {
+        iWarningStage = 0;
+        fWarningLevel = 0.0;
+        bInside = 0;
+        bStageChanged = 0;
+        SetStartState(Relaxed);
+    }
+
+    function DispatchDoorGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 10: { SwitchState(ThreatenHitman); }
+            default: { DispatchCultGoal(iGoal, rTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        DispatchDoorGoal(iGoal, rTarget);
+    }
+
+    function HolsterAtDoor()
+    {
+        HolsterWeaponNow();
+    }
+
+    function int HasAccess(SceneRef rUnused)
+    {
+        sVisitorSuit = LevelControl.getSuitName(iRefHitman);
+        if (sVisitorSuit == "CultMemberMale_01_HMas")
+            return 1;
+        return 0;
+    }
+
+    function StartWarningTimer()
+    {
+        if (fWarningLevel <= 0.0)
+        {
+            fWarningLevel = 0.001;
+            iWarningStage = 0;
+            Fork(ThreatenHitmanFork);
+        }
+    }
+
+    function PlayRefusalLine()
+    {
+        sRefusalLine = "/C6-3/Walk_Through_B/Soldiers/Refuse_Admission/";
+        fRefusalRoll = Engine.random() * 2.0;
+        iRefusalLine = Int(fRefusalRoll + 1.0);
+        sRefusalLine = sRefusalLine # iRefusalLine;
+        fDialogDuration = Dialog.ShowText(sRefusalLine) + 2.0;
+        Fork(TextRemover);
+    }
+
+    function BeforeDenyAccess(int iStage)
+    {
+        PlayRefusalLine();
+    }
+
+    state ThreatenHitmanFork()
+    {
+        int iPreviousStage;
+
+        while (fWarningLevel >= 0.0)
+        {
+            iPreviousStage = iWarningStage;
+            if (bInside)
+                fWarningLevel += 0.05;
+            else
+                fWarningLevel -= 0.025;
+            iWarningStage = ReadInt(fWarningLevel);
+            if (iWarningStage != iPreviousStage)
+                bStageChanged = 1;
+            if (fWarningLevel > 4.0)
+            {
+                fWarningLevel = 0.0;
+                Terminate();
+            }
+            Sleep(0.5);
+        }
+        fWarningLevel = 0.0;
+        iWarningStage = -1;
+        Terminate();
+    }
+
+    state ThreatenHitman()
+    {
+        DenyAccess(iRefHitman, iWarningStage);
+        while (iWarningStage >= 0)
+        {
+            if (eagerAnd(bStageChanged, bInside))
+            {
+                bStageChanged = 0;
+                if (iWarningStage < 4)
+                {
+                    DenyAccess(iRefHitman, iWarningStage);
+                }
+                else
+                {
+                    NewTarget(iRefHitman);
+                    SwitchState(AttackTarget);
+                }
+            }
+            Sleep(1.0);
+        }
+        HolsterWeapon();
+        FinishGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckInsideEnter:
+        {
+            if (iAlertMode != 1)
+            {
+                if (!HasAccess(iRefHitman))
+                {
+                    StartWarningTimer();
+                    PushGoalNow(100, 10, rNoTarget);
+                }
+            }
+            bInside = 1;
+        }
+        CheckInsideLeave: { bInside = 0; }
+        CheckInsideEnterRestricted:
+        {
+            if (iAlertMode != 1)
+            {
+                if (!HasAccess(iRefHitman))
+                {
+                    NewTarget(iRefHitman);
+                    SwitchState(AttackTarget);
+                }
+            }
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

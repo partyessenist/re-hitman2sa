@@ -1,0 +1,104 @@
+InEvent EnterClosedOffArea {}
+InEvent LeaveClosedOffArea {}
+
+Script RoadBlockGuard extends Guard2_1
+{
+    int aKeepWarm;
+    int aStandFreezing;
+    int bInside;
+
+    constructor()
+    {
+        aKeepWarm = TrackLinkObj.getAnimHandle("RoadBlock Ambient_KeepWarm");
+        aStandFreezing = TrackLinkObj.getAnimHandle("Stand_Freezing");
+        bInside = 0;
+    }
+
+    function PlayLocationUBAnim()
+    {
+        PlayAnimWait(aStandFreezing);
+    }
+
+    // This sequence follows a return and has no separate slot in the local table.
+    function KeepWarm()
+    {
+        if (Engine.random() < 0.5)
+        {
+            PlayAnimSegmentWait(aKeepWarm, 1, 0.0, 40.0, 1.0);
+            TrackLinkObj.Breathe();
+            TrackLinkObj.Breathe();
+            PlayAnimSegmentWait(aKeepWarm, 1, 41.0, 200.0, 1.0);
+            TrackLinkObj.Breathe();
+            TrackLinkObj.Breathe();
+            PlayAnimSegmentWait(aKeepWarm, 1, 201.0, 215.0, 1.0);
+        }
+        else
+        {
+            PlayAnimSegmentWait(aStandFreezing, 1, 0.0, 40.0, 1.0);
+            TrackLinkObj.Breathe();
+            TrackLinkObj.Breathe();
+            PlayAnimSegmentWait(aStandFreezing, 1, 41.0, 300.0, 1.0);
+        }
+    }
+
+    state HitmanJustEntered()
+    {
+        FaceObject(iRefHitman);
+        LookAt(iRefHitman);
+        Sleep(3.0);
+        NewTarget(iRefHitman);
+        SwitchState(AttackTarget);
+
+        HandleEvent(InEvent ev)
+        {
+            LeaveClosedOffArea:
+            {
+                SwitchState(Guard);
+                ParentHandler(HANDLED);
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ObjectVisible:
+        {
+            if (eagerAnd(bInside, ev.rObject == iRefHitman))
+            {
+                SwitchState(HitmanJustEntered);
+                InheritedHandler(HANDLED);
+            }
+
+            if (ev.rObject == iRefHitman)
+            {
+                if (eagerAnd(DistanceToHitman() < 300.0, AcceptSuit(LevelControl.getSuitName(iRefHitman))))
+                    TryPushGoal(iValue250Alt, 510, rNoTarget);
+            }
+
+            InheritedHandler();
+        }
+
+        EnterClosedOffArea:
+        {
+            if (bHitmanVisible)
+                SwitchState(HitmanJustEntered);
+
+            Handler { bInside = 1; }
+        }
+
+        LeaveClosedOffArea:
+        {
+            Handler { bInside = 0; }
+        }
+
+        HelpRequest:
+        {
+            if (bSentry)
+                InheritedHandler(HANDLED);
+            else
+                InheritedHandler();
+        }
+
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

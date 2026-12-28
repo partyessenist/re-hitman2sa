@@ -1,0 +1,43 @@
+NativeTypeAlias
+{
+    Ref NativeType(int, "ZGEOMREF");
+}
+
+InEvent Msg_ButtonPressed
+{
+    SceneRef rCaller;
+}
+
+Script NurseCallBoard
+{
+    NativeImport
+    {
+        Ref rLightup;
+        Ref rNurse;
+    }
+
+    Engine_If Engine;
+    Geom_If GeomObj;
+    int iReserved;
+    Ref rLastCaller;
+
+    constructor()
+    {
+        SetStartState(Idle);
+    }
+
+    state Idle()
+    {
+        Sleep(10000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Msg_ButtonPressed:
+        {
+            rLastCaller = ev.rCaller;
+            GeomObj.SendCommand_r(rNurse, "Msg_ButtonPressed", ev.rCaller);
+        }
+        UnknownEvent: {}
+    }
+}

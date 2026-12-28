@@ -1,0 +1,232 @@
+InEvent HelpSidjan;
+InEvent WarningZoneEnter;
+InEvent WarningZoneLeave;
+InEvent RestrictedZoneEnter;
+InEvent RestrictedZoneLeave;
+
+Script SidjanSurveilanceGuard extends PetronaGuard
+{
+    NativeImport
+    {
+        SceneRef HelpSidjanPoint;
+    }
+
+    bool bInWarningZone, bInRestrictedZone;
+    int iWarningCount;
+    float fReply;
+    String sVisitorSuit;
+    Vector tGuardPos;
+
+    constructor()
+    {
+        bInWarningZone = 0;
+        bInRestrictedZone = 0;
+        iWarningCount = 0;
+        SetStartState(Startup);
+    }
+
+    function BeforeDenyAccess(int variant)
+    {
+        fReply = Engine.random();
+        switch (variant)
+        {
+            case 0: { Dialog.OneLiner("C4-1/Staff/Male/Reply_First_Time2", iRefThis, 100.0, 2.5); }
+            case 1:
+            {
+                if (fReply > 0.6)
+                {
+                    Dialog.OneLiner("C4-1/Staff/Male/Reply_Second_Time1", iRefThis, 100.0, 2.5);
+                }
+                else if (fReply > 0.3)
+                {
+                    Dialog.OneLiner("C4-1/Staff/Male/Reply_Second_Time2", iRefThis, 100.0, 2.5);
+                }
+                else
+                {
+                    Dialog.OneLiner("C4-1/Staff/Male/Reply_Second_Time3", iRefThis, 100.0, 2.5);
+                }
+            }
+            case 2:
+            {
+                if (fReply > 0.5)
+                {
+                    Dialog.OneLiner("C4-1/Staff/Male/Reply_Third_Time1", iRefThis, 100.0, 2.5);
+                }
+                else
+                {
+                    Dialog.OneLiner("C4-1/Staff/Male/Reply_Third_Time3", iRefThis, 100.0, 2.5);
+                }
+            }
+            case 3: { Dialog.OneLiner("C4-1/Staff/Male/Reply_Third_Time1", iRefThis, 100.0, 2.5); }
+        }
+    }
+
+    function int IsDeliveryBoy()
+    {
+        sVisitorSuit = LevelControl.getSuitName(iRefHitman);
+        if (Bool(sVisitorSuit.contains("Delivery")))
+        {
+            return 1;
+        }
+        return 0;
+    }
+
+    function HandleSurveillanceGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 10: { SwitchState(HelpSidjan); }
+            case 11: { SwitchState(WaitForHitman); }
+            case 12: { SwitchState(WarnHitman); }
+            default: { HandlePetronaGoal(goal, target); }
+        }
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        HandleSurveillanceGoal(goal, target);
+    }
+
+    state Startup()
+    {
+        PushGoal(110, 500, rNoTarget);
+        ProcessGoal();
+    }
+
+    state HelpSidjan()
+    {
+        drawWeapon();
+        RunToRefLocationWait(HelpSidjanPoint);
+        PopGoal();
+        PushGoalNow(iValue1000 + 100, 11, rNoTarget);
+    }
+
+    state WaitForHitman()
+    {
+        PlayAnimWait(aGunKneeling);
+
+        HandleEvent(InEvent ev)
+        {
+            CheckInsideEnter:
+            {
+                PopGoal();
+                NewTarget(iRefHitman);
+                SwitchState(Guard2.AttackTarget);
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state WarnHitman()
+    {
+        if (!bHitmanVisible)
+        {
+            TurnToObject(iRefHitman, 1);
+        }
+        if (bHitmanVisible)
+        {
+            DenyAccess(iRefHitman, iWarningCount);
+            iWarningCount++;
+            if (iWarningCount > 2)
+            {
+                PopGoal();
+                NewTarget(iRefHitman);
+                SwitchState(Guard2.AttackTarget);
+            }
+        }
+        PlayAnimWait(aStandRelaxedMan);
+        if (!bInWarningZone)
+        {
+            PopGoal();
+            PushGoalNow(100, 500, rNoTarget);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep: {}
+            Thread_TurnAround: {}
+            Thread_TooClose: {}
+            Thread_ActingStrange: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HelpSidjan: { PushGoalNow(iValue1000 + 50, 10, rNoTarget); }
+        Msg_Sound_FootStep: {}
+        Thread_TurnAround: {}
+        WarningZoneEnter:
+        {
+            bInWarningZone = 1;
+            if (eagerAnd(!IsDeliveryBoy(), DistanceToHitman() < 400.0))
+            {
+                PushGoalNow(500, 12, rNoTarget);
+            }
+        }
+        WarningZoneLeave:
+        {
+            bInWarningZone = 0;
+            TrackLinkObj.EraseGoal(12);
+        }
+        RestrictedZoneEnter:
+        {
+            bInRestrictedZone = 1;
+            if (eagerAnd(!IsDeliveryBoy(), DistanceToHitman() < 400.0))
+            {
+                NewTarget(iRefHitman);
+                SwitchState(Guard2.AttackTarget);
+            }
+        }
+        RestrictedZoneLeave: { bInRestrictedZone = 0; }
+        Msg_Sound_Shot:
+        {
+            tGuardPos = Scene.GetObjectPos(iRefThis);
+            if (ev.PosY - 150.0 <= tGuardPos.fY)
+            {
+                InheritedHandler();
+            }
+        }
+        Msg_Sound_SilentShot:
+        {
+            tGuardPos = Scene.GetObjectPos(iRefThis);
+            if (ev.PosY - 150.0 <= tGuardPos.fY)
+            {
+                InheritedHandler();
+            }
+        }
+        Msg_Sound_Empty:
+        {
+            tGuardPos = Scene.GetObjectPos(iRefThis);
+            if (ev.PosY - 150.0 <= tGuardPos.fY)
+            {
+                InheritedHandler();
+            }
+        }
+        Msg_Sound_Pain:
+        {
+            tGuardPos = Scene.GetObjectPos(iRefThis);
+            if (ev.PosY - 150.0 <= tGuardPos.fY)
+            {
+                InheritedHandler();
+            }
+        }
+        Msg_Sound_Impact:
+        {
+            tGuardPos = Scene.GetObjectPos(iRefThis);
+            if (ev.PosY - 150.0 <= tGuardPos.fY)
+            {
+                InheritedHandler();
+            }
+        }
+        Msg_Sound_Die:
+        {
+            tGuardPos = Scene.GetObjectPos(iRefThis);
+            if (ev.PosY - 150.0 <= tGuardPos.fY)
+            {
+                InheritedHandler();
+            }
+        }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

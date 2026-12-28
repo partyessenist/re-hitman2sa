@@ -1,0 +1,69 @@
+Script Officer3 extends Officer
+{
+    constructor()
+    {
+        GuardPoint = WalkAboutPoints.GetRefNr(0);
+        bSeated = 0;
+    }
+
+    state Meeting()
+    {
+        if (bSecondMeeting)
+            WalkToRefLocationWait(SecondWalkAboutPoints.GetRefNr(Int(Float(SecondWalkAboutPoints.GetCount()) * Engine.random())));
+        else
+            WalkToRefLocationWait(WalkAboutPoints.GetRefNr(Int(Float(WalkAboutPoints.GetCount()) * Engine.random())));
+        PlayAnimLoop(aListening01);
+        Sleep(5.0);
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_Shot:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_Impact:
+            {
+                tCurrentPos = Scene.GetObjectPos(iRefThis);
+                if (tCurrentPos.fY - ev.PosY > 200.0)
+                {
+                }
+                else
+                    ParentHandler();
+            }
+            Msg_Sound_Pain:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_Die:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_SilentShot:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_Strangulated:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_CutThroat:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Thread_TurnAround: {}
+            Msg_Sound_FootStep: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

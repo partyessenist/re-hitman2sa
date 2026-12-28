@@ -1,0 +1,217 @@
+InEvent GoSmoke {}
+
+Script GuardNWEntrance extends Guard62Entrance
+{
+    NativeImport
+    {
+        SceneRef rSmokingPoint;
+        SceneRef rColleage;
+        int iSayAdmit = 1;
+    }
+
+    bool bSmokeTime, bRestricted;
+    String sAdmission, sHitmanSuit, sZone;
+
+    constructor()
+    {
+        bSmokeTime = 0;
+        bRestricted = 0;
+        SetStartState(Startup);
+    }
+
+    // Retail slot 211 has a different frame in the parent. No adapter is emitted.
+    function String AdmissionText() rebinds AdmissionLine
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.4: { sAdmission = "/C6-2/Guards/Ground_Floor/Admitted/1"; }
+            upto 0.6: { sAdmission = "/C6-2/Guards/Ground_Floor/Admitted/2"; }
+            upto 1.0: { sAdmission = "/C6-2/Guards/Ground_Floor/Admitted/3"; }
+        }
+        return sAdmission;
+    }
+
+    function int IsPatient(String sSuit)
+    {
+        if (Bool(sSuit.contains("Patient")))
+            return 1;
+        return 0;
+    }
+
+    function DispatchSmokingGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 4: { SwitchState(WarnHitman); }
+            case 5: { SwitchState(GoSmoke); }
+            default: { DispatchEntranceGoal(iGoal, rTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        DispatchSmokingGoal(iGoal, rTarget);
+    }
+
+    state Normal()
+    {
+        SwitchState(Startup);
+    }
+
+    state Startup()
+    {
+        if (rColleage != rNoTarget)
+            Fork(threadSmokeTimer);
+        PushGoalNow(100, 1, rNoTarget);
+        ProcessGoal();
+    }
+
+    state StandGuard()
+    {
+        PlayGuardRoutine(5);
+        if (bSmokeTime)
+        {
+            Actor.SendCommand(rColleage, "GoSmoke");
+            bSmokeTime = 0;
+            PushGoalNow(305, 5, rNoTarget);
+        }
+    }
+
+    state threadSmokeTimer()
+    {
+        float fDelay;
+        fDelay = Engine.random() * 60.0 + 20.0;
+        Sleep(fDelay);
+        bSmokeTime = 1;
+    }
+
+    state GoSmoke()
+    {
+        WalkToRefLocationWait(rSmokingPoint);
+        PlayAnimWait(aSmoking);
+        PlayAnimWait(aSmoking);
+        PlayAnimWait(aSmoking);
+        WalkToRefLocationWait(GuardPoint);
+        FinishGoal();
+    }
+
+    state WarnHitman()
+    {
+        float fStart;
+        bool bDone;
+        String sEnteredZone, sVisitorSuit, sLeftZone;
+
+        fStart = Engine.getTime();
+        LookAt(iRefHitman);
+        fWarningStart = Engine.getTime();
+        switch (iWarning)
+        {
+            case 0:
+            {
+                iWarning++;
+                Dialog.ShowText3D("/C6-2/Guards/First_Floor/Refused_Admission/1", iRefThis, 100.0, 1.5);
+                Fork(TextRemover);
+                PlayAnimWait(aDenyAccess);
+            }
+            case 1:
+            {
+                iWarning++;
+                Dialog.ShowText3D("/C6-2/Guards/First_Floor/Refused_Admission/2", iRefThis, 100.0, 1.5);
+                Fork(TextRemover);
+                PlayAnimWait(aDenyAccess02);
+            }
+            case 2:
+            {
+                iWarning++;
+                Dialog.ShowText3D("/C6-2/Guards/First_Floor/Refused_Admission/4", iRefThis, 100.0, 1.5);
+                Fork(TextRemover);
+                PlayAnimWait(aDenyAccess04);
+            }
+            case 3:
+            {
+                iWarning++;
+                Dialog.ShowText3D("/C6-2/Guards/First_Floor/Refused_Admission/5", iRefThis, 100.0, 1.5);
+                Fork(TextRemover);
+                PlayAnimWait(aDenyAccess04);
+            }
+            case 4:
+            {
+                iWarning++;
+                Dialog.ShowText3D("/C6-2/Guards/First_Floor/Refused_Admission/6", iRefThis, 100.0, 1.5);
+                Fork(TextRemover);
+                DrawWeapon();
+                PlayAnimWait(aDenyAccess04);
+            }
+            case 5:
+            {
+                NewTarget(iRefHitman);
+                SwitchState(AttackTarget);
+                FinishGoal();
+            }
+        }
+        bDone = 0;
+        while (!bDone)
+        {
+            PlayAnimWait(aStandRelaxedMan);
+            bDone = Bool(!Dialog.IsShowingText());
+        }
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            CheckInsideEnter:
+            {
+                sEnteredZone = ev.Name;
+                sVisitorSuit = LevelControl.getSuitName(iRefHitman);
+                if (sEnteredZone.contains("Restricted") && !IsPatient(sVisitorSuit))
+                {
+                    Dialog.RemoveText();
+                    NewTarget(iRefHitman);
+                    SwitchState(AttackTarget);
+                    FinishGoal();
+                }
+            }
+            CheckInsideLeave:
+            {
+                sLeftZone = ev.Name;
+                if (!iAlertMode && sLeftZone.contains("Warning"))
+                {
+                    LookAt(rNoTarget);
+                    Dialog.RemoveText();
+                    FinishGoal();
+                }
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckInsideEnter:
+        {
+            sHitmanSuit = LevelControl.getSuitName(iRefHitman);
+            sZone = ev.Name;
+            if (eagerAnd(bHitmanVisible && sZone.contains("Warning"), !bRestricted))
+            {
+                if (eagerAnd(IsPatient(sHitmanSuit), !bAdmitted) && iSayAdmit)
+                    PushGoalNow(550, 3, rNoTarget);
+            }
+            else if (eagerAnd(bHitmanVisible && sZone.contains("Restricted"), !AcceptSuit(sHitmanSuit)))
+            {
+                bRestricted = 1;
+                NewTarget(iRefHitman);
+                SwitchState(AttackTarget);
+            }
+            else if (Bool(sZone.contains("Restricted")))
+                bRestricted = 1;
+        }
+        CheckInsideLeave:
+        {
+            sZone = ev.Name;
+            if (Bool(sZone.contains("Restricted")))
+                bRestricted = 0;
+        }
+        GoSmoke: { PushGoalNow(305, 5, rNoTarget); }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

@@ -1,0 +1,220 @@
+InEvent TurnOn {}
+InEvent TurnOff {}
+InEvent GeneratorDestroyed { SceneRef rPanel; }
+InEvent GeneratorPanelDestroyed { SceneRef rPanel; }
+InEvent HITMAN_DEAD {}
+
+Script Generator extends PlaceableObject
+{
+    NativeImport
+    {
+        SceneRef m_rOnButton;
+        SceneRef m_rOffButton;
+        ConditionList_If m_Alarms;
+        int m_UnitNumber;
+        SceneRef m_rGeneratorGuard;
+        List_If m_SoundStartList;
+        List_If m_SoundStopList;
+    }
+
+    Geom_If Geom;
+    Scene_If Scene;
+    Engine_If Engine;
+    Dialog_If Dialog;
+    GUI_if GUI;
+    LevelControl_if LevelControl;
+    bool bFirstShutdown;
+    SceneRef rHitman;
+    bool bAlive;
+    int iIndex;
+    SceneRef rAlarm;
+    String sAlarmName;
+
+    constructor()
+    {
+        bAlive = 1;
+        bFirstShutdown = 1;
+        rHitman = Scene.GetSceneRef("HitmanGround");
+        SetStartState(TurnedOn);
+        Scene.setSceneBool("Unit2Disabled", 0);
+        Scene.setSceneBool("Unit3Disabled", 0);
+    }
+
+    function CommandAlarms(String sCommand)
+    {
+        iIndex = (m_Alarms.GetCount() - 1);
+        while ((iIndex >= 0)) {
+            rAlarm = m_Alarms.GetRefNr(iIndex);
+            sAlarmName = Scene.NameForObject(rAlarm);
+            Geom.SendCommand(rAlarm, sCommand);
+            iIndex--;
+        }
+    }
+
+    function WaitForText()
+    {
+        while (Bool(Dialog.IsShowingText())) {
+            Sleep(0.01);
+        }
+    }
+
+    state TurnedOn()
+    {
+        m_SoundStartList.SendCommandList("MSG_SOUNDSEGMENTSTART");
+        Scene.HideObject(m_rOffButton);
+        Scene.UnhideObject(m_rOnButton);
+        CommandAlarms("TurnOn");
+        if (m_rGeneratorGuard) {
+            Geom.SendCommand(m_rGeneratorGuard, "GeneratorOn");
+        }
+        while (1) {
+            Sleep(1000.0);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            TurnOff:
+            {
+                SwitchState(TurnedOff);
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state TurnedOff()
+    {
+        float fDuration;
+        m_SoundStartList.SendCommandList("MSG_SOUNDSEGMENTSTART");
+        m_SoundStopList.SendCommandList("MSG_SOUNDSEGMENTSTOP");
+        Scene.HideObject(m_rOnButton);
+        Scene.UnhideObject(m_rOffButton);
+        CommandAlarms("TurnOff");
+        if (m_rGeneratorGuard) {
+            Geom.SendCommand(m_rGeneratorGuard, "GeneratorOff");
+        }
+        if (bFirstShutdown) {
+            bFirstShutdown = 0;
+            switch (m_UnitNumber) {
+                case 1: {
+                    LevelControl.SendCommand("setmusicpreaction");
+                    if (bAlive) {
+                        fDuration = Dialog.ShowText("C3-2/IngameBriefing/Ingame_Unit_1/Ingame_Unit_2");
+                        WaitForText();
+                        Sleep(0.5);
+                        Dialog.RemoveText();
+                    }
+                }
+                case 2: {
+                    LevelControl.SendCommand("setmusicpreaction");
+                    Scene.setSceneBool("Unit2Disabled", 1);
+                    if (Bool(!(Scene.getSceneBool("Unit3Disabled")))) {
+                        if (bAlive) {
+                            fDuration = Dialog.ShowText("C3-2/IngameBriefing/Ingame_Unit_2/Ingame_Unit_1");
+                            WaitForText();
+                            Sleep(0.5);
+                            fDuration = Dialog.ShowText("C3-2/IngameBriefing/Ingame_Unit_2/Ingame_Unit_2");
+                            WaitForText();
+                            Sleep(0.5);
+                            Dialog.RemoveText();
+                        }
+                    }
+                }
+                case 3: {
+                    LevelControl.SendCommand("setmusiccustom");
+                    Scene.setSceneBool("Unit3Disabled", 1);
+                    if (Bool(!(Scene.getSceneBool("Unit2Disabled")))) {
+                        if (bAlive) {
+                            fDuration = Dialog.ShowText("C3-2/IngameBriefing/Ingame_Unit_1/Ingame_Unit_2");
+                            WaitForText();
+                            Sleep(0.5);
+                            Dialog.RemoveText();
+                        }
+                    }
+                }
+            }
+        }
+        GUI.DisplayInfo("C3-2a/Info/SecuritySectorDown");
+        while (1) {
+            Sleep(1000.0);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            TurnOn:
+            {
+                SwitchState(TurnedOn);
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state DestroyedGenerator()
+    {
+        SceneRef rPanel;
+        float fDuration;
+        LevelControl.SendCommand("setmusicpreaction");
+        CommandAlarms("TurnOff");
+        m_SoundStopList.SendCommandList("MSG_SOUNDSEGMENTSTOP");
+        rPanel = Geom.GetSceneRef();
+        Geom.SendCommand(rPanel, "DisableAction");
+        Scene.HideObject(m_rOnButton);
+        Scene.HideObject(m_rOffButton);
+        Sleep(3.0);
+        if (bAlive) {
+            fDuration = Dialog.ShowText("C3-2/IngameBriefing/Ingame_Unit_1/Ingame_Unit_1");
+            WaitForText();
+            Sleep(0.5);
+            fDuration = Dialog.ShowText("C3-2/IngameBriefing/Ingame_Unit_1/Ingame_Unit_2");
+            WaitForText();
+            Sleep(0.5);
+            Dialog.RemoveText();
+        }
+        GUI.DisplayInfo("C3-2a/Info/SecuritySectorDown");
+        while (1) {
+            Sleep(1000.0);
+        }
+    }
+
+    state DestroyedGeneratorPanel()
+    {
+        SceneRef rPanel;
+        CommandAlarms("TurnOff");
+        rPanel = Geom.GetSceneRef();
+        Geom.SendCommand(rPanel, "DisableAction");
+        Scene.HideObject(m_rOnButton);
+        Scene.HideObject(m_rOffButton);
+        while (1) {
+            Sleep(1000.0);
+        }
+    }
+
+    state Idle()
+    {
+        Sleep(1000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        GeneratorDestroyed:
+        {
+            SwitchState(DestroyedGenerator);
+        }
+        GeneratorPanelDestroyed:
+        {
+            SwitchState(DestroyedGeneratorPanel);
+        }
+        HITMAN_DEAD:
+        {
+            bAlive = 0;
+            Dialog.RemoveText();
+            SwitchState(Idle);
+        }
+        UnknownEvent: {}
+    }
+}

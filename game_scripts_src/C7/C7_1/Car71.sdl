@@ -1,0 +1,135 @@
+InEvent Mr17Killed, Mr17KilledCloseup, Mr17FoundDead;
+InEvent Mr17SetPosition, GuardFoundMr17;
+InEvent SlowDownTheCar, StopTheCar;
+
+Script Car71 extends GenericCar
+{
+    NativeImport
+    {
+        List_If m_rTrackList;
+    }
+
+    Geom_If Geom;
+    int iNextPath;
+    float fDestination;
+    float fSpeed, fAccel, fDecel;
+    int bResume;
+    SceneRef rPath, rSelf;
+    String sPathName;
+
+    constructor()
+    {
+        iNextPath = 0;
+        fDestination = 1.0;
+        bResume = 0;
+        SelectNextPath();
+
+        Car.InitCarPosDir(1);
+        Car.SetMoveSoundParams(-100, 1.0);
+        Car.SetRollingSoundParams(-100, 1.0);
+        Car.SetSkidPitch(-300);
+        Car.SoundEngineStart();
+        Car.StartMoveSound();
+
+        rSelf = Geom.GetSceneRef();
+        SetStartState(Drive);
+    }
+
+    function SetAcceleration(float accel, float decel)
+    {
+        fAccel = accel;
+        fDecel = decel;
+    }
+
+    function SetSpeed(float speed)
+    {
+        fSpeed = speed;
+        SetNormalSpeed();
+    }
+
+    function SlowDown()
+    {
+        Car.SetMoveParams(fSpeed / 2.0, fAccel, fDecel, fSpeed / 4.0);
+        Fork(SetNormalSpeedHelper);
+    }
+
+    function SetNormalSpeed()
+    {
+        Car.SetMoveParams(fSpeed, fAccel, fDecel, fSpeed);
+    }
+
+    function int IsReversePath()
+    {
+        sPathName = Scene.NameForObject(rPath);
+        return sPathName.contains("Reverse") != 0;
+    }
+
+    function SelectNextPath()
+    {
+        rPath = m_rTrackList.GetRefNr(iNextPath);
+        iNextPath++;
+        if (iNextPath >= m_rTrackList.GetCount())
+            iNextPath = 0;
+
+        Car.SetPath(rPath, 0.0);
+    }
+
+    function DrivePath()
+    {
+        if (IsReversePath())
+            DriveBackwardAndWait(fDestination, 1);
+        else
+            DriveForwardAndWait(fDestination, 1);
+    }
+
+    function OnPathStart(SceneRef path) {}
+
+    function OnPathEnd(SceneRef path)
+    {
+        SelectNextPath();
+    }
+
+    state Drive()
+    {
+        if (!bResume)
+            OnPathStart(rPath);
+
+        bResume = 0;
+        DrivePath();
+        OnPathEnd(rPath);
+
+        HandleEvent(InEvent ev)
+        {
+            SlowDownTheCar: { SlowDown(); }
+            StopTheCar: { SwitchAbsDerivedState(StopDriving); }
+            VehicleNear: { Geom.SendCommand(ev.rVehicle, "SlowDownTheCar"); }
+            VehicleLastCall: { Geom.SendCommand(ev.rVehicle, "StopTheCar"); }
+            VehicleHit: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state StopDriving()
+    {
+        bResume = 1;
+        Stop(100.0);
+        Sleep(10.0);
+        SetNormalSpeed();
+        SwitchState(Drive);
+
+        HandleEvent(InEvent ev)
+        {
+            VehicleNear: {}
+            VehicleLastCall: {}
+            VehicleHit: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state SetNormalSpeedHelper()
+    {
+        Sleep(10.0);
+        SetNormalSpeed();
+        Terminate();
+    }
+}

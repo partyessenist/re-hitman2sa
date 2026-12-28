@@ -1,0 +1,44 @@
+Script OmniBus extends Car71
+{
+    constructor()
+    {
+        SetAcceleration(300.0, 400.0);
+        SetSpeed(500.0);
+        Car.SetMoveSoundParams(-100, 2.5);
+        Car.SetRollingSoundParams(-10, 1.5);
+        Car.SetSkidPitch(-300);
+        Car.SetSoundScramble(-8.0, 1.5, 3);
+        fDestination = Engine.Random() * 0.3 + 0.1;
+    }
+
+    function OnPathStart(SceneRef rPath)
+    {
+        Car.SoundEngineStart();
+        Car.StartMoveSound();
+        Car.SoundAirBreak();
+        Sleep(2.0);
+
+        Car.SoundSpeedUp();
+        Sleep(0.8);
+        Car.SoundSpeedUp();
+        Sleep(0.8);
+    }
+
+    function OnPathEnd(SceneRef rPath)
+    {
+        Car.StopMoveSound();
+        Car.StopRollingSound();
+        Sleep(2.0);
+        Car.SoundAirBreak();
+
+        if (fDestination == 1.0)
+        {
+            SelectNextPath();
+            fDestination = 0.0;
+        }
+
+        fDestination += Engine.Random() * 0.3 + 0.1;
+        if (fDestination > 1.0)
+            fDestination = 1.0;
+    }
+}

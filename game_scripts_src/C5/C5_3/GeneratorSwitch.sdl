@@ -1,0 +1,124 @@
+InEvent RequestTurnOn, KilledInAction, On, Off;
+
+Script GeneratorSwitch
+{
+    NativeImport
+    {
+        ConditionList_If InsideGuardList;
+        List_If soundLoopList, soundButtonList;
+    }
+
+    Geom_If GeomObj;
+    Engine_If Engine;
+    Scene_If Scene;
+    LevelControl_if LevelControl;
+    int nGuards;
+    float fNearest;
+    SceneRef rNearestGuard;
+    int bNoGuards, bPowerOn, bTurnOnRequested, bGuardOnWay;
+    SceneRef rNone;
+    int iGuard;
+    float fDistance;
+    SceneRef rGuard;
+    String sGuardName;
+
+    constructor()
+    {
+        bNoGuards = 0;
+        bPowerOn = 1;
+        bTurnOnRequested = 0;
+        bGuardOnWay = 0;
+        nGuards = InsideGuardList.getCount();
+        SetStartState(idle);
+        soundLoopList.SendCommandList("MSG_SOUNDSEGMENTSTART");
+    }
+
+    function SendNearestGuard()
+    {
+        iGuard = 0;
+        rNearestGuard = rNone;
+        fNearest = 1000000.0;
+        while (iGuard < nGuards)
+        {
+            rGuard = InsideGuardList.getRefNr(iGuard);
+            if (!LevelControl.isDeadBody(rGuard))
+            {
+                fDistance = GeomObj.getDistanceToObject(rGuard);
+                if (fDistance < fNearest)
+                {
+                    fNearest = fDistance;
+                    rNearestGuard = rGuard;
+                }
+            }
+            iGuard++;
+        }
+
+        if (rNearestGuard != rNone)
+        {
+            GeomObj.sendScriptCommand(rNearestGuard, "turnOnGenerator");
+            sGuardName = Scene.NameForObject(rNearestGuard);
+            bGuardOnWay = 1;
+            SwitchState(idle);
+        }
+        bNoGuards = 1;
+        SwitchState(idle);
+    }
+
+    function StartGeneratorSound()
+    {
+        soundButtonList.SendCommandList("MSG_SOUNDSEGMENTSTART");
+        soundLoopList.SendCommandList("MSG_SOUNDSEGMENTSTART");
+    }
+
+    function StopGeneratorSound()
+    {
+        soundButtonList.SendCommandList("MSG_SOUNDSEGMENTSTART");
+        soundLoopList.SendCommandList("MSG_SOUNDSEGMENTSTOP");
+    }
+
+    state idle()
+    {
+        Sleep(1.0);
+        if (eagerAnd(eagerAnd(eagerAnd(!bNoGuards, !bPowerOn), bTurnOnRequested), !bGuardOnWay))
+        {
+            SwitchState(findClosestLivingGuard);
+        }
+    }
+
+    state findClosestLivingGuard()
+    {
+        SendNearestGuard();
+        SwitchState(idle);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        RequestTurnOn:
+        {
+            bGuardOnWay = 0;
+            bTurnOnRequested = 1;
+            SwitchState(findClosestLivingGuard);
+        }
+
+        KilledInAction:
+        {
+            bGuardOnWay = 0;
+        }
+
+        On:
+        {
+            bPowerOn = 1;
+            bGuardOnWay = 1;
+            bTurnOnRequested = 0;
+            StartGeneratorSound();
+        }
+
+        Off:
+        {
+            bPowerOn = 0;
+            bTurnOnRequested = 0;
+            StopGeneratorSound();
+        }
+        UnknownEvent: {}
+    }
+}

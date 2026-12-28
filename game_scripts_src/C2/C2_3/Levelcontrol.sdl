@@ -1,0 +1,307 @@
+InEvent ScriptCharacterKilled { SceneRef rCharacter; }
+InEvent ScriptCharacterHarmed { SceneRef rCharacter; }
+InEvent MagicMirrorCrash;
+InEvent AgentFree;
+InEvent BombExploded;
+InEvent CutSequence_LastFrame;
+
+Script LevelControl extends LevelControlBase
+{
+    NativeImport
+    {
+        SceneRef rSurvCams;
+        SceneRef rRingingPhoneCS;
+        SceneRef rBsmt1DeskGuard;
+        SceneRef rNoLight;
+        SceneRef rRedLight;
+        SoundRef rLampSound;
+        SceneRef rHMExitCS;
+        SceneRef r2ndBsmtGuard1;
+        SceneRef r2ndBsmtGuard2;
+        SceneRef r2ndBsmtGuard3;
+        SceneRef r2ndBsmtGuard4;
+        SceneRef rAgentSmithUniform;
+        SceneRef rBombRemote;
+        SceneRef rRemoteControl;
+        SceneRef rColiLortExit;
+        ConditionList_If BasementGuards;
+    }
+
+    SceneRef rCharacter, rHitmanGround, rNoTarget, rController;
+    bool bPhoneDone, bMirrorBroken, bAgentFree, bAgentDead, bOfficerDead;
+    bool bBombObjective, bBonusSave, bFoundBomb, bFoundRemote;
+    SceneRef rHeldBomb;
+    String sZoneName, sParentName;
+
+    constructor()
+    {
+        bPhoneDone = 0;
+        bMirrorBroken = 0;
+        bAgentFree = 0;
+        bAgentDead = 0;
+        bOfficerDead = 0;
+        bBombObjective = 0;
+        bBonusSave = 0;
+        bFoundBomb = 0;
+        bFoundRemote = 0;
+        SetLocaleFolder("C2-3");
+        SetObjective(1, "C2-3/Laptop/1");
+        SetObjective(2, "C2-3/Laptop/2");
+        SetObjective(3, "C2-3/Laptop/3");
+        if (rSurvCams == rNoTarget)
+        {
+        }
+        rHitmanGround = Scene.GetSceneRef("HitmanGround");
+        rController = Geom.GetSceneRef();
+        Scene.makeActive(rNoLight);
+        Scene.makeInActive(rRedLight);
+        ChangeMode(0);
+        SetStartState(RunLevel);
+    }
+
+    function AwardBonusSave()
+    {
+        LevelControl.AddSaveGame();
+        Fork(ThreadShowBonusInfo);
+    }
+
+    function RestoreAmbient()
+    {
+        ResetEntry();
+        bPlaying = 0;
+        iCurrentWave = 0;
+        bAllowFade = 1;
+        ChangeMode(iAmbientMode);
+    }
+
+    function int HasBombRemote()
+    {
+        rHeldBomb = Item.GetRef(rHitmanGround, "BombRemoteSmall");
+        if (rHeldBomb)
+            return 1;
+        else
+            return 0;
+    }
+
+    state ThreadShowBonusInfo()
+    {
+        Sleep(2.0);
+        GUI.displayInfo("AllLevels/Info/BonusSave");
+        Terminate();
+    }
+
+    state Thread_FlashLamp()
+    {
+        int flashes;
+        flashes = 10;
+        while (flashes)
+        {
+            Sound.Play3DSound(rLampSound, rRedLight);
+            Scene.makeInActive(rNoLight);
+            Scene.makeActive(rRedLight);
+            Sleep(1.0);
+            Scene.makeActive(rNoLight);
+            Scene.makeInActive(rRedLight);
+            Sleep(1.0);
+            flashes--;
+        }
+        Terminate();
+    }
+
+    state AlarmGuards()
+    {
+        int index, count;
+        SceneRef guard;
+        index = 0;
+        count = BasementGuards.GetCount();
+        while (index < count)
+        {
+            guard = BasementGuards.GetRefNr(index);
+            Geom.SendScriptCommand_r(guard, "CheckExitPoint", rCharacter);
+            index++;
+        }
+        SwitchState(RunLevel);
+    }
+
+    state RunLevel()
+    {
+        SceneRef bombOwner, remoteOwner;
+        while (!bBombObjective)
+        {
+            bombOwner = Item.GetOwner(rBombRemote);
+            if (bombOwner == rHitmanGround)
+                bFoundBomb = 1;
+            remoteOwner = Item.GetOwner(rRemoteControl);
+            if (remoteOwner == rHitmanGround)
+                bFoundRemote = 1;
+            if (eagerAnd(bFoundBomb, bFoundRemote))
+            {
+                bBombObjective = 1;
+                CompleteObjective(1);
+            }
+            Sleep(1.0);
+        }
+        Sleep(1000.0);
+    }
+
+    state MissionFailed()
+    {
+        GUI.displayInfo("C2-3/Info/AgentDied");
+        Sleep(10.0);
+        LevelControl.MissionFailed();
+        while (1)
+            Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    state PlayRingingPhoneCS()
+    {
+        Geom.sendCommand_r(rRingingPhoneCS, "CutSequence_start", rController);
+        Scene.makeActive(rRedLight);
+        WaitForEvent(Cutsequence_End);
+        bPhoneDone = 1;
+        Scene.makeInActive(rRedLight);
+        Geom.SendScriptCommand(rBsmt1DeskGuard, "RingingPhoneCSEnded");
+        SwitchState(RunLevel);
+    }
+
+    state PrePlayHMExitCS()
+    {
+        while (LevelControl.IsMapMode())
+            Sleep(0.2);
+        SwitchState(PlayHMExitCS);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    state PlayHMExitCS()
+    {
+        bool bLastFrame;
+        Scene.makeInActive(rColiLortExit);
+        Scene.makeInActive(rAgentSmithUniform);
+        Geom.sendCommand_r(rHMExitCS, "CutSequence_start", rController);
+        QueueStop();
+        bLastFrame = 0;
+        WaitForCondition(bLastFrame);
+        LevelControl.MissionCompleted();
+        SwitchState(RunLevel);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_LastFrame: { bLastFrame = 1; }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckInsideEnter:
+        {
+            sZoneName = ev.Name;
+            if (Bool(sZoneName.contains("ExitBox")))
+            {
+                if (eagerAnd(eagerAnd(eagerAnd(!bAgentDead, bAgentFree), bOfficerDead), bBombObjective))
+                {
+                    if (LevelControl.IsMapMode())
+                        SwitchState(PrePlayHMExitCS);
+                    else
+                        SwitchState(PlayHMExitCS);
+                }
+            }
+            else if (eagerAnd(sZoneName.contains("RingingPhone") &&
+                     eagerOr(bMirrorBroken, eagerAnd(bAgentFree, !bAgentDead)), !bPhoneDone))
+            {
+                SwitchState(PlayRingingPhoneCS);
+            }
+            else if (sZoneName.contains("Bombrange") && HasBombRemote())
+            {
+                GUI.displayInfo("C2-3/Info/BombrangeIn");
+            }
+            else if (sZoneName.contains("BonusSave1") && !bBonusSave)
+            {
+                bBonusSave = 1;
+                LevelControl.AddSaveGame();
+                GUI.displayInfo("AllLevels/Info/BonusSave");
+            }
+        }
+        CheckInsideLeave:
+        {
+            sZoneName = ev.Name;
+            if (sZoneName.contains("Bombrange") && HasBombRemote())
+                GUI.displayInfo("C2-3/Info/BombrangeOut");
+        }
+        AgentFree:
+        {
+            CompleteObjective(3);
+            bAgentFree = 1;
+            AwardBonusSave();
+        }
+        MagicMirrorCrash:
+        {
+            bMirrorBroken = 1;
+            Geom.SendScriptCommand(r2ndBsmtGuard1, "HelpOfficer");
+            Geom.SendScriptCommand(r2ndBsmtGuard2, "HelpOfficer");
+            Geom.SendScriptCommand(r2ndBsmtGuard3, "HelpOfficer");
+            Geom.SendScriptCommand(r2ndBsmtGuard4, "HelpOfficer");
+        }
+        ScriptCharacterKilled:
+        {
+            rCharacter = ev.rCharacter;
+            sParentName = Scene.NameForParentObject(rCharacter);
+            if (Bool(sParentName.contains("KGBOfficer_03")))
+            {
+                bInterruptible = 1;
+                SetEntry(0, iCustomMode, iAction2, 0, 0, 1.0, 60.0, 2.0);
+                ChangeMode(iCustomMode);
+                UseEntryInterrupt(0);
+                CompleteObjective(2);
+                bOfficerDead = 1;
+            }
+            if (Bool(sParentName.contains("AgentSmith")))
+            {
+                bAgentDead = 1;
+                SwitchState(MissionFailed);
+            }
+            if (Bool(sParentName.contains("Desk")))
+                bPhoneDone = 1;
+            Geom.SendScriptCommand_r(rSurvCams, "CharacterKilled", rCharacter);
+        }
+        ScriptCharacterHarmed:
+        {
+            rCharacter = ev.rCharacter;
+            Geom.SendScriptCommand_r(rSurvCams, "CharacterHarmed", rCharacter);
+        }
+        BombExploded:
+        {
+            bInterruptible = 1;
+            ChangeMode(iPreActionMode);
+            UseEntryInterrupt(0);
+            Geom.SendCommand(rController, "C23_REMOVEWALL");
+            SwitchState(AlarmGuards);
+        }
+        MSG_SOUNDNOTIFYSTOPPED:
+        {
+            if (iMode != iActionMode)
+            {
+                if (eagerOr(eagerOr(ev.Sound == iAmbient1, ev.Sound == iRussiaAction), ev.Sound == iAction2))
+                {
+                    if (iCurrentWave != iRussiaAction)
+                        UseEntryInterrupt(1);
+                    RestoreAmbient();
+                }
+                else
+                    InheritedHandler();
+            }
+            else if (ev.Sound == iRussiaAction)
+                UseEntryInterrupt(1);
+        }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

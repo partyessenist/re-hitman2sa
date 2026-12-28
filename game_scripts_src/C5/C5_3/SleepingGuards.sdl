@@ -1,0 +1,123 @@
+Script SleepingGuards extends InsideGuard
+{
+    NativeImport
+    {
+        SceneRef rGuardPos;
+    }
+
+    int aSleeping, aTurnInSleep, aWakeUp;
+    SceneRef rAlarmPoint;
+
+    constructor()
+    {
+        aSleeping = TrackLinkObj.getAnimHandle("Sleeping");
+        aTurnInSleep = TrackLinkObj.getAnimHandle("Sleeping_Turn");
+        aWakeUp = TrackLinkObj.getAnimHandle("Wakes_up");
+        TrackLinkObj.shootIntoGround(0);
+        PushGoal(10000000, 1, rNoTarget);
+        SetStartState(sleeping);
+        ClearGoals();
+    }
+
+    function OnEndStandDown()
+    {
+        WalkToRefLocationWait(rGuardPos);
+        bSentry = 1;
+        SwitchState(Guard);
+    }
+
+    state normal()
+    {
+        OnEndStandDown();
+    }
+
+    state sleeping()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.9: { PlayAnimWait(aSleeping); }
+            upto 1.0: { PlayAnimWait(aTurnInSleep); }
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            AlarmActivated:
+            {
+                bAlarmActivated = 1;
+                rAlarmPoint = ev.rGuardPoint;
+                SwitchState(wakeup);
+            }
+            Msg_Sound_Shot:
+            {
+                if (ev.PosY < -200.0)
+                    SwitchState(wakeup);
+            }
+            Msg_Sound_Pain: { SwitchState(wakeup); }
+            Msg_Sound_Impact: { SwitchState(wakeup); }
+            Msg_Sound_Die: { SwitchState(wakeup); }
+            Msg_Sound_Strangulated:
+            {
+                if (Engine.random() < 0.25)
+                    SwitchState(wakeup);
+            }
+            Msg_Sound_SilentShot:
+            {
+                if (Engine.random() < 0.25)
+                    SwitchState(wakeup);
+            }
+            Msg_Sound_FootStep:
+            {
+                if (eagerAnd(ev.rSource == iRefHitman, LevelControl.isSneaking(iRefHitman) < 0.6))
+                    SwitchState(wakeup);
+            }
+            HM2_ProjectileHit: { Die(); }
+            LNKANIMEND: { ParentHandler(); }
+            UnknownEvent: {}
+        }
+    }
+
+    state wakeup()
+    {
+        PlayAnimWait(aWakeUp);
+        TrackLinkObj.shootIntoGround(1);
+        TrackLinkObj.ShootIntoGroundForced();
+        SwitchState(wakeup2);
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible: { bHitmanVisible = 1; }
+            LNKANIMEND: { ParentHandler(); }
+            UnknownEvent: {}
+        }
+    }
+
+    state wakeup2()
+    {
+        PlayAnim(aStandAlert);
+        DrawWeapon();
+        if (bHitmanVisible)
+            ValidateAttack(iRefHitman);
+        ClearGoals();
+        SwitchState(runToGuardPoint);
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible: { bHitmanVisible = 1; }
+            LNKANIMEND: { ParentHandler(); }
+            UnknownEvent: {}
+        }
+    }
+
+    state runToGuardPoint()
+    {
+        Actor.setStopDistance(4.0);
+        RunAndAttack(rAlarmPoint);
+        AlertLookout();
+        OnEndStandDown();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

@@ -1,0 +1,52 @@
+Script GenericVehicle extends GenericMoveOnSpline
+{
+    Vehicle_If Vehicle;
+
+    constructor() {}
+
+    function HideVehicle()
+    {
+        Vehicle.Hide(1);
+        SwitchAbsDerivedState(Dead);
+    }
+
+    function DriveForward(float position, int flag)
+    {
+        Vehicle.DriveFwdToSplineVal(position, flag);
+    }
+
+    function DriveBackward(float position, int flag)
+    {
+        Vehicle.DriveBkwToSplineVal(position, flag);
+    }
+
+    function DriveForwardAndWait(float position, int flag)
+    {
+        Vehicle.DriveFwdToSplineVal(position, flag);
+        bReachedDest = 0;
+        WaitForCondition(bReachedDest);
+    }
+
+    function DriveBackwardAndWait(float position, int flag)
+    {
+        Vehicle.DriveBkwToSplineVal(position, flag);
+        bReachedDest = 0;
+        WaitForCondition(bReachedDest);
+    }
+
+    state Dead()
+    {
+        Sleep(10000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        SE_RocketHit: { HideVehicle(); }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

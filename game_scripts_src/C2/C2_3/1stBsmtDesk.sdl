@@ -1,0 +1,268 @@
+InEvent RingingPhoneCSEnded {}
+InEvent WarningZoneEnter {}
+InEvent WarningZoneLeave {}
+InEvent RestrictedZoneEnter {}
+InEvent RestrictedZoneLeave {}
+
+Script _1stBsmtDesk extends Guard23
+{
+    NativeImport
+    {
+        SceneRef rChair;
+    }
+
+    int aBored, aSitRelaxed, aWatch, aRise;
+    int aSitDown, aSalute, aImpatient, aPickupPhone;
+    bool bCallEnded, bInWarningZone, bRestricted, bSeated;
+    int iWarnings;
+    String sSuitSeen;
+
+    constructor()
+    {
+        aBored = TrackLinkObj.getAnimHandle("UB_Sit_on_chair_Bored");
+        aSitRelaxed = TrackLinkObj.getAnimHandle("Sit_Relaxed");
+        aWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        aRise = TrackLinkObj.getAnimHandle("C2_3_Raise");
+        aSitDown = TrackLinkObj.getAnimHandle("Sit_On_Chair_Right");
+        aSalute = TrackLinkObj.getAnimHandle("C2_3_Salute");
+        aImpatient = TrackLinkObj.getAnimHandle("UB_Sit_on_chair_Impatient");
+        aPickupPhone = TrackLinkObj.getAnimHandle("C2_3_Pickup_Phone");
+        bCallEnded = 0;
+        bInWarningZone = 0;
+        bRestricted = 0;
+        bSeated = 0;
+        iWarnings = 0;
+        Scene.CopyObjectPosDir(iRefThis, rChair);
+        SetStartState(StartUp);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit.contains("Officer") || sSuit.contains("Soldier"))
+        {
+            fXenophobia = 0.0;
+            fTrespassAnnoyance = 0.0;
+            fSuitFamiliarity = 1.0;
+            fRecognitionRadius = Float(iValue320);
+            fRunAnnoyance = 0.5;
+            fProximityAnnoyance = 0.5;
+            return 1;
+        }
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function BeforeDenyAccess(int iVariant)
+    {
+        switch (iVariant)
+        {
+            case 0:
+            {
+                Dialog.OneLiner("/C2-3/Guards/Guardsaggresive4", iRefThis, 100.0, 2.5);
+                break;
+            }
+            case 1:
+            {
+                Dialog.OneLiner("/C2-3/Guards/Guardsaggresive5", iRefThis, 100.0, 2.5);
+                break;
+            }
+            case 2:
+            {
+                Dialog.OneLiner("/C2-3/Guards/Guardsaggresive6", iRefThis, 100.0, 2.5);
+                break;
+            }
+            case 3:
+            {
+                Dialog.OneLiner("/C2-3/Guards/Guardsaggresive7", iRefThis, 100.0, 2.5);
+                break;
+            }
+        }
+    }
+
+    function int IsOfficer(String sSuit)
+    {
+        if (Bool(sSuit.contains("Officer")))
+            return 1;
+        else
+            return 0;
+    }
+
+    function SitAtDesk()
+    {
+        PlayAnimWait(aSitRelaxed);
+        PlayAnimWait(aSitRelaxed);
+        PlayAnimWait(aSitRelaxed);
+        PlayAnimWait(aSitRelaxed);
+        PlayAnimWait(aYawn);
+        PlayAnimWait(aWatch);
+    }
+
+    function RiseFromDesk()
+    {
+        PlayAnimWait(aRise);
+        bSeated = 0;
+        Scene.CopyObjectPosDir(iRefThis, rChair);
+        Actor.shootIntoGround(1);
+    }
+
+    function SitDown()
+    {
+        Scene.CopyObjectPosDir(iRefThis, rChair);
+        Actor.shootIntoGround(0);
+        PlayAnimWait(aSitDown);
+        bSeated = 1;
+    }
+
+    function Salute()
+    {
+        Actor.FaceObject(iRefHitman);
+        if (bSeated)
+        {
+            RiseFromDesk();
+            PlayAnimWait(aSalute);
+            SitDown();
+        }
+        else
+            PlayAnimWait(aSalute);
+    }
+
+    function AttackIntruder()
+    {
+        bSeated = 0;
+        TrackLinkObj.EraseGoal(12);
+        TrackLinkObj.EraseGoal(13);
+        TrackLinkObj.EraseGoal(14);
+        NewTarget(iRefHitman);
+        SwitchState(AttackTarget);
+    }
+
+    function HandleDeskGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 10: { SwitchState(GoSitOnChair); }
+            case 11: { SwitchState(SitIdle); }
+            case 12: { SwitchState(CheckoutHitman); }
+            case 13: { SwitchState(GreetHitman); }
+            case 14: { SwitchState(WarnHitman); }
+            default: { HandlePagerGoal(iGoal, rTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        HandleDeskGoal(iGoal, rTarget);
+    }
+
+    state StartUp()
+    {
+        PushGoal(110, 10, rNoTarget);
+        ProcessGoal();
+    }
+
+    state Guard()
+    {
+        PopGoal();
+        SwitchState(StartUp);
+    }
+
+    state GoSitOnChair()
+    {
+        WalkToRefLocationWait(rChair);
+        SitDown();
+        SwitchState(SitIdle);
+    }
+
+    state SitIdle()
+    {
+        SitAtDesk();
+    }
+
+    state CheckoutHitman()
+    {
+        LookAt(iRefHitman);
+        PlayAnimWait(aImpatient);
+        PlayAnimWait(aImpatient);
+        PlayAnimWait(aImpatient);
+        if (eagerOr(bInWarningZone, bRestricted))
+        {
+            Dialog.OneLiner("/C2-3/guards/Guardsaggressive12", iRefThis, 100.0, 2.5);
+            PlayAnimWait(aPickupPhone);
+            if (bSeated)
+                RiseFromDesk();
+            PopGoal();
+            NewTarget(iRefHitman);
+            SwitchState(AttackTarget);
+        }
+        else
+            FinishGoal();
+    }
+
+    state GreetHitman()
+    {
+        Salute();
+        FinishGoal();
+    }
+
+    state WarnHitman()
+    {
+        LookAt(iRefHitman);
+        if (iWarnings < 4)
+        {
+            DenyAccess(iRefHitman, iWarnings);
+            iWarnings++;
+            PopGoal();
+            PushGoalNow(110, 10, rNoTarget);
+        }
+        PopGoal();
+        NewTarget(iRefHitman);
+        SwitchState(AttackTarget);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        RingingPhoneCSEnded: { bCallEnded = 1; }
+        WarningZoneEnter:
+        {
+            bInWarningZone = 1;
+            sSuitSeen = LevelControl.getSuitName(iRefHitman);
+            if (bRestricted)
+            {
+                if (!IsOfficer(sSuitSeen))
+                    AttackIntruder();
+                else if (bCallEnded)
+                    PushGoalNow(500, 12, rNoTarget);
+                else
+                    PushGoalNow(500, 13, rNoTarget);
+            }
+            else
+            {
+                if (eagerAnd(!IsOfficer(sSuitSeen), AcceptSuit(sSuitSeen)))
+                    PushGoalNow(500, 14, rNoTarget);
+                else if (IsOfficer(sSuitSeen))
+                    PushGoalNow(500, 13, rNoTarget);
+                else if (eagerOr(!IsOfficer(sSuitSeen), !AcceptSuit(sSuitSeen)))
+                    AttackIntruder();
+            }
+        }
+        WarningZoneLeave: { bInWarningZone = 0; }
+        RestrictedZoneEnter:
+        {
+            bRestricted = 1;
+            sSuitSeen = LevelControl.getSuitName(iRefHitman);
+            if (!IsOfficer(sSuitSeen))
+                AttackIntruder();
+        }
+        RestrictedZoneLeave: { bRestricted = 0; }
+        Thread_ActingStrange: {}
+        Msg_Sound_FootStep: {}
+        Thread_TurnAround: {}
+        Thread_TooClose: {}
+        Thread_ExamineHitman: {}
+        Thread_Angry: {}
+        Thread_Protective: {}
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

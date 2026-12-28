@@ -1,0 +1,86 @@
+InEvent tortureVictimEscaped {}
+
+Script TortureGuard extends InsideGuard
+{
+    NativeImport
+    {
+        SceneRef rVictim;
+        SceneRef rVictimPos;
+    }
+
+    int aSmile, aBeat;
+    bool bBeating, bEscaped, bEscapeChecked;
+
+    constructor()
+    {
+        aSmile = TrackLinkObj.getAnimHandle("UB_Smile");
+        aBeat = TrackLinkObj.getAnimHandle("Soldier_Beat");
+        bBeating = 0;
+        bEscaped = 0;
+        bEscapeChecked = 0;
+        SetStartState(guard);
+    }
+
+    function TurnAndPause()
+    {
+        PlayAnimWait(aTurn90Left);
+        PlayAnimWait(aTurn180Slow);
+        switchDist (Engine.random())
+        {
+            upto 0.25: { PlayAnimWait(aYawn); }
+            upto 0.5:  { PlayAnimWait(aGrumble); }
+            upto 0.75: { PlayAnimWait(aLookAround); }
+            upto 1.0:  { PlayAnimWait(aScratchHead); }
+        }
+    }
+
+    function OnDeathExtra()
+    {
+        if (bBeating)
+            TrackLinkObj.sendScriptCommand(rVictim, "Donebeating");
+        TrackLinkObj.sendScriptCommand(rVictim, "GuardDead");
+    }
+
+    state guard()
+    {
+        float fUntil;
+
+        fUntil = Engine.getTime() + Engine.random() * 60.0 + 20.0;
+        WalkToRefLocationWait(GuardPoint);
+        while (Engine.getTime() < fUntil)
+            TurnAndPause();
+        if (eagerOr(!bEscaped, !bEscapeChecked))
+            SwitchState(torture);
+    }
+
+    state torture()
+    {
+        float fUntil;
+
+        fUntil = Engine.getTime() + Engine.random() * 20.0 + 20.0;
+        WalkToRefLocationWait(rVictimPos);
+        if (!bEscaped)
+        {
+            LookAt(rVictim);
+            PlayAnim(aSmile);
+            bBeating = 1;
+            while (Engine.getTime() < fUntil)
+            {
+                TrackLinkObj.sendScriptCommand(rVictim, "beating");
+                PlayAnimWait(aBeat);
+            }
+            TrackLinkObj.sendScriptCommand(rVictim, "Donebeating");
+            bBeating = 0;
+            SwitchState(guard);
+        }
+        else
+            bEscapeChecked = 1;
+        SwitchState(triggerAlarm);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        tortureVictimEscaped: { bEscaped = 1; }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

@@ -1,0 +1,476 @@
+InEvent TalkToMe { SceneRef rSpeaker; }
+InEvent IgnoreMe { SceneRef rSpeaker; }
+InEvent CAM_ENTERCAMERA {}
+InEvent CAM_LEAVECAMERA {}
+InEvent YouAreTarget {}
+InEvent timeisup {}
+InEvent CheckInsideEnter_01 {}
+InEvent CheckInsideLeave_01 {}
+
+Script Officer extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef GuardPoint;
+        int iOfficerNr;
+        ConditionList_If WalkAboutPoints;
+        SceneRef StandUpPoint, SecondMeetingPoint;
+        ConditionList_If SecondWalkAboutPoints;
+        SceneRef rBuildingBox;
+    }
+
+    int aSitLeft, aSitRight, aRiseLeft, aRiseRight;
+    int a4Smoke, a4Aske, a4Sit;
+    int a4SideStop, a4SideLoop, a4SideStart;
+    int a4AcrossStop, a4AcrossLoop, a4AcrossStart;
+    int a3Smoke, a3Aske, a3Drink, a3Sit;
+    int a3SideStop, a3SideLoop, a3SideStart;
+    int a3AcrossStop, a3AcrossLoop, a3AcrossStart;
+    int a1Sit, a1Drink;
+    int a1SideStop, a1SideLoop, a1SideStart;
+    int a1AcrossStop, a1AcrossLoop, a1AcrossStart;
+    int aSeated, aDrink, aAsh, aSmoke;
+    int aAcrossStart, aAcrossLoop, aAcrossStop;
+    int aSideStart, aSideLoop, aSideStop;
+    Position tCurrentPos;
+    SceneRef rAcross, rSide, rGlass, rCigar;
+    bool bTalking, bSeated, bOnCamera, bStartRadio, bSecondMeeting;
+    bool bCheckAim, bInMeetingRoom, bInOtherRoom, bAlreadyStanding;
+    bool bInRoom;
+
+    constructor()
+    {
+        aSitLeft = TrackLinkObj.getAnimHandle("Sit_On_Chair_Left");
+        aSitRight = TrackLinkObj.getAnimHandle("Sit_On_Chair_Right");
+        aRiseLeft = TrackLinkObj.getAnimHandle("Get_Up_Chair_Left");
+        aRiseRight = TrackLinkObj.getAnimHandle("Get_Up_Chair_Right");
+        a4Smoke = TrackLinkObj.getAnimHandle("Officer04_Smoke");
+        a4Aske = TrackLinkObj.getAnimHandle("Officer04_Aske");
+        a4Sit = TrackLinkObj.getAnimHandle("Officer04_Sit_Realxed");
+        a4SideStop = TrackLinkObj.getAnimHandle("Officer04_Talk_Side_stop");
+        a4SideLoop = TrackLinkObj.getAnimHandle("Officer04_Talk_Side_loop");
+        a4SideStart = TrackLinkObj.getAnimHandle("Officer04_Talk_Side_start");
+        a4AcrossStop = TrackLinkObj.getAnimHandle("Officer04_Talk_Across_stop");
+        a4AcrossLoop = TrackLinkObj.getAnimHandle("Officer04_Talk_Across_loop");
+        a4AcrossStart = TrackLinkObj.getAnimHandle("Officer04_Talk_Across_start");
+        a3Smoke = TrackLinkObj.getAnimHandle("Officer03_Smoke");
+        a3Aske = TrackLinkObj.getAnimHandle("Officer03_Aske");
+        a3Drink = TrackLinkObj.getAnimHandle("Officer03_Drink");
+        a3Sit = TrackLinkObj.getAnimHandle("Officer03_Sit_Relaxed");
+        a3SideStop = TrackLinkObj.getAnimHandle("Officer03_Talk_Side_stop");
+        a3SideLoop = TrackLinkObj.getAnimHandle("Officer03_Talk_Side_loop");
+        a3SideStart = TrackLinkObj.getAnimHandle("Officer03_Talk_Side_start");
+        a3AcrossStop = TrackLinkObj.getAnimHandle("Officer03_Talk_Across_stop");
+        a3AcrossLoop = TrackLinkObj.getAnimHandle("Officer03_Talk_Across_loop");
+        a3AcrossStart = TrackLinkObj.getAnimHandle("Officer03_Talk_Across_start");
+        a1Sit = TrackLinkObj.getAnimHandle("Officer01_Sit_Relax");
+        a1Drink = TrackLinkObj.getAnimHandle("Officer01_Drink");
+        a1SideStop = TrackLinkObj.getAnimHandle("Officer01_Talk_Side_stop");
+        a1SideLoop = TrackLinkObj.getAnimHandle("Officer01_Talk_Side_loop");
+        a1SideStart = TrackLinkObj.getAnimHandle("Officer01_Talk_Side_start");
+        a1AcrossStop = TrackLinkObj.getAnimHandle("Officer01_Talk_Across_stop");
+        a1AcrossLoop = TrackLinkObj.getAnimHandle("Officer01_Talk_Across_loop");
+        a1AcrossStart = TrackLinkObj.getAnimHandle("Officer01_Talk_Across_start");
+        bTalking = 0;
+        bSeated = 1;
+        bOnCamera = 0;
+        bStartRadio = 1;
+        bSecondMeeting = 0;
+        bCheckAim = 0;
+        bInMeetingRoom = 0;
+        bInOtherRoom = 0;
+        bAlreadyStanding = 0;
+        TrackLinkObj.shootIntoGround(0);
+        Scene.CopyObjectPosDir(iRefThis, GuardPoint);
+        Fork(monitorHitman);
+    }
+
+    function TakeSeat()
+    {
+        if (!bSeated)
+        {
+            WalkToRefLocationWait(StandUpPoint);
+            TrackLinkObj.shootIntoGround(0);
+            Scene.CopyObjectPosDir(iRefThis, GuardPoint);
+            if (eagerOr(iOfficerNr == 2, iOfficerNr == 3))
+                PlayAnimWait(aSitLeft);
+            else
+                PlayAnimWait(aSitRight);
+            bSeated = 1;
+        }
+    }
+
+    function StandUp()
+    {
+        if (bSeated)
+        {
+            if (eagerOr(iOfficerNr == 2, iOfficerNr == 3))
+                PlayAnimWait(aRiseLeft);
+            else
+                PlayAnimWait(aRiseRight);
+            Scene.CopyObjectPosDir(iRefThis, StandUpPoint);
+            bSeated = 0;
+            TrackLinkObj.shootIntoGround(0);
+        }
+    }
+
+    function CheckScope()
+    {
+        if (bOnCamera)
+        {
+            if (bStartRadio)
+            {
+                if (LevelControl.IsScopeMode())
+                {
+                    LevelControl.SendCommand("StartRadio");
+                    bStartRadio = 0;
+                }
+            }
+        }
+    }
+
+    function MeetingIdle()
+    {
+        TakeSeat();
+        CheckScope();
+        switchDist (Engine.random())
+        {
+            upto 0.25:
+            {
+                PlayAnimLoop(aSeated);
+                Sleep(Engine.random() * 5.0);
+            }
+            upto 0.5:
+            {
+                if (rGlass)
+                {
+                    PlayAnim(aDrink);
+                    Sleep(0.2);
+                    if (rCigar)
+                        Item.DetachRHand(iRefThis, rCigar);
+                    Item.SetOwner(iRefThis, rGlass);
+                    Item.AttachRHand(iRefThis, rGlass);
+                    WaitForLastAnim();
+                    Item.DetachRHand(iRefThis, rGlass);
+                    if (rCigar)
+                    {
+                        Item.SetOwner(iRefThis, rCigar);
+                        Item.AttachRHand(iRefThis, rCigar);
+                    }
+                }
+                else
+                    PlayAnimWait(aDrink);
+            }
+            upto 0.75: { PlayAnimWait(aAsh); }
+            upto 1.0:
+            {
+                if (eagerOr(aSmoke == a3Smoke, aSmoke == a4Smoke))
+                {
+                    EnableBreathing(1);
+                    PlayAnimWait(aSmoke);
+                }
+                else
+                    PlayAnimWait(aSmoke);
+            }
+        }
+    }
+
+    function BeforeSpeaking() {}
+
+    function StartAcross()
+    {
+        TakeSeat();
+        BeforeSpeaking();
+        if (!bTalking)
+            PlayAnimWait(aAcrossStart);
+        bTalking = 1;
+    }
+
+    function TalkAcrossTable(float fDuration)
+    {
+        TakeSeat();
+        PlayAnimLoop(aAcrossLoop);
+        if (fDuration > 0.0)
+            Sleep(fDuration);
+    }
+
+    function EndAcross()
+    {
+        TakeSeat();
+        BeforeSpeaking();
+        PlayAnimWait(aAcrossStop);
+        bTalking = 0;
+    }
+
+    function StartSide()
+    {
+        TakeSeat();
+        BeforeSpeaking();
+        if (!bTalking)
+            PlayAnimWait(aSideStart);
+        bTalking = 1;
+    }
+
+    function TalkToSide(float fDuration)
+    {
+        TakeSeat();
+        BeforeSpeaking();
+        PlayAnimLoop(aSideLoop);
+        if (fDuration > 0.0)
+            Sleep(fDuration);
+    }
+
+    function EndSide()
+    {
+        TakeSeat();
+        PlayAnimWait(aSideStop);
+        bTalking = 0;
+    }
+
+    function OnRunToHelpLocation()
+    {
+        MessageHook("setting second meeting");
+        bSecondMeeting = 1;
+        bSeated = 0;
+        bAlreadyStanding = 1;
+    }
+
+    function OnRunToSafeLocation()
+    {
+        MessageHook("setting second meeting");
+        bSecondMeeting = 1;
+        bSeated = 0;
+        bAlreadyStanding = 1;
+    }
+
+    state monitorHitman()
+    {
+        while (bCheckAim)
+        {
+            if (eagerAnd(LevelControl.IsScopeMode(), bHitmanVisible))
+            {
+                bCheckAim = 0;
+                TrackLinkObj.SendCommand(iRefThis, "hitmanAiming");
+            }
+            Sleep(0.5);
+        }
+        Sleep(1.0);
+    }
+
+    state normal()
+    {
+        if (!bSecondMeeting)
+        {
+            WalkToRefLocationWait(GuardPoint);
+            TrackLinkObj.shootIntoGround(0);
+            Scene.CopyObjectPosDir(iRefThis, GuardPoint);
+            SwitchAbsDerivedState(startMeeting);
+        }
+        else
+            SwitchAbsDerivedState(WalkToSecondMeeting);
+    }
+
+    state WalkToSecondMeeting()
+    {
+        bSecondMeeting = 1;
+        Sleep(Float(iOfficerNr));
+        if (eagerAnd(iOfficerNr != 3, !bAlreadyStanding))
+            StandUp();
+        bAlreadyStanding = 0;
+        StandUpPoint = SecondMeetingPoint;
+        GuardPoint = SecondMeetingPoint;
+        if (iOfficerNr != 3)
+            TakeSeat();
+        SwitchAbsDerivedState(Meeting);
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround: {}
+            Msg_Sound_FootStep: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state startMeeting()
+    {
+        switch (iOfficerNr)
+        {
+            case 1:
+            {
+                rAcross = Scene.GetActor("KGBOfficer_02");
+                rSide = Scene.GetActor("KGBOfficer_03");
+                aAcrossStart = a1AcrossStart;
+                aAcrossLoop = a1AcrossLoop;
+                aAcrossStop = a1AcrossStop;
+                aSideStart = a1SideStart;
+                aSideLoop = a1SideLoop;
+                aSideStop = a1SideStop;
+                aSeated = a1Sit;
+                aDrink = a1Drink;
+                aAsh = a1Sit;
+                aSmoke = a1Sit;
+                rGlass = Item.GetRef(iRefThis, "DrinkingGlassWater");
+                Item.AttachRHand(iRefThis, rGlass);
+                PlayAnimLoop(aSeated);
+            }
+            case 2:
+            {
+                rAcross = Scene.GetActor("KGBOfficer_01");
+                rSide = Scene.GetActor("KGBOfficer_04");
+                aAcrossStart = a3AcrossStart;
+                aAcrossLoop = a3AcrossLoop;
+                aAcrossStop = a3AcrossStop;
+                aSideStart = a3SideStart;
+                aSideLoop = a3SideLoop;
+                aSideStop = a3SideStop;
+                aSeated = a3Sit;
+                aDrink = a3Drink;
+                aAsh = a3Aske;
+                aSmoke = a3Smoke;
+                rGlass = Item.GetRef(iRefThis, "DrinkingGlassWater");
+                rCigar = Item.GetRef(iRefThis, "Cigar");
+                Item.AttachRHand(iRefThis, rCigar);
+                PlayAnimLoop(aSeated);
+            }
+            case 3:
+            {
+                rAcross = Scene.GetActor("KGBOfficer_04");
+                rSide = Scene.GetActor("KGBOfficer_01");
+                aAcrossStart = a3AcrossStart;
+                aAcrossLoop = a3AcrossLoop;
+                aAcrossStop = a3AcrossStop;
+                aSideStart = a3SideStart;
+                aSideLoop = a3SideLoop;
+                aSideStop = a3SideStop;
+                aSeated = a3Sit;
+                aDrink = a3Drink;
+                aAsh = a3Aske;
+                aSmoke = a3Smoke;
+                rGlass = Item.GetRef(iRefThis, "DrinkingGlassWater");
+                rCigar = Item.GetRef(iRefThis, "Cigar");
+                Item.AttachLHand(iRefThis, rCigar);
+                Item.AttachRHand(iRefThis, rGlass);
+                PlayAnimLoop(aSeated);
+            }
+            case 4:
+            {
+                rAcross = Scene.GetActor("KGBOfficer_03");
+                rSide = Scene.GetActor("KGBOfficer_02");
+                aAcrossStart = a4AcrossStart;
+                aAcrossLoop = a4AcrossLoop;
+                aAcrossStop = a4AcrossStop;
+                aSideStart = a4SideStart;
+                aSideLoop = a4SideLoop;
+                aSideStop = a4SideStop;
+                aSeated = a4Sit;
+                aDrink = a4Aske;
+                aAsh = a4Smoke;
+                aSmoke = a4Smoke;
+                rCigar = Item.GetRef(iRefThis, "Cigar");
+                Item.AttachLHand(iRefThis, rCigar);
+                PlayAnimLoop(aSeated);
+            }
+        }
+        SwitchAbsDerivedState(Meeting);
+    }
+
+    state Meeting()
+    {
+        Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_Shot:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_Impact:
+            {
+                tCurrentPos = Scene.GetObjectPos(iRefThis);
+                if (tCurrentPos.fY - ev.PosY > 200.0)
+                {
+                }
+                else
+                    ParentHandler();
+            }
+            Msg_Sound_Pain:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_Die:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_SilentShot:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_Strangulated:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_CutThroat:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Thread_TurnAround: {}
+            Msg_Sound_FootStep: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        timeisup:
+        {
+            if (!bSecondMeeting)
+                SwitchState(WalkToSecondMeeting);
+        }
+        CAM_ENTERCAMERA:
+        {
+            bOnCamera = 1;
+            CheckScope();
+            if (DistanceToHitman() < 1500.0)
+                bCheckAim = 1;
+        }
+        CAM_LEAVECAMERA:
+        {
+            bOnCamera = 0;
+            bCheckAim = 0;
+        }
+        hitmanAiming:
+        {
+            if (bHitmanVisible)
+            {
+                RememberHitman();
+                ActivateRunToSafeLocation();
+            }
+        }
+        YouAreTarget: { iDNACode = 0; }
+        CheckInsideEnter: { bInMeetingRoom = 1; }
+        CheckInsideLeave: { bInMeetingRoom = 0; }
+        CheckInsideEnter_01: { bInOtherRoom = 1; }
+        CheckInsideLeave_01: { bInOtherRoom = 0; }
+        ObjectVisible:
+        {
+            bInRoom = 0;
+            if (bInMeetingRoom)
+                bInRoom = 1;
+            if (!bInRoom)
+                MessageHook("Hitman ISN't in meetingroom");
+            if (eagerAnd(ev.rObject == iRefHitman, bInRoom))
+            {
+                RememberHitman();
+                ActivateRunToSafeLocation();
+            }
+            InheritedHandler();
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

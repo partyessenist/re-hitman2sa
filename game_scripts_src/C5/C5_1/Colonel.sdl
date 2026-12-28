@@ -1,0 +1,235 @@
+Script Colonel extends BodyGuard
+{
+    NativeImport
+    {
+        SceneRef BodyGuard, EscapePoint, EscapeCutSeq;
+    }
+
+    int aCollect[8];
+    int iWarnLine[10];
+
+    constructor()
+    {
+        aCollect[0] = TrackLinkObj.getAnimHandle("C5-1_ComNoMoney_A");
+        aCollect[1] = TrackLinkObj.getAnimHandle("C5-1_ComNoMoney_Col");
+        aCollect[2] = TrackLinkObj.getAnimHandle("C5-1_ComMoney_Col");
+        aCollect[3] = TrackLinkObj.getAnimHandle("C5-1_ComMoney_A");
+        aCollect[4] = TrackLinkObj.getAnimHandle("C5-1_ComNoMoney_A");
+        aCollect[5] = TrackLinkObj.getAnimHandle("C5-1_ComNoMoney_Col");
+        aCollect[6] = TrackLinkObj.getAnimHandle("C5-1_ComMoney_Col");
+        aCollect[7] = TrackLinkObj.getAnimHandle("C5-1_ComMoney_A");
+        SetStartState(Guard);
+        iDNACode = 0;
+    }
+
+    function SmokeOnce()
+    {
+        PlayAnimSegmentWait(aSmoking, 1, 0.0, 170.0, 1.0);
+        TrackLinkObj.Breathe();
+        TrackLinkObj.Breathe();
+        PlayAnimSegmentWait(aSmoking, 1, 171.0, 320.0, 1.0);
+        TrackLinkObj.Breathe();
+        TrackLinkObj.Breathe();
+        PlayAnimSegmentWait(aSmoking, 1, 321.0, 399.0, 1.0);
+    }
+
+    function GreetMerchant()
+    {
+        TrackLinkObj.SendScriptCommand_r(rMerchant, "Greetings", iRefThis);
+        TurnToObject(rMerchant, 0);
+        LookAt(rMerchant);
+    }
+
+    function EndCollection()
+    {
+        TrackLinkObj.sendScriptCommand(rMerchant, "Goodbye");
+        TrackLinkObj.sendScriptCommand(BodyGuard, "Goodbye");
+    }
+
+    function OnAttackTarget() { SwitchAbsDerivedState(Escape); }
+    function OnBodySearchFinished() { SwitchAbsDerivedState(Escape); }
+    function OnEndStandDown() { SwitchAbsDerivedState(Escape); }
+    function UnknownHook18B2() { SwitchAbsDerivedState(Escape); }
+
+    state HasEscaped()
+    {
+        Sleep(1.0);
+        LevelControl.SendCommand("ColonelEscaped");
+        while (1)
+            Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    state Escape()
+    {
+        float fDistance;
+        MessageHook("Escape");
+        TrackLinkObj.sendScriptCommand(BodyGuard, "ProtectColonel");
+        LockFacing(rNoTarget);
+        LockAim(rNoTarget);
+        fDistance = Geom.GetDistanceToObject(EscapePoint);
+        while (fDistance > 500.0)
+        {
+            MessageHook("Escaping. Distance is " # fDistance);
+            RunToRefLocation(EscapePoint);
+            m_Arbiter.AttackingTarget(iRefThis, rTarget, sTargetSuit);
+            Sleep(2.0);
+            fDistance = Geom.GetDistanceToObject(EscapePoint);
+        }
+        RunToRefLocationWait(EscapePoint);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_End: { ParentHandler(); }
+            CheckInsideEnter:
+            {
+                LevelControl.SendCommand("CutSequence_Start");
+                TrackLinkObj.SendCommand_r(EscapeCutSeq, "CutSequence_Start", iRefThis);
+                SwitchState(Done);
+            }
+            HM2_ProjectileHit: { ParentHandler(HANDLED); }
+            Msg_StartAnimation: { ParentHandler(); }
+            UnknownEvent: {}
+        }
+    }
+
+    state Done()
+    {
+        Sleep(10000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_End: { ParentHandler(); }
+            UnknownEvent: {}
+        }
+    }
+
+    state Collect()
+    {
+        PlayAnimLoop(aStandRelaxedMan);
+        GreetMerchant();
+        Sleep(10.0);
+        TrackLinkObj.sendScriptCommand(BodyGuard, "Goodbye");
+        SwitchState(CollectEnd);
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround:
+            {
+                TrackLinkObj.sendScriptCommand(BodyGuard, "WaitForHitman");
+                SwitchState(WaitForHitmanToGoAway);
+            }
+            Greetings: { SwitchState(Collecting); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state Collecting()
+    {
+        int iStep, iLine;
+        String sLine;
+        int iSound;
+
+        iWarnLine[0] = 1;
+        iWarnLine[1] = 2;
+        iWarnLine[2] = 5;
+        iWarnLine[3] = 7;
+        iWarnLine[4] = 9;
+        iWarnLine[5] = 11;
+        iWarnLine[6] = 7;
+        iWarnLine[7] = 12;
+        iWarnLine[8] = 7;
+        iWarnLine[9] = 2;
+        iStep = 0;
+        while (iStep < 8)
+        {
+            TurnToObject(rMerchant, 1);
+            iLine = iWarnLine[iStep];
+            sLine = "C5-1/Guards/Warn/" # iLine;
+            iSound = Dialog.OneLiner(sLine, iRefThis, 100.0, 1.5);
+            WaitForSound(iSound);
+            PlayAnim(aCollect[iStep]);
+            Sleep(0.5);
+            if (iStep != 7)
+            {
+                TrackLinkObj.SendScriptCommand_i(rMerchant, "SaySomething", 0);
+                WaitForEvent(SaySomething);
+            }
+            else
+            {
+                if (Engine.random() <= 0.7)
+                    TrackLinkObj.SendScriptCommand_i(BodyGuard, "SaySomething", 0);
+                PlayAnimWait(aDefaultRelaxed);
+            }
+            iStep++;
+        }
+        EndCollection();
+        SwitchState(CollectEnd);
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround:
+            {
+                TrackLinkObj.sendScriptCommand(BodyGuard, "WaitForHitman");
+                SwitchState(WaitForHitmanToGoAway);
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state GoSmoke()
+    {
+        int iCycles;
+        WalkToRefLocationWait(SmokePoint);
+        iCycles = 0;
+        while (iCycles < 5)
+        {
+            SmokeOnce();
+            iCycles++;
+        }
+        TrackLinkObj.setStopDistance(1.5);
+        WalkToRefLocationWait(BodyGuard);
+        PlayAnimLoop(aStandRelaxedMan);
+        TrackLinkObj.sendScriptCommand(BodyGuard, "Goodbye");
+        TrackLinkObj.setStopDistance(0.0);
+        SwitchState(Guard);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CutSequence_End:
+        {
+            TrackLinkObj.setPosition(-680.0, 0.0, 3684.0);
+            SwitchState(HasEscaped);
+        }
+        Msg_Sound_Shot: { SwitchAbsDerivedState(Escape); }
+        HM2_ProjectileHit:
+        {
+            if (ev.Source == BodyGuard)
+            {
+            }
+            else
+            {
+                if (eagerAnd(eagerAnd(eagerAnd(eagerAnd(m_iHitpoints - ev.Damage > 0,
+                            ev.Type != 4), ev.Type != 6), ev.Type != 3), ev.Source == iRefHitman))
+                {
+                    NewTarget(iRefHitman);
+                    BroadcastAttack();
+                    SwitchAbsDerivedState(Escape);
+                }
+                InheritedHandler();
+            }
+        }
+        KilledInAction: { TrackLinkObj.sendScriptCommand(BodyGuard, "KilledInAction"); }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

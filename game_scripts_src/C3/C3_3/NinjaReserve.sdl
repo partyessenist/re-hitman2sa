@@ -1,0 +1,93 @@
+Script NinjaReserve extends NinjaGuard
+{
+    int aBored;
+    int aSitChairRight;
+    int aGetUpChairLeft;
+
+    constructor()
+    {
+        aBored = TrackLinkObj.getAnimHandle("UB_Sit_On_chair_Bored");
+        aSitChairRight = TrackLinkObj.getAnimHandle("Sit_On_Chair_Right");
+        aGetUpChairLeft = TrackLinkObj.getAnimHandle("Get_Up_Chair_Left");
+        Actor.shootIntoGround(0);
+        PopGoal();
+        SetStartState(Startup);
+    }
+
+    function DispatchGoal(int iGoal, SceneRef iTarget)
+    {
+        switch (iGoal)
+        {
+            case 10: { SwitchState(SitDownChair); }
+            case 11: { SwitchState(GetUpChair); }
+            case 12: { SwitchState(IdleSit); }
+            default: { StartNinjaGoal(iGoal, iTarget); }
+        }
+    }
+
+    function OnAttackTarget()
+    {
+        TrackLinkObj.shootIntoGround(1);
+    }
+
+    function StartNinjaCheck()
+    {
+        Fork(DoCheckHitmanAsNinja);
+        SwitchState(StandUpCheckHitman);
+    }
+
+    state Startup()
+    {
+        PushGoal(600, 10, rNoTarget);
+        PushGoal(100, 12, rNoTarget);
+        ProcessGoal();
+    }
+
+    state IdleSit()
+    {
+        PopGoal();
+        PlayAnimLoop(aBored);
+        Sleep(10000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state SitDownChair()
+    {
+        Actor.shootIntoGround(0);
+        if (!bSitting)
+        {
+            bSitting = 1;
+            PlayAnimWait(aSitChairRight);
+        }
+        FinishGoal();
+    }
+
+    state GetUpChair()
+    {
+        if (bSitting)
+        {
+            bSitting = 0;
+            PlayAnimWait(aGetUpChairLeft);
+        }
+        Actor.shootIntoGround(1);
+        FinishGoal();
+    }
+
+    state StandUpCheckHitman()
+    {
+        PlayAnimLoop(aStandTenseArmed);
+        PlayAnim(aGrumble);
+        Sleep(10.0);
+        ProcessGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

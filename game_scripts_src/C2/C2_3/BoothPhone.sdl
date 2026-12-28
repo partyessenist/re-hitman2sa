@@ -1,0 +1,85 @@
+type Position { float fx, fy, fz; }
+
+InEvent PickedUpPhone { int PickedUp; }
+InEvent UnknownEvent {}
+
+Script BoothPhone
+{
+    NativeImport
+    {
+        float fRingFreq = 120.0;
+        SceneRef rBoothGuard;
+        SceneRef rSound;
+    }
+
+    Geom_If Geom;
+    Engine_If Engine;
+    Sound_If Sound;
+    Scene_If Scene;
+    float fJitter;
+    int iFlag;
+    SceneRef rNull, rPhone, rGround;
+
+    constructor()
+    {
+        fJitter = (fRingFreq / 4.0);
+        iFlag = 0;
+        if (rBoothGuard == rNull)
+        {
+        }
+        rPhone = Geom.GetSceneRef();
+        rGround = Scene.GetSceneRef("HitmanGround");
+        SetStartState(OnHook);
+    }
+
+    state RingPhone()
+    {
+        Position pos;
+        while (iFlag < 10)
+        {
+            pos = Scene.GetObjectPos(rGround);
+            if (pos.fy > 0.0)
+            {
+                Geom.SendCommand(rSound, "MSG_SOUNDSEGMENTSTART");
+            }
+            Sleep(4.0);
+            iFlag++;
+        }
+        Geom.SendScriptCommand_i(rBoothGuard, "PhoneRings", 0);
+        SwitchState(OnHook);
+    }
+
+    state OffHook()
+    {
+        Sleep(1000.0);
+    }
+
+    state OnHook()
+    {
+        float fDelay;
+        fDelay = 0.0;
+        if ((Engine.Random() > 0.5))
+        {
+            fDelay = (fRingFreq + (Engine.Random() * fJitter));
+        } else {
+            fDelay = (fRingFreq - (Engine.Random() * fJitter));
+        }
+        Sleep(fDelay);
+        Geom.SendScriptCommand_i(rBoothGuard, "PhoneRings", 1);
+        iFlag = 0;
+        SwitchState(RingPhone);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        PickedUpPhone:
+        {
+            if (Bool(ev.PickedUp))
+            {
+                SwitchState(OffHook);
+            } else {
+                SwitchState(OnHook);
+            }
+        }
+    }
+}

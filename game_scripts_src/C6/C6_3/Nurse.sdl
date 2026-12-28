@@ -1,0 +1,286 @@
+InEvent Msg_ButtonPressed { SceneRef rPatient; }
+
+Script Nurse extends HospitalPersonelBase
+{
+    NativeImport
+    {
+        int bSitToRight;
+        SceneRef rBreakLocation;
+        SceneRef rChairSitPos;
+    }
+
+    int aSitRight, aSitLeft, aRiseLeft, aRiseRight, aCheckWatch, aGlanceAround;
+    SceneRef rPatient;
+    bool bPatientCalling;
+    SceneRef rChair;
+    bool bSeated;
+    float fBreakInterval, fNextBreak;
+    bool bInside;
+    float fWatchDelay;
+    String sBusyLine;
+    float fBusyRoll;
+    int iBusyLine;
+    String sAttackedLine;
+    float fAttackedRoll;
+    int iAttackedLine;
+
+    constructor()
+    {
+        aSitRight = TrackLinkObj.getAnimHandle("Sit_On_Chair_Right");
+        aSitLeft = TrackLinkObj.getAnimHandle("Sit_On_Chair_Left");
+        aRiseLeft = TrackLinkObj.getAnimHandle("Get_Up_Chair_Left");
+        aRiseRight = TrackLinkObj.getAnimHandle("Get_Up_Chair_Right");
+        aCheckWatch = TrackLinkObj.getAnimHandle("UB_LookAtWatch");
+        aGlanceAround = TrackLinkObj.getAnimHandle("UB_LookAround");
+        bPatientCalling = 0;
+        bSeated = 0;
+        bInside = 0;
+        rPatient = rNoTarget;
+        rChair = Actor.GetInitialRefPos();
+        fBreakInterval = Engine.random() * 37.0 + 45.0;
+        fNextBreak = Engine.getTime() + fBreakInterval;
+        PopGoal();
+        TrackLinkObj.shootIntoGround(0);
+        PushGoal(699, 1, rNoTarget);
+        PushGoal(10, 3, rNoTarget);
+    }
+
+    function DispatchNurseGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 1: { SwitchState(SitDownChair); }
+            case 2: { SwitchState(GetUpChair); }
+            case 3: { SwitchState(NurseOnWatch); }
+            case 4: { SwitchState(TalkToPatient); }
+            case 5: { SwitchState(NurseOnWatch.LookOutWindow); }
+            case 6: { SwitchState(CalcNewBreakTime); }
+            case 7: { SwitchState(DeactivateShootIntoGround); }
+            case 8: { SwitchState(NurseOnWatch.ObservePerson); }
+            default: { DispatchHospitalGoal(iGoal, rTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        DispatchNurseGoal(iGoal, rTarget);
+    }
+
+    function TypeAtDesk()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.3: { PlayAnimLoop(aTyping); }
+            upto 0.6:
+            {
+                PlayAnimWait(aGlanceAround);
+                PlayAnimWait(aCheckWatch);
+                PlayAnimLoop(aTyping);
+            }
+            upto 1.0:
+            {
+                PlayAnimWait(aGlanceAround);
+                PlayAnimLoop(aTyping);
+            }
+        }
+    }
+
+    function OnSurvivingHit()
+    {
+        PlayAttackedLine();
+        SwitchAbsDerivedState(Attacked);
+    }
+
+    function SitDown()
+    {
+        Actor.shootIntoGround(0);
+        if (!bSeated)
+        {
+            if (bSitToRight)
+                PlayAnimWait(aSitRight);
+            else
+                PlayAnimWait(aSitLeft);
+            bSeated = 1;
+            Scene.CopyObjectPosDir(iRefThis, rChairSitPos);
+        }
+    }
+
+    function StandUp()
+    {
+        if (bSeated)
+        {
+            if (bSitToRight)
+                PlayAnimWait(aRiseLeft);
+            else
+                PlayAnimWait(aRiseRight);
+            bSeated = 0;
+        }
+        Actor.shootIntoGround(1);
+    }
+
+    function WaitAtDesk()
+    {
+        fWatchDelay = Engine.random() * 10.0 + 10.0;
+        Sleep(fWatchDelay);
+    }
+
+    function PlayBusyLine()
+    {
+        sBusyLine = "/C6-3/Walk_Through_B/Busy_Nurse/";
+        fBusyRoll = Engine.random() * 2.0;
+        iBusyLine = Int(fBusyRoll + 1.0);
+        sBusyLine = sBusyLine # iBusyLine;
+        Dialog.OneLiner(sBusyLine, iRefThis, 80.0, 1.5);
+    }
+
+    function PlayAttackedLine()
+    {
+        sAttackedLine = "/C6-3/Walk_Through_A/People_Being_Attacked/";
+        fAttackedRoll = Engine.random() * 2.0;
+        iAttackedLine = Int(fAttackedRoll + 1.0);
+        sAttackedLine = sAttackedLine # iAttackedLine;
+        Dialog.OneLiner(sAttackedLine, iRefThis, 100.0, 1.5);
+    }
+
+    state NurseOnWatch()
+    {
+        if (bPatientCalling)
+        {
+            PlayBusyLine();
+            SwitchState(DoRunToPatientCalling);
+        }
+        if (Engine.getTime() > fNextBreak)
+            SwitchState(DoTakeABreakAndLookOutTheWindow);
+        TypeAtDesk();
+        WaitAtDesk();
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_ButtonPressed:
+            {
+                if (!LevelControl.isDeadBody(iRefThis))
+                {
+                    GUI.DisplayInfo("/C6-3/Info/NurseCalled");
+                    bPatientCalling = 1;
+                    rPatient = ev.rPatient;
+                }
+            }
+            ObjectVisible:
+            {
+                if (bInside)
+                    TryPushGoal(100, 8, rNoTarget);
+                ParentHandler();
+            }
+            Msg_Sound_FootStep:
+            {
+                if (bInside)
+                    TryPushGoal(100, 8, rNoTarget);
+                ParentHandler();
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+
+        state LookOutWindow()
+        {
+            PlayAnimWait(aCheckWatch);
+            PlayAnimWait(aScratchHead);
+            PlayAnimWait(aYawn);
+            PlayAnimWait(aStandRelaxedMan);
+            PlayAnimWait(aGlanceAround);
+            FinishGoal();
+        }
+
+        state ObservePerson()
+        {
+            StandUp();
+            while (1)
+            {
+                TurnToObject(iRefHitman, 0);
+                Sleep(2.0);
+            }
+
+            HandleEvent(InEvent ev)
+            {
+                CheckInsideLeave:
+                {
+                    PopGoal();
+                    PushGoal(196, 402, rChair);
+                    PushGoal(195, 1, rNoTarget);
+                    PushGoal(194, 6, rNoTarget);
+                    ProcessGoal();
+                    ParentHandler();
+                }
+                UnknownEvent: { ParentHandler(); }
+            }
+        }
+    }
+
+    state DoRunToPatientCalling()
+    {
+        PushGoal(200, 2, rNoTarget);
+        PushGoal(199, 402, rPatient);
+        PushGoal(198, 4, rNoTarget);
+        PushGoal(197, 7, rNoTarget);
+        PushGoal(196, 402, rChair);
+        PushGoal(195, 1, rNoTarget);
+        PushGoal(194, 6, rNoTarget);
+        ProcessGoal();
+    }
+
+    state DoTakeABreakAndLookOutTheWindow()
+    {
+        PushGoal(200, 2, rNoTarget);
+        PushGoal(199, 402, rBreakLocation);
+        PushGoal(198, 5, rNoTarget);
+        PushGoal(197, 7, rNoTarget);
+        PushGoal(196, 402, rChair);
+        PushGoal(195, 1, rNoTarget);
+        PushGoal(194, 6, rNoTarget);
+        ProcessGoal();
+    }
+
+    state SitDownChair()
+    {
+        SitDown();
+        FinishGoal();
+    }
+
+    state GetUpChair()
+    {
+        StandUp();
+        FinishGoal();
+    }
+
+    state TalkToPatient()
+    {
+        PlayAnimWait(aTalking01);
+        PlayAnimWait(aTalking02);
+        PlayAnimWait(aTalking01);
+        bPatientCalling = 0;
+        FinishGoal();
+    }
+
+    state CalcNewBreakTime()
+    {
+        fNextBreak = Engine.getTime() + fBreakInterval;
+        FinishGoal();
+    }
+
+    state DeactivateShootIntoGround()
+    {
+        Actor.shootIntoGround(0);
+        FinishGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Msg_HitmanThroughWindow:
+        {
+            if (bHitmanVisible)
+                SwitchState(PanicRunForHelp);
+        }
+        CheckInsideEnter: { bInside = 1; }
+        CheckInsideLeave: { bInside = 0; }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

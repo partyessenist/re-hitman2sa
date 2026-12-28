@@ -1,0 +1,53 @@
+InEvent msg_LootPackage;
+
+Script Package
+{
+    NativeImport
+    {
+        SceneRef rMapHospital, rNightVisionGoggles, rKey;
+        SceneRef rPackageLid, rPackegeLidOpen;
+    }
+
+    Geom_If Geom;
+    Scene_If Scene;
+    Item_If Item;
+    Engine_If Engine;
+    SceneRef rGround, rSelf;
+
+    constructor()
+    {
+        rSelf = Geom.GetSceneRef();
+        rGround = Scene.GetSceneRef("HitmanGround");
+        Scene.HideObject(rNightVisionGoggles);
+        Scene.HideObject(rKey);
+        Scene.HideObject(rPackegeLidOpen);
+        SetStartState(Idle);
+    }
+
+    // No caller was recovered for this separate block.
+    function TransferContents()
+    {
+        Scene.UnhideObject(rNightVisionGoggles);
+        Item.TransferItem(rSelf, rGround, rNightVisionGoggles);
+        Scene.UnhideObject(rKey);
+        Item.TransferItem(rSelf, rGround, rKey);
+    }
+
+    state Idle()
+    {
+        Sleep(10000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        msg_LootPackage:
+        {
+            Geom.SendCommand(rSelf, "ActionHide");
+            Scene.UnhideObject(rNightVisionGoggles);
+            Scene.UnhideObject(rKey);
+            Scene.UnhideObject(rPackegeLidOpen);
+            Scene.HideObject(rPackageLid);
+        }
+        UnknownEvent: {}
+    }
+}

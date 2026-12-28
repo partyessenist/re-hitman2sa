@@ -1,0 +1,255 @@
+InEvent foodHandedOut;
+InEvent WarningZoneEnter;
+InEvent WarningZoneLeave;
+InEvent RestrictedZoneEnter;
+InEvent RestrictedZoneLeave;
+
+Script FoodDeliveryBoy extends ElevatorUser
+{
+    NativeImport
+    {
+        SceneRef rDeliveryGuy;
+        SceneRef rFood;
+        SceneRef rPissPos;
+    }
+
+    int aPose, aOpenDoor, aDeny, aDeny2, aDeny3, aWatch;
+    int aTense, aLook, aHoldPizza, aPiss, aPissStop;
+    int iWarnings;
+    bool bWarningZone, bRestrictedZone;
+    int iOpen;
+    String sVisitorSuit;
+
+    constructor()
+    {
+        aPose = TrackLinkObj.getAnimHandle("std_pose");
+        aOpenDoor = TrackLinkObj.getAnimHandle("UB_Open_Door");
+        aDeny = TrackLinkObj.getAnimHandle("Deny_Access");
+        aDeny2 = TrackLinkObj.getAnimHandle("Deny_Access02");
+        aDeny3 = TrackLinkObj.getAnimHandle("Deny_Access03");
+        aWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        aTense = TrackLinkObj.getAnimHandle("Stand_Tense");
+        aLook = TrackLinkObj.getAnimHandle("UB_lookaround");
+        aHoldPizza = TrackLinkObj.getAnimHandle("Ub_Hold_Pizza");
+        aPiss = TrackLinkObj.getAnimHandle("piss");
+        aPissStop = TrackLinkObj.getAnimHandle("piss_stop");
+        iWarnings = 0;
+        bWarningZone = 0;
+        bRestrictedZone = 0;
+        SetStartState(StartUp);
+    }
+
+    function BeforeDenyAccess(int variant)
+    {
+        switch (variant)
+        {
+            case 0:
+            {
+                Dialog.ShowText3D("C4-1/Staff/Male/Reply_Second_Time3", iRefThis, 100.0, 1.5);
+                Fork(Man2.TextRemover);
+            }
+            case 1:
+            {
+                Dialog.ShowText3D("C4-1/Staff/Male/Reply_Third_Time1", iRefThis, 100.0, 1.5);
+                Fork(Man2.TextRemover);
+            }
+            case 2:
+            {
+                Dialog.ShowText3D("C4-1/Staff/Male/Reply_Third_Time3", iRefThis, 100.0, 1.5);
+                Fork(Man2.TextRemover);
+            }
+            case 3:
+            {
+                Dialog.ShowText3D("C4-1/Staff/Male/Reply_Third_Time2", iRefThis, 100.0, 1.5);
+                Fork(Man2.TextRemover);
+            }
+        }
+    }
+
+    function ReturnFood()
+    {
+        Item.DetachRHand(iRefThis, rFood);
+        Item.setOwner(rNoTarget, rFood);
+        PlayAnimWait(aPose);
+        Scene.CopyObjectPosDir(rFood, rDeliveryGuy);
+    }
+
+    function OnReachElevator()
+    {
+        PlayAnimWait(aOpenDoor);
+        PlayAnimWait(aStandRelaxedMan);
+        sleep(Engine.random() * 10.0);
+    }
+
+    function BeforeLeaving()
+    {
+        PopGoal();
+        PushGoal(110, 9, rNoTarget);
+        PushGoalNow(115, 22, rNoTarget);
+    }
+
+    function OnReachStartPoint()
+    {
+        PlayAnimWait(aOpenDoor);
+        TrackLinkObj.sendScriptCommand(rDeliveryGuy, "HandOutFood");
+        PlayAnimWait(aStandRelaxedMan);
+        PopGoal();
+        PushGoalNow(100, 20, rNoTarget);
+    }
+
+    function InsideElevator()
+    {
+        ChooseElevator();
+        iOpen = IsDoorOpen(rElevator);
+        while (iOpen != 0)
+        {
+            sleep(1.0);
+            ChooseElevator();
+            iOpen = IsDoorOpen(rElevator);
+        }
+        ReturnFood();
+        rInside = insideElevatorList.getRefNr(iElevator);
+        Scene.CopyObjectPosDir(iRefThis, rInside);
+    }
+
+    function WaitForOrder()
+    {
+        PlayAnimWait(aStandRelaxedMan);
+        SwitchDist(Engine.random())
+        {
+            upto 0.3: { PlayAnimWait(aWatch); }
+            upto 0.6: { PlayAnimWait(aGrumble); }
+            upto 0.8: { PlayAnimWait(aYawn); }
+            upto 1.0: { PlayAnimWait(aLook); }
+        }
+    }
+
+    function HandleDeliveryGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 20: { SwitchAbsDerivedState(WaitForFood); }
+            case 21: { SwitchAbsDerivedState(WaveOffHitman); }
+            case 22: { SwitchState(Piss); }
+            default: { HandleElevatorGoal(goal, target); }
+        }
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        HandleDeliveryGoal(goal, target);
+    }
+
+    state StartUp()
+    {
+        PushGoalNow(100, 9, rNoTarget);
+    }
+
+    state WaitForFood()
+    {
+        WaitForOrder();
+
+        HandleEvent(InEvent ev)
+        {
+            foodHandedOut:
+            {
+                PopGoal();
+                PushGoalNow(120, 1, rNoTarget);
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state WaveOffHitman()
+    {
+        SceneRef owner;
+        TrackLinkObj.setStopDistance(1.5);
+        RunToRefLocationWait(iRefHitman);
+        if (eagerAnd(!bWarningZone, !bRestrictedZone))
+        {
+            owner = Item.GetOwner(rFood);
+            if (owner == iRefThis)
+            {
+                PopGoal();
+                PushGoalNow(120, 1, rNoTarget);
+            }
+            else
+            {
+                PopGoal();
+                PushGoal(110, 9, rNoTarget);
+                PushGoalNow(100, 20, rNoTarget);
+            }
+        }
+        if (bWarningZone)
+        {
+            DenyAccess(iRefHitman, iWarnings);
+            iWarnings++;
+            if (iWarnings > 3)
+            {
+                tThreatPos = Scene.GetObjectPos(iRefHitman);
+                sThreatSuit = LevelControl.getSuitName(iRefHitman);
+                iHelpType = 0;
+                iRefThreat = iRefHitman;
+                PopGoal();
+                PushGoalNow(1000, 503, rNoTarget);
+            }
+            if (bRestrictedZone)
+            {
+                tThreatPos = Scene.GetObjectPos(iRefHitman);
+                sThreatSuit = LevelControl.getSuitName(iRefHitman);
+                iHelpType = 0;
+                iRefThreat = iRefHitman;
+                PopGoal();
+                PushGoalNow(1000, 503, rNoTarget);
+            }
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep: {}
+            Thread_TurnAround: {}
+            Thread_TooClose: {}
+            ObjectVisible: { ParentHandler(HANDLED); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state Piss()
+    {
+        WalkToRefLocationWait(rPissPos);
+        PlayAnimWait(aPiss);
+        PlayAnimWait(aPiss);
+        PlayAnimWait(aPiss);
+        PlayAnimWait(aPissStop);
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep: {}
+            Thread_TurnAround: {}
+            Thread_TooClose: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ObjectVisible:
+        {
+            Handler
+            {
+                sVisitorSuit = LevelControl.getSuitName(iRefHitman);
+                if (eagerAnd(eagerAnd(bWarningZone, !bRestrictedZone), !AcceptSuit(sVisitorSuit)))
+                {
+                    PushGoalNow(200, 21, rNoTarget);
+                }
+            }
+            InheritedHandler();
+        }
+        WarningZoneEnter: { bWarningZone = 1; }
+        WarningZoneLeave: { bWarningZone = 0; }
+        RestrictedZoneEnter: { bRestrictedZone = 1; }
+        RestrictedZoneLeave: { bRestrictedZone = 0; }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

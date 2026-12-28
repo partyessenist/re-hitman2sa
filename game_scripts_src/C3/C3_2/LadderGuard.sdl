@@ -1,0 +1,120 @@
+Script LadderGuard extends PatrolGuard32
+{
+    NativeImport
+    {
+        SceneRef rLadder;
+    }
+
+    int aLookUp;
+
+    constructor()
+    {
+        aLookUp = TrackLinkObj.getAnimHandle("UB_lookUp");
+    }
+
+    state Alert()
+    {
+        state HuntTarget()
+        {
+            TrackLinkObj.SetVisRangeSpeed((fAlertVisRange * fVisibilityMultiplier), fAlertVisSpeed);
+            if ((Engine.getTime() < (fHitmanPosTime + 2.0))) {
+                bUpdateHitmanPos = 1;
+            }
+            rTarget = iRefHitman;
+            ProcessGoal();
+            iAlertMode = 2;
+            OnHuntTarget();
+            if ((eagerAnd(IsAiming(), (TrackLinkObj.GetDistanceToObject(rTarget) < 400.0)) && !(TrackLinkObj.IsHitmanOnLadder()))) {
+                SwitchAbsDerivedState(SlowApproachAiming);
+            }
+            LockAim(rNoTarget);
+            LockFacing(rNoTarget);
+            if ((!(TrackLinkObj.IsHitmanOnLadder()) || (rLadder == rNoTarget))) {
+                if ((Engine.random() < 0.5)) {
+                    TrackLinkObj.setStopDistance(4.0);
+                    RunToAbsLocationWait(tHitmanPos.fX, tHitmanPos.fY, tHitmanPos.fZ);
+                    LockAimAtPos(tHitmanPos.fX, tHitmanPos.fY, tHitmanPos.fZ);
+                    if ((iPathResult == 1)) {
+                        CheckPlayAnimWait(aBarrelRoll);
+                    }
+                } else {
+                    Actor.setMoveSetChangeDist(2.0);
+                    RunToPosAndAttack(tHitmanPos.fX, tHitmanPos.fY, tHitmanPos.fZ);
+                }
+            } else {
+                if ((rLadder != rNoTarget)) {
+                    RunAndAttack(rLadder);
+                    LockAim(iRefHitman);
+                    PlayAnimWait(aLookUp);
+                }
+            }
+            SwitchAbsDerivedState(StandDown);
+
+            HandleEvent(InEvent ev)
+            {
+                PATHERROR:
+                {
+                    PopGoal();
+                    SwitchState(huntTargetNoPath);
+                    InheritedHandler();
+                }
+                UpdateHitmanPos:
+                {
+                    SwitchState(HuntTarget);
+                }
+                Msg_Sound_FootStep: {}
+                HelpRequest:
+                {
+                    if ((ev.Type == 3)) {
+                        if ((iRefThis == ev.Target)) {
+                            tHitmanPos.fX = ev.PosX;
+                            tHitmanPos.fY = ev.PosY;
+                            tHitmanPos.fZ = ev.PosZ;
+                            SwitchAbsDerivedState(HuntTarget);
+                        } else {
+                            ParentHandler();
+                        }
+                    } else {
+                        ParentHandler();
+                    }
+                }
+                ObjectVisible:
+                {
+                    if ((ev.rObject == rTarget)) {
+                        StopPath();
+                        SwitchState(AttackTarget);
+                    }
+                    ParentHandler();
+                }
+                Msg_Sound_Impact:
+                {
+                    ParentHandler(HANDLED);
+                }
+                Msg_Sound_Shot:
+                {
+                    tLastSound = EventAs("SoundInfo");
+                    if ((ev.rSource == iRefHitman)) {
+                        tHitmanPos.fX = ev.PosX;
+                        tHitmanPos.fY = ev.PosY;
+                        tHitmanPos.fZ = ev.PosZ;
+                        SwitchAbsDerivedState(HuntTarget);
+                        InheritedHandler(HANDLED);
+                    }
+                    InheritedHandler(HANDLED);
+                }
+                UnknownEvent:
+                {
+                    ParentHandler();
+                }
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

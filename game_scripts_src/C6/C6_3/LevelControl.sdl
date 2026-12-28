@@ -1,0 +1,194 @@
+InEvent Msg_ButtonPressed { int Button; }
+InEvent LevelCompletedEnter {}
+InEvent LevelCompletedLeave {}
+InEvent CultLeaderKilled {}
+InEvent PatientKilled { SceneRef Patient; }
+InEvent SideRight {}
+InEvent SideWrong {}
+InEvent CutSequence_LastFrame {}
+
+Script LevelControl extends LevelControlBase
+{
+    NativeImport
+    {
+        SceneRef rCutHitmanEscape;
+        SceneRef rCultLeaderOperationGeom;
+        SceneRef rPatientOperation1;
+        SceneRef rPatientOperation2;
+        SceneRef rOperationTableControl1;
+        SceneRef rOperationTableControl2;
+        SceneRef rOperationTableControl3;
+        SceneRef m_rMrSeventeen;
+    }
+
+    bool bLeaderKilled;
+    SceneRef rThis, rHitman;
+    int iTable, iUnused658;
+    bool bFirstSuitCheck;
+    int iUnused660;
+    String sSuit;
+    SceneRef rPatient;
+
+    constructor()
+    {
+        bFirstSuitCheck = 1;
+        rThis = Geom.GetSceneRef();
+        rHitman = Scene.GetSceneRef("HitmanGround");
+        bLeaderKilled = 0;
+        iUnused658 = 0;
+        ChangeMode(0);
+        SetLocaleFolder("C6-3");
+        SetObjective(1, "C6-3/Laptop/1");
+        SetObjective(2, "C6-3/Laptop/2");
+        SetStartState(Startup);
+    }
+
+    function ActivateLight(SceneRef rLight)
+    {
+        Geom.SendCommand(rLight, "ActivateLight");
+    }
+
+    function PlacePatients()
+    {
+        iTable = Int((Engine.random() * 3.0));
+        if (iTable > 2)
+        {
+            iTable = 2;
+        }
+        if (iTable == 0)
+        {
+            Geom.SendScriptCommand_r(rOperationTableControl1, "PlacePatientOnTable", rCultLeaderOperationGeom);
+            Geom.SendScriptCommand_r(rOperationTableControl2, "PlacePatientOnTable", rPatientOperation1);
+            Geom.SendScriptCommand_r(rOperationTableControl3, "PlacePatientOnTable", rPatientOperation2);
+            Geom.SendScriptCommand(rOperationTableControl1, "PatientIsCultLeader");
+        }
+        if (iTable == 1)
+        {
+            Geom.SendScriptCommand_r(rOperationTableControl1, "PlacePatientOnTable", rPatientOperation2);
+            Geom.SendScriptCommand_r(rOperationTableControl2, "PlacePatientOnTable", rCultLeaderOperationGeom);
+            Geom.SendScriptCommand_r(rOperationTableControl3, "PlacePatientOnTable", rPatientOperation1);
+            Geom.SendScriptCommand(rOperationTableControl2, "PatientIsCultLeader");
+        }
+        if (iTable == 2)
+        {
+            Geom.SendScriptCommand_r(rOperationTableControl1, "PlacePatientOnTable", rPatientOperation1);
+            Geom.SendScriptCommand_r(rOperationTableControl2, "PlacePatientOnTable", rPatientOperation2);
+            Geom.SendScriptCommand_r(rOperationTableControl3, "PlacePatientOnTable", rCultLeaderOperationGeom);
+            Geom.SendScriptCommand(rOperationTableControl3, "PatientIsCultLeader");
+        }
+    }
+
+    function CheckDoctorSuit()
+    {
+        sSuit = LevelControl.GetSuitName(rHitman);
+        if (sSuit == "Doctor_01_HMas")
+        {
+            if (bFirstSuitCheck)
+            {
+                bFirstSuitCheck = 0;
+                SetEntry(0, iCustomMode, iIndiaAction, 0, 0, 1.0, 60.0, 2.0);
+                ChangeMode(iCustomMode);
+            }
+        }
+    }
+
+    function RestoreMode()
+    {
+        ResetEntry();
+        bPlaying = 0;
+        iCurrentWave = 0;
+        bAllowFade = 1;
+        ChangeMode(iPreviousMode);
+    }
+
+    state Startup()
+    {
+        PlacePatients();
+        SwitchState(RunLevel);
+    }
+
+    state RunLevel()
+    {
+        Sleep(100000.0);
+    }
+
+    state KultLeaderKilled()
+    {
+        float fDuration;
+        fDuration = Dialog.showText("/AllLevels/JustInCase/ObjOk1");
+        while (Bool(Dialog.IsShowingText()))
+        {
+            Sleep(0.1);
+        }
+        Dialog.RemoveText();
+        SwitchState(RunLevel);
+    }
+
+    state CutHitmanEscape()
+    {
+        Geom.SendCommand(rHitman, "DisableHitman");
+        Geom.sendCommand_r(rCutHitmanEscape, "CutSequence_start", rThis);
+        WaitForEvent(CutSequence_LastFrame);
+        Scene.HideObject(rHitman);
+        LevelControl.MissionCompleted();
+        SwitchState(RunLevel);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CultLeaderKilled:
+        {
+            if (!bLeaderKilled)
+            {
+                CompleteObjective(1);
+                bLeaderKilled = 1;
+                Geom.SendScriptCommand(m_rMrSeventeen, "ActivateActor");
+                Geom.SendCommand(rThis, "CultLeaderEliminated");
+                ChangeMode(iPreActionMode);
+                SwitchState(KultLeaderKilled);
+            }
+        }
+        LevelCompletedEnter:
+        {
+            if (bLeaderKilled)
+            {
+                SwitchState(CutHitmanEscape);
+            }
+        }
+        Msg_ButtonPressed:
+        {
+        }
+        PatientKilled:
+        {
+            rPatient = ev.Patient;
+        }
+        MusicEnter:
+        {
+            InheritedHandler();
+        }
+        MusicLeave:
+        {
+            CheckDoctorSuit();
+            InheritedHandler();
+        }
+        SideRight:
+        {
+        }
+        SideWrong:
+        {
+        }
+        MSG_SOUNDNOTIFYSTOPPED:
+        {
+            if (eagerAnd((iMode != iActionMode), eagerOr((ev.Sound == iAmbient1), (ev.Sound == iIndiaAction))))
+            {
+                RestoreMode();
+            } else {
+                InheritedHandler();
+            }
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

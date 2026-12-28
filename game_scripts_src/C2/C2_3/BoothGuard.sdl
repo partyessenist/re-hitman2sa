@@ -1,0 +1,117 @@
+InEvent PhoneRings { int bAnswer; }
+InEvent MoveAwayFromGate {}
+
+Script BoothGuard extends Guard23
+{
+    NativeImport
+    {
+        SceneRef rPhone, rGateAway;
+    }
+
+    int aPhoneBooth, aStandRelaxedBooth, aStandFreezing;
+    bool bAnswer, bInside;
+
+    constructor()
+    {
+        aPhoneBooth = TrackLinkObj.getAnimHandle("PhoneBooth");
+        aStandRelaxedBooth = TrackLinkObj.getAnimHandle("StandRelaxed");
+        aStandFreezing = TrackLinkObj.getAnimHandle("Stand_Freezing");
+        bAnswer = 0;
+        bInside = 0;
+        SetStartState(Relaxed);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit.contains("Officer") || sSuit.contains("Soldier"))
+        {
+            fXenophobia = 0.0;
+            fTrespassAnnoyance = 0.0;
+            fRecognitionRadius = Float(iValue320);
+            fRunAnnoyance = 0.5;
+            fSuitFamiliarity = 1.0;
+            fProximityAnnoyance = 0.5;
+            return 1;
+        }
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        Geom.SendScriptCommand_i(rPhone, "PickedUpPhone", 0);
+        bCancelText = 1;
+        return 0;
+    }
+
+    function StartPhoneCall()
+    {
+        Fork(ThreadTalk);
+    }
+
+    state Normal()
+    {
+        GoToGuardPoint();
+        SwitchState(Guard);
+    }
+
+    state ThreadTalk()
+    {
+        Dialog.OneLiner("/C2-3/Guards/Guard_Booth-Call6", iRefThis, 100.0, 1.5);
+        Sleep(5.0);
+        Dialog.OneLiner("/C2-3/Guards/Guard_Booth-Call7", iRefThis, 100.0, 1.5);
+        Sleep(3.0);
+        bCancelText = 1;
+        Terminate();
+    }
+
+    state AnswerPhone()
+    {
+        WalkToRefLocationWait(rPhone);
+        Geom.SendScriptCommand_i(rPhone, "PickedUpPhone", 1);
+        TrackLinkObj.lockUbAnim(0);
+        if (bInside)
+            StartPhoneCall();
+        PlayAnimWait(aPhoneBooth);
+        PlayAnimWait(aStandFreezing);
+        TrackLinkObj.lockUbAnim(1);
+        Geom.SendScriptCommand_i(rPhone, "PickedUpPhone", 0);
+        WalkToRefLocationWait(GuardPoint);
+        SwitchState(Guard);
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep: {}
+            Thread_TurnAround: {}
+            Thread_TooClose: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state MoveFromGate()
+    {
+        WalkToRefLocationWait(rGateAway);
+        PlayAnimWait(aStandRelaxedBooth);
+        PlayAnimWait(aStandFreezing);
+        SwitchState(Normal);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckInsideEnter: { bInside = 1; }
+        CheckInsideLeave: { bInside = 0; }
+        PhoneRings:
+        {
+            bAnswer = ev.bAnswer;
+            if (bAnswer)
+                SwitchState(AnswerPhone);
+        }
+        MoveAwayFromGate: { SwitchState(MoveFromGate); }
+        VehicleNear: {}
+        Thread_TurnAround: {}
+        HM2_ProjectileHit:
+        {
+            Geom.SendScriptCommand_i(rPhone, "PickedUpPhone", 0);
+            Dialog.RemoveText();
+            InheritedHandler();
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

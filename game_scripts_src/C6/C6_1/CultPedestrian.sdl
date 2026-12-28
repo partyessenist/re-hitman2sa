@@ -1,0 +1,46 @@
+Script CultPedestrian extends PatrolGuard
+{
+    // The local float has a constructor assignment but no local reads.
+    float fValue069C;
+
+    constructor()
+    {
+        fValue069C = 0.5;
+        rPatrolPoint = WayPoints.GetRndLocation(rPatrolPoint);
+        Scene.CopyObjectPosDir(iRefThis, rPatrolPoint);
+    }
+
+    function OnPathRequest()
+    {
+        rPatrolPoint = WayPoints.GetRndLocation(rPatrolPoint);
+        WalkToRefLocation(rPatrolPoint);
+    }
+
+    state Patrol()
+    {
+        rPatrolPoint = WayPoints.GetRndLocation(rPatrolPoint);
+        WalkToRefLocationWait(rPatrolPoint);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Msg_Sound_Impact: {}
+        Msg_Sound_FootStep: {}
+        Msg_Sound_Pain: {}
+        Msg_Sound_Die: {}
+
+        Msg_Sound_SilentShot:
+        {
+            if (ev.rSource == iRefHitman)
+                InheritedHandler();
+        }
+
+        Msg_Sound_Shot:
+        {
+            if (ev.rSource == iRefHitman)
+                InheritedHandler();
+        }
+
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

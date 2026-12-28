@@ -1,0 +1,67 @@
+InEvent AlarmOff, AlarmOn, Remove;
+
+Script Alarmlight
+{
+    NativeImport
+    {
+        SceneRef safeRed;
+    }
+
+    Geom_If GeomObj;
+    Scene_If Scene;
+
+    constructor()
+    {
+        SetStartState(alarmOn);
+    }
+
+    state alarmOff()
+    {
+        Scene.makeInActive(safeRed);
+
+        while (1)
+        {
+            Sleep(10.0);
+        }
+    }
+
+    state alarmOn()
+    {
+        while (1)
+        {
+            Scene.makeActive(safeRed);
+            Sleep(0.5);
+            Scene.makeInActive(safeRed);
+            Sleep(0.4);
+        }
+    }
+
+    state idle()
+    {
+        Scene.makeInActive(safeRed);
+
+        while (1)
+        {
+            Sleep(100.0);
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        AlarmOff:
+        {
+            SwitchState(alarmOff);
+        }
+
+        AlarmOn:
+        {
+            SwitchState(alarmOn);
+        }
+
+        Remove:
+        {
+            SwitchState(idle);
+        }
+        UnknownEvent: {}
+    }
+}

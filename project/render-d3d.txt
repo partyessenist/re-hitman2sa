@@ -1,0 +1,40 @@
+# Sources in linker order, relative to src/. See build.py for flag and PCH handling.
+# A vertical bar introduces replacement flags. The default is /O2 /Ob1 /G6 /Gy /GX.
+# @pch uses the target prefix, @through=header builds a private prefix, @sp5 uses the stock backend.
+
+[objects]
+engine/drawing/_d3d/RenderD3D.cpp @pch | /DREH2_RENDER_D3D /DREH2_RENDER_MODULE_ALLOCATION /O2 /Ob1 /G6 /Gr /Gy /GX /I{shaders}
+engine/drawing/_wintel/renderd3d/renderwinteld3ddraw.cpp @pch | /DREH2_RENDER_D3D /O2 /Ob1 /G6 /Gr /Gy /GX
+engine/drawing/_d3d/RenderD3DGeometryCache.cpp @pch | /DREH2_RENDER_D3D /O2 /Ob1 /G6 /Gr /Gy /GX
+engine/drawing/_d3d/zprimcontrold3d.cpp @pch | /DREH2_RENDER_D3D /O2 /Ob1 /G6 /Gr /Gy /GX
+engine/drawing/_wintel/renderd3d/renderwinteld3dtex.cpp @pch | /DREH2_RENDER_D3D /O2 /Ob1 /G6 /Gr /Gy /GX
+
+[drawing.lib]
+engine/drawing/renderbase.cpp | /DREH2_RENDER_D3D /O2 /Ob1 /G6 /Gy /GX /YX
+engine/drawing/_wintel/renderwintel.cpp | /DREH2_RENDER_D3D /O2 /Ob1 /G6 /GX /Gy /D_WIN32_WINNT=0x0400 /DWINVER=0x0500
+engine/drawing/_d3d/RenderD3DWindowState.cpp | /DREH2_RENDER_D3D /O2 /Ob1 /G6 /Gy /GX
+engine/drawing/zbonemodifybase.cpp | /DREH2_RENDER_D3D /O2 /Ob1 /G6 /Gy /GX
+engine/drawing/zprimcontrolbase.cpp | /DREH2_RENDER_D3D /O2 /Ob1 /G6 /Gy /GX /YX
+engine/drawing/_wintel/zprimcontrolwintel.cpp | /DREH2_RENDER_D3D /O2 /Ob1 /G6 /Gy /GX
+engine/drawing/_wintel/zcollisionwintel.cpp | /DREH2_RENDER_D3D /O2 /Ob1 /G6 /Gy /GX
+engine/drawing/shadowlist.cpp | /DREH2_RENDER_D3D /O2 /Ob1 /G6 /Gy /GX
+engine/drawing/ragdoll2.cpp | /DREH2_RENDER_D3D /O2 /Ob1 /G6 /Gy /GX
+engine/drawing/zcollisionbase.cpp | /DREH2_RENDER_D3D /O2 /Ob1 /G6 /Gy /GX
+engine/drawing/zcollisionbox.cpp
+
+[zstdlib.lib]
+engine/zstdlib/dllbase.cpp | /O2 /Ob2 /G6 /Gy /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/zbitmap.cpp | /DREH2_RENDER_D3D /O2 /Ob2 /G6 /Gy /GX
+engine/zstdlib/zmath.cpp | /DREH2_RENDER_D3D /O2 /Ob2 /G6 /Gy /GX
+engine/zstdlib/zstring.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/ztga.cpp | /DREH2_RENDER_D3D /O2 /Ob2 /G6 /Gy /GX
+engine/zstdlib/zbasegeom.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/reftab.cpp | /O2 /Ob2 /G6 /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/consolecommand.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/extpolymath.cpp | /O2 /Ob1 /G6
+engine/zstdlib/octreecompiled.cpp | /O2 /Ob2 /G6
+engine/zstdlib/octree2.cpp | /O2 /Ob1 /G6
+engine/zstdlib/mempool.cpp | /O2 /Ob2 /G6 /Gy /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/quadtree.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/treecommon.cpp | /O2 /Ob1 /G6 /Gy /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/zstl_glacierallocator.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW

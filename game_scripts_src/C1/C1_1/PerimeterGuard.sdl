@@ -1,0 +1,115 @@
+Script PerimeterGuard extends BaseGuard_C11
+{
+    NativeImport
+    {
+        SceneRef GateGuard1;
+        SceneRef GateGuard2;
+        SceneRef MidWay;
+        int HideOnEasy;
+        SceneRef HidePoint;
+    }
+
+    int aWatch;
+    Position pos;
+
+    constructor()
+    {
+        aWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        fTrespassAnnoyance = 1.0;
+        PushGoal(1, 1, rNoTarget);
+        iUnused540 = GateGuard1;
+        fRunAnnoyance = 0.0;
+        bSentry = 0;
+        if (eagerAnd((HideOnEasy == 1), (iDifficulty == 1)))
+        {
+            SetStartState(Hiden);
+            Geom.SendCommand_i(iRefThis, "ShowMapIcon", 0);
+            Scene.HideRecursive(iRefThis);
+            pos = Scene.GetObjectPos(HidePoint);
+            TrackLinkObj.setPosition(pos.fx, pos.fy, pos.fz);
+        }
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 1:
+            {
+                SwitchState(PatrolArea);
+            }
+            case 2:
+            {
+                rOpponent = target;
+                SwitchState(WalkToGuard);
+            }
+            case 3:
+            {
+                SwitchState(WalkToMidWay);
+            }
+            case 4:
+            {
+                SwitchState(WalkToMidWay);
+            }
+        }
+    }
+
+    state PatrolArea()
+    {
+        PushGoal(10, 2, GateGuard1);
+        PushGoal(9, 3, rNoTarget);
+        PushGoal(8, 2, GateGuard2);
+        PushGoal(7, 4, rNoTarget);
+        ProcessGoal();
+    }
+
+    state WalkToMidWay()
+    {
+        int iCount;
+        if (MidWay)
+        {
+            WalkToRefLocationWait(MidWay);
+        } else {
+            GoToGuardPoint();
+            iCount = 0;
+            while (iCount < 6)
+            {
+                RelaxedLookout();
+                iCount++;
+            }
+        }
+        PopGoal();
+        PlayAnimWait(aWatch);
+        PlayAnimWait(aLookAround);
+        ProcessGoal();
+    }
+
+    state WalkToGuard()
+    {
+        TrackLinkObj.setStopDistance(1.0);
+        WalkToRefLocationWait(rOpponent);
+        iUnused540 = rOpponent;
+        Sleep(10.0);
+        FinishGoal();
+    }
+
+    state Hiden()
+    {
+        while (1) { Sleep(10000.0); }
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

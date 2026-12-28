@@ -1,0 +1,61 @@
+InEvent MSG_EXPLODE, SmokeAlarmOff;
+
+Script SmokeBomb
+{
+    NativeImport
+    {
+        SceneRef rLevelControl;
+        SceneRef rSmokeInShaft1, rSmokeInShaft2;
+        SceneRef rInShaftBox;
+        SoundRef rSoundSmoke, rSoundBomb;
+    }
+
+    Geom_If GeomObj;
+    Sound_If Sound;
+    Engine_If Engine;
+    Scene_If Scene;
+    Item_If Item;
+    SceneRef rBomb;
+    int iSmokeSound;
+
+    constructor()
+    {
+        rBomb = GeomObj.GetSceneRef();
+        Scene.MakeInActive(rSmokeInShaft1);
+        Scene.MakeInActive(rSmokeInShaft2);
+        GeomObj.sendCommandRecursive_i(rBomb, "MSG_EXPLOSIVESETEFFECTTIME", 120);
+        SetStartState(Idle);
+    }
+
+    state Idle()
+    {
+        Sleep(10000.0);
+    }
+
+    state Alarm()
+    {
+        if (Bool(GeomObj.CheckPointInsideBox(rInShaftBox, rBomb)))
+        {
+            Scene.makeActive(rSmokeInShaft1);
+            Scene.makeActive(rSmokeInShaft2);
+        }
+        Item.PlayItemSound(rBomb, rSoundBomb);
+        Sleep(2.0);
+        iSmokeSound = Item.PlayItemSound(rBomb, rSoundSmoke);
+        GeomObj.SendScriptCommand_r(rLevelControl, "SmokeAlarm", rBomb);
+        SwitchState(Idle);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        MSG_EXPLODE:
+        {
+            SwitchState(Alarm);
+        }
+
+        SmokeAlarmOff:
+        {
+            Sound.StopSound(iSmokeSound);
+        }
+    }
+}

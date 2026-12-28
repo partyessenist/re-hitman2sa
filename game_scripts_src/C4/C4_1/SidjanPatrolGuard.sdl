@@ -1,0 +1,86 @@
+InEvent HelpSidjan {}
+
+Script SidjanPatrolGuard extends petronaPatrolGuard
+{
+    NativeImport
+    {
+        SceneRef HelpSidjanPoint;
+    }
+
+    String sSuit;
+
+    constructor()
+    {
+        SetStartState(Startup);
+    }
+
+    function StartSidjanGoal(int iGoal, SceneRef iTarget)
+    {
+        switch (iGoal)
+        {
+            case 10: { SwitchState(HelpSidjan); }
+            case 11: { SwitchState(WaitForHitman); }
+            default: { DispatchPatrolGoal(iGoal, iTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef iTarget)
+    {
+        StartSidjanGoal(iGoal, iTarget);
+    }
+
+    state HelpSidjan()
+    {
+        DrawWeapon();
+        RunToRefLocationWait(HelpSidjanPoint);
+        PopGoal();
+        PushGoalNow(iValue1000 + 100, 11, rNoTarget);
+    }
+
+    state WaitForHitman()
+    {
+        PlayAnimWait(aGunKneeling);
+
+        HandleEvent(InEvent ev)
+        {
+            CheckInsideEnter:
+            {
+                PopGoal();
+                NewTarget(iRefHitman);
+                ProcessGoal();
+            }
+
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ObjectVisible:
+        {
+            if (ev.rObject == iRefHitman)
+            {
+                sSuit = LevelControl.getSuitName(iRefHitman);
+                if (Bool(sSuit.contains("Delivery")))
+                {
+                    if (eagerAnd(bWarningZone, !bRestrictedZone))
+                        PushGoalNow(iValue300 + 10, 6, iRefHitman);
+                    else if (bRestrictedZone)
+                    {
+                        NewTarget(iRefHitman);
+                        ProcessGoal();
+                    }
+
+                    InheritedHandler(HANDLED);
+                }
+                else
+                    InheritedHandler();
+            }
+            else
+                InheritedHandler();
+        }
+
+        HelpSidjan: { PushGoalNow(iValue1000 + 50, 10, rNoTarget); }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

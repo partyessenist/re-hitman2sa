@@ -1,0 +1,120 @@
+type Position { float fx, fy, fz; }
+
+InEvent CheckInsideEnter { String Name; }
+InEvent CheckInsideLeave { String Name; }
+
+// Additional unused event and type declarations remain in the layout.
+InEvent ObjectVisible { SceneRef rObject; }
+InEvent ObjectNotVisible { SceneRef rObject; }
+InEvent MsgReachedDest, MsgPreReachedDest, SE_RocketHit;
+
+InEvent VehicleNear
+{
+    float x1, y1, z1, x2, y2, z2;
+    SceneRef rVehicle;
+}
+
+InEvent VehicleLastCall
+{
+    float fValue;
+    int iValue;
+    SceneRef rVehicle;
+}
+
+InEvent VehicleHit
+{
+    float x1, y1, z1, x2, y2, z2, fValue;
+    SceneRef rVehicle;
+}
+
+Script GenericMoveOnSpline
+{
+    NativeImport
+    {
+        SceneRef rExplode;
+    }
+
+    Geom_If GeomObj;
+    Scene_If Scene;
+    Engine_If Engine;
+    MoveOnSpline_if Movement;
+    GUI_if GUI;
+    SceneRef rSpline;
+    String sName;
+    int iUnused;
+    SceneRef rHitmanGround, rTrackLinkObjects;
+    float fValue34;
+    int bReachedDest;
+
+    constructor()
+    {
+        rSpline = Movement.GetSceneRef();
+        sName = Scene.NameForObject(rSpline);
+        fValue34 = -1.0;
+        rHitmanGround = Scene.GetSceneRef("HitmanGround");
+        rTrackLinkObjects = Scene.FindGeom("TrackLinkObjects");
+        bReachedDest = 0;
+    }
+
+    function SetVisFov(float angle)
+    {
+        Movement.SendCommand_rf(rTrackLinkObjects, "Msg_SetVisFov", rSpline, angle);
+    }
+
+    function SetVisRange(float range)
+    {
+        Movement.SendCommand_rf(rTrackLinkObjects, "Msg_SetVisRange", rSpline, range);
+    }
+
+    // Only the single-cell argument count survives for these empty bodies.
+    function UnknownC0(int value) {}
+    function UnknownCB(int value) {}
+
+    function Stop(float distance)
+    {
+        Movement.Stop(distance);
+    }
+
+    function StopAndWait(float distance)
+    {
+        Movement.Stop(distance);
+        bReachedDest = 0;
+        WaitForCondition(bReachedDest);
+    }
+
+    function MoveToSplineVal(float position, int flag)
+    {
+        Movement.MoveToSplineVal(position, flag);
+    }
+
+    function MoveToSplineValAndWait(float position, int flag)
+    {
+        Movement.MoveToSplineVal(position, flag);
+        bReachedDest = 0;
+        WaitForCondition(bReachedDest);
+    }
+
+    function MoveToRef(SceneRef target, float value, int flag)
+    {
+        Movement.MoveToRef(target, value, flag);
+    }
+
+    function MoveToRefAndWait(SceneRef target, float value, int flag)
+    {
+        Movement.MoveToRef(target, value, flag);
+        bReachedDest = 0;
+        WaitForCondition(bReachedDest);
+    }
+
+    function OnVisible(SceneRef target) {}
+    function OnHidden(SceneRef target) {}
+
+    HandleEvent(InEvent ev)
+    {
+        MsgReachedDest: { bReachedDest = 1; }
+        MsgPreReachedDest: {}
+        ObjectVisible: { OnVisible(ev.rObject); }
+        ObjectNotVisible: { OnHidden(ev.rObject); }
+        UnknownEvent: {}
+    }
+}

@@ -1,0 +1,22 @@
+#ifndef REH2_HM2_EVENT_TRANSLATORS_H
+#define REH2_HM2_EVENT_TRANSLATORS_H
+
+#include "engine/SDL_Engine/event_translator.h"
+
+DECLARE_EVENT_TRANSLATOR(VehicleEventTranslator_t);
+DECLARE_EVENT_TRANSLATOR(Signature_s_EventTranslator_t);
+DECLARE_EVENT_TRANSLATOR(Signature_i_EventTranslator_t);
+DECLARE_EVENT_TRANSLATOR(Signature_ii_EventTranslator_t);
+DECLARE_EVENT_TRANSLATOR(Signature_iii_EventTranslator_t);
+DECLARE_EVENT_TRANSLATOR(Signature_is_EventTranslator_t);
+DECLARE_EVENT_TRANSLATOR(Signature_isi_EventTranslator_t);
+DECLARE_EVENT_TRANSLATOR(Signature_if_EventTranslator_t);
+DECLARE_EVENT_TRANSLATOR(Signature_f_EventTranslator_t);
+DECLARE_EVENT_TRANSLATOR(Signature_fff_EventTranslator_t);
+DECLARE_EVENT_TRANSLATOR(HM2_Heavy_EventTranslator_t);
+DECLARE_EVENT_TRANSLATOR(HM2SoundEventTranslator_t);
+DECLARE_EVENT_TRANSLATOR(HM2EmptyEventTranslator_t);
+DECLARE_EVENT_TRANSLATOR(Signature_ptri_EventTranslator_t);
+DECLARE_EVENT_TRANSLATOR(HM2ProjectilHit_Translator_t);
+
+#endif

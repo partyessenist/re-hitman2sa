@@ -1,0 +1,87 @@
+InEvent HitmanTooNear {}
+InEvent HitmanNear {}
+
+Script SewerRat extends Being2
+{
+    NativeImport
+    {
+        ConditionList_If SewerPoints;
+    }
+
+    int aRatIdle;
+    SceneRef rDestination;
+    float fChance;
+
+    constructor()
+    {
+        aRatIdle = TrackLinkObj.getAnimHandle("Stand_Tense");
+        Link.SetFootWear("None");
+        Actor.SetStopDistance(1.0);
+        Fork(WatchOut);
+        SetStartState(RunAroundSewers);
+    }
+
+    function InitAnimHandles()
+    {
+        aHitHeadFrontBig = TrackLinkObj.getAnimHandle("HeadShot");
+        aStandRelaxed = TrackLinkObj.getAnimHandle("Stand_Relaxed");
+        aStandTense = TrackLinkObj.getAnimHandle("Stand_Tense");
+        aStandTenseAlt = TrackLinkObj.getAnimHandle("Stand_Tense");
+        aStandScared = TrackLinkObj.getAnimHandle("Stand_Tense");
+        aDefaultRelaxed = TrackLinkObj.getAnimHandle("Stand_Relaxed");
+        aDefaultTense = TrackLinkObj.getAnimHandle("Stand_Tense");
+        aDefaultTenseAlt = TrackLinkObj.getAnimHandle("Stand_Tense");
+        aDefaultScared = TrackLinkObj.getAnimHandle("Stand_Tense");
+    }
+
+    function Squeak(String sSound, int iMode, int bAlways)
+    {
+        fChance = Engine.random();
+        if (bAlways)
+            PlaySoundFromSet(sSound, iMode);
+        else if (fChance > 0.5)
+            PlaySoundFromSet(sSound, iMode);
+    }
+
+    state WatchOut()
+    {
+        if (DistanceToHitman() < 3.0)
+            Geom.SendScriptCommand(iRefThis, "HitmanTooNear");
+        else if (DistanceToHitman() < 10.0)
+            Geom.SendScriptCommand(iRefThis, "HitmanNear");
+        Sleep(0.5);
+    }
+
+    state ContemplateMove()
+    {
+        PlayAnimLoop(aRatIdle);
+        Squeak("*Squeak*", 0, 0);
+        Sleep(Engine.random() * 5.0);
+        SwitchState(RunAroundSewers);
+    }
+
+    state RunAroundSewers()
+    {
+        rDestination = SewerPoints.GetRndLocation(rDestination);
+        Squeak("*Squeak*", 0, 0);
+        RunToRefLocationWait(rDestination);
+        SwitchState(ContemplateMove);
+
+        HandleEvent(InEvent ev)
+        {
+            HitmanNear: { SwitchState(ContemplateMove); }
+            HitmanTooNear: { SwitchState(RunAroundSewers); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HM2_ProjectileHit:
+        {
+            Squeak("*Squeak*", 0, 1);
+            InheritedHandler();
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

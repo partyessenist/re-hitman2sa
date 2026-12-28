@@ -1,0 +1,262 @@
+InEvent CheckInsideEnter
+{
+    String name;
+}
+InEvent ToggleLaserBeams;
+InEvent LaserDoorAreaEnter
+{
+    SceneRef rActor;
+}
+InEvent LaserDoorAreaLeave
+{
+    SceneRef rActor;
+}
+InEvent LaserDoorActivate, LaserDoorDeactivate, LaserDoorDeactivateTimed;
+InEvent LaserDoorForceActive, LaserDoorForceInactive;
+
+Script LaserDoor
+{
+    NativeImport
+    {
+        SceneRef LaserBeams, AlarmReciever;
+        int iKeycardType;
+        SoundSetRef rDoorAlarmSet;
+        SceneRef rSoundEmitter;
+        GuardArbiter_if rArbiter;
+        int iAlarmState;
+    }
+
+    Geom_If GeomObj;
+    Scene_If Scene;
+    Engine_If Engine;
+    LevelControl_if LevelControl;
+    Sound_If Sound;
+    Item_If Item;
+    GUI_if GUI;
+    int bActive, bGuardsAlerted;
+    SceneRef rDoor, rHitmanGround;
+    int iReserved, nInside;
+    float fReactivateTime;
+    int iLaserSound, bForcedOff;
+    SceneRef rCard;
+    int iWave, iSound, iPlaying;
+
+    constructor()
+    {
+        rDoor = GeomObj.GetSceneRef();
+        rHitmanGround = Scene.GetSceneRef("HitmanGround");
+        bActive = 1;
+        bGuardsAlerted = 0;
+        nInside = 0;
+        fReactivateTime = -1.0;
+        bForcedOff = 0;
+        SetLaserSound(1);
+        SetStartState(RunDoor);
+    }
+
+    function int HasKeycard()
+    {
+        if (iKeycardType == 0)
+        {
+            rCard = Item.GetRef(rHitmanGround, "KeyCard");
+        }
+        else
+        {
+            rCard = Item.GetRef(rHitmanGround, "KeyCardSpecial");
+        }
+        if (rCard)
+        {
+            return 1;
+        }
+        else
+        {
+            return 0;
+        }
+    }
+
+    function int IsAlive(SceneRef rActor)
+    {
+        if (LevelControl.IsDeadBody(rActor))
+        {
+            return 0;
+        }
+        else
+        {
+            return 1;
+        }
+    }
+
+    function SetLasers(int bOn)
+    {
+        if (!bOn)
+        {
+            Scene.HideObject(LaserBeams);
+            bActive = 0;
+            SetLaserSound(bActive);
+        }
+        else
+        {
+            Scene.UnHideObject(LaserBeams);
+            bActive = 1;
+            SetLaserSound(bActive);
+        }
+    }
+
+    function TryKeycard()
+    {
+        if (HasKeycard())
+        {
+            if (bActive)
+            {
+                fReactivateTime = Engine.GetTime() + 5.0;
+                SetLasers(0);
+            }
+        }
+        else
+        {
+            GUI.DisplayWarningTimed("C3-3/Info/IncorrectKeycard", 1.0);
+        }
+    }
+
+    function int PlayDoorSound(String pattern, SceneRef rEmitter)
+    {
+        iWave = Sound.FindInSoundSet(rDoorAlarmSet, pattern);
+        iSound = Sound.CastToIdx(iWave);
+        iPlaying = Sound.Play3DSound2(iSound, rEmitter, 0, 0.0);
+        Sound.SetVolume(iPlaying, 50);
+        Sound.SetMinDist(iPlaying, 0.75);
+        return iPlaying;
+    }
+
+    function SetLaserSound(int bOn)
+    {
+        PlayDoorSound("*Button*", rSoundEmitter);
+        if (bOn)
+        {
+            iLaserSound = PlayDoorSound("*Laser*", rSoundEmitter);
+        }
+        else
+        {
+            Sound.StopSound(iLaserSound);
+        }
+    }
+
+    state RunDoor()
+    {
+        float fNow;
+        String sDoorName;
+
+        if (!bForcedOff)
+        {
+            fNow = Engine.GetTime();
+            if (eagerAnd(fReactivateTime > 0.0, fReactivateTime > fNow))
+            {
+                sDoorName = Scene.NameForObject(rDoor);
+            }
+
+            if (eagerAnd(eagerAnd(eagerAnd(!bActive, nInside == 0), fReactivateTime > 0.0),
+                         fNow > fReactivateTime))
+            {
+                SetLasers(1);
+                fReactivateTime = 1.0;
+            }
+            else
+            {
+                Sleep(1.0 + Engine.Random() / 2.0);
+            }
+        }
+        else
+        {
+            Sleep(2.0 + Engine.Random() / 2.0);
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckInsideEnter:
+        {
+            if (bActive)
+            {
+                if (!bGuardsAlerted)
+                {
+                    rArbiter.BroadcastMessageClosestNToRef_i(rDoor, rDoor, "EnterAlarmState", 15, iAlarmState);
+                }
+                GeomObj.SendCommand_r(AlarmReciever, "LaserBeamEnter", rDoor);
+                bGuardsAlerted = 1;
+                PlayDoorSound("*Alarm*", rSoundEmitter);
+            }
+        }
+
+        ToggleLaserBeams:
+        {
+            if (!bForcedOff)
+            {
+                TryKeycard();
+            }
+        }
+
+        LaserDoorAreaEnter:
+        {
+            if (!bForcedOff)
+            {
+                nInside++;
+                if (bActive)
+                {
+                    SetLasers(0);
+                }
+            }
+        }
+
+        LaserDoorAreaLeave:
+        {
+            if (!bForcedOff)
+            {
+                nInside--;
+                if (nInside == 0)
+                {
+                    SetLasers(1);
+                }
+            }
+        }
+
+        LaserDoorActivate:
+        {
+            if (!bForcedOff)
+            {
+                SetLasers(1);
+            }
+        }
+
+        LaserDoorDeactivate:
+        {
+            if (!bForcedOff)
+            {
+                fReactivateTime = -1.0;
+                SetLasers(0);
+            }
+        }
+
+        LaserDoorDeactivateTimed:
+        {
+            if (!bForcedOff)
+            {
+                TryKeycard();
+            }
+        }
+
+        LaserDoorForceInactive:
+        {
+            bForcedOff = 1;
+            fReactivateTime = -1.0;
+            SetLasers(0);
+        }
+
+        LaserDoorForceActive:
+        {
+            bForcedOff = 0;
+            fReactivateTime = -1.0;
+            SetLasers(1);
+        }
+        UnknownEvent: {}
+    }
+}

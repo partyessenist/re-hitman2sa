@@ -1,0 +1,57 @@
+Script BodyGuardCurious extends BodyguardBase
+{
+    constructor()
+    {
+        PushGoal(10, 2, rNoTarget);
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 2: { SwitchState(GuardCurious); }
+            default: { DispatchBodyguardGoal(iGoal, rTarget); }
+        }
+    }
+
+    state GuardCurious()
+    {
+        String sSuit;
+
+        PlayAnimLoop(aGuardRelaxed);
+        ReturnToGuardPoint();
+        iAlertMode = 0;
+        HolsterWeapon();
+        fGuardStart = Engine.getTime();
+        Sleep(5.0);
+
+        if (tFuzzyOut.fAlert > 0.2)
+            AlertLookout();
+        else
+            RelaxedLookout();
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                if (ev.rObject == iRefHitman)
+                {
+                    sSuit = LevelControl.GetSuitName(iRefHitman);
+                    if (sSuit != "Doctor_01_HMas")
+                    {
+                        if (sSuit == "Patient_HMas")
+                        {
+                            if (Engine.random() > 0.5)
+                                TryPushGoal(260, 510, rNoTarget);
+                        }
+                        else
+                            TryPushGoal(260, 510, rNoTarget);
+                    }
+                }
+                ParentHandler();
+            }
+
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+}

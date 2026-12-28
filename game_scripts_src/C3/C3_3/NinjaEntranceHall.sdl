@@ -1,0 +1,147 @@
+InEvent CreakyFloorEnter
+{
+    SceneRef rLocation;
+}
+
+Script NinjaEntranceHall extends NinjaGuard
+{
+    int aLookUp;
+    SceneRef rCreak;
+    int iCreaks;
+
+    constructor()
+    {
+        aLookUp = TrackLinkObj.getAnimHandle("Ub_LookUp");
+        rCreak = rNoTarget;
+        iCreaks = 0;
+        SetStartState(Guard);
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 10:
+            {
+                SwitchState(LookAround);
+            }
+            default:
+            {
+                StartNinjaGoal(goal, target);
+            }
+        }
+    }
+
+    function int HeardRepeatedCreaks()
+    {
+        if (iCreaks > 1)
+        {
+            return 1;
+        }
+        return 0;
+    }
+
+    state Guard()
+    {
+        PlayAnimLoop(aStandRelaxedMan);
+        ReturnToGuardPoint();
+        iAlertMode = 0;
+        holsterWeapon();
+        fGuardStart = Engine.getTime();
+        Sleep(10000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround:
+            {
+                ParentHandler(HANDLED);
+            }
+
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state ReactCreakySoundHeard()
+    {
+        float roll;
+        iAlertMode = 2;
+        roll = Engine.random();
+        SwitchDist(roll)
+        {
+            Upto 0.7:
+            {
+                PushGoal(700, 402, rCreak);
+            }
+            Upto 1.0:
+            {
+                PushGoal(700, 403, rCreak);
+            }
+        }
+        PushGoal(699, 10, rNoTarget);
+        PushGoal(698, 402, GuardPoint);
+        PushGoal(300, 500, rNoTarget);
+        ProcessGoal();
+    }
+
+    state LookAround()
+    {
+        PlayAnimWait(aLookDown);
+        PlayAnimWait(aLookUp);
+        PlayAnimWait(aLookAround);
+        PlayAnimWait(aScratchHead);
+        PlayAnimWait(aShrugShoulders);
+        FinishGoal();
+    }
+
+    state RunToLocation()
+    {
+        RunToRefLocationWait(rCreak);
+        SwitchState(LookAround2);
+    }
+
+    state LookAround2()
+    {
+        PlayAnimWait(aLookDown);
+        PlayAnimWait(aLookUp);
+        PlayAnimWait(aLookAround);
+        PlayAnimWait(aScratchHead);
+        PlayAnimWait(aShrugShoulders);
+    }
+
+    state RunBack()
+    {
+        WalkToRefLocationWait(GuardPoint);
+        iAlertMode = 0;
+        SwitchState(NinjaGuard.StandGuard);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Thread_TurnAround:
+        {
+            if (iAlertMode != 0)
+            {
+                InheritedHandler();
+            }
+        }
+
+        CreakyFloorEnter:
+        {
+            rCreak = ev.rLocation;
+            iCreaks++;
+            if (HeardRepeatedCreaks())
+            {
+                Engine.print("Ninja1stFloorGuard.sdl: Creaky floor enter");
+                SwitchState(ReactCreakySoundHeard);
+            }
+        }
+
+        UnknownEvent:
+        {
+            ParentHandler();
+        }
+    }
+}

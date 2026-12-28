@@ -1,0 +1,148 @@
+Script GuardStairs extends Guard62Entrance
+{
+    NativeImport
+    {
+        SceneRef rColleage;
+    }
+
+    String sAdmission, sHitmanSuit, sZone;
+
+    constructor()
+    {
+        SetStartState(Startup);
+    }
+
+    // Retail slot 211 has a different frame in the parent. No adapter is emitted.
+    function String AdmissionText() rebinds AdmissionLine
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.5: { sAdmission = "/C6-2/Guards/Second_Floor/Admitted/1"; }
+            upto 1.0: { sAdmission = "/C6-2/Guards/Second_Floor/Admitted/2"; }
+        }
+        return sAdmission;
+    }
+
+    function int IsPatient(String sSuit)
+    {
+        if (Bool(sSuit.contains("Patient")))
+            return 1;
+        return 0;
+    }
+
+    function DispatchStairsGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 4: { SwitchState(WarnHitman); }
+            default: { DispatchEntranceGoal(iGoal, rTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        DispatchStairsGoal(iGoal, rTarget);
+    }
+
+    state Startup()
+    {
+        PushGoalNow(100, 1, rNoTarget);
+        ProcessGoal();
+    }
+
+    state WarnHitman()
+    {
+        float fStart;
+        float fDuration;
+        String sEnteredZone, sVisitorSuit, sLeftZone;
+
+        fStart = Engine.getTime();
+        LookAt(iRefHitman);
+        fWarningStart = Engine.getTime();
+        LevelControl.SendCommand_i("dialog_playing", 1);
+        switch (iWarning)
+        {
+            case 0:
+            {
+                iWarning++;
+                fDuration = Dialog.ShowText3D("/C6-2/Guards/Second_Floor/Refused_Admission/2", iRefThis, 100.0, 2.5);
+                PlayAnimWait(aDenyAccess);
+            }
+            case 1:
+            {
+                iWarning++;
+                fDuration = Dialog.ShowText3D("/C6-2/Guards/Ground_Floor/Refuse_Admission/1", iRefThis, 100.0, 2.5);
+                PlayAnimWait(aDenyAccess02);
+            }
+            case 2:
+            {
+                iWarning++;
+                fDuration = Dialog.ShowText3D("/C6-2/Guards/Ground_Floor/Refuse_Admission/2", iRefThis, 100.0, 2.5);
+                DrawWeapon();
+                PlayAnimWait(aDenyAccess04);
+            }
+            case 3:
+            {
+                NewTarget(iRefHitman);
+                SwitchState(AttackTarget);
+                FinishGoal();
+            }
+        }
+        while (Engine.getTime() - fStart < fDuration)
+            PlayAnimWait(aStandRelaxedMan);
+        WaitUntilTextHidden();
+        Dialog.RemoveText();
+        LevelControl.SendCommand_i("dialog_playing", 0);
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            CheckInsideEnter:
+            {
+                sEnteredZone = ev.Name;
+                sVisitorSuit = LevelControl.getSuitName(iRefHitman);
+                if (sEnteredZone.contains("Restricted") && !IsPatient(sVisitorSuit))
+                {
+                    Dialog.RemoveText();
+                    NewTarget(iRefHitman);
+                    SwitchState(AttackTarget);
+                    FinishGoal();
+                }
+            }
+            CheckInsideLeave:
+            {
+                sLeftZone = ev.Name;
+                if (!iAlertMode && sLeftZone.contains("Warning"))
+                {
+                    LookAt(rNoTarget);
+                    Dialog.RemoveText();
+                    FinishGoal();
+                }
+            }
+            Thread_TurnAround: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckInsideEnter:
+        {
+            sHitmanSuit = LevelControl.getSuitName(iRefHitman);
+            sZone = ev.Name;
+            if (bHitmanVisible && sZone.contains("Warning"))
+            {
+                if (!IsPatient(sHitmanSuit))
+                    PushGoalNow(550, 4, rNoTarget);
+                else if (eagerAnd(!bAdmitted, IsPatient(sHitmanSuit)))
+                    PushGoalNow(550, 3, rNoTarget);
+            }
+            else if (eagerAnd(bHitmanVisible && sZone.contains("Restricted"), !IsPatient(sHitmanSuit)))
+            {
+                NewTarget(iRefHitman);
+                SwitchState(AttackTarget);
+            }
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

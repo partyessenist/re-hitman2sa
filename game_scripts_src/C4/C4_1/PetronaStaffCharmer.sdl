@@ -1,0 +1,75 @@
+InEvent Talk;
+InEvent Listen;
+InEvent DoneTalking;
+
+Script PetronaStaffCharmer extends PetronaStaffCleaner
+{
+    NativeImport
+    {
+        SceneRef rFireman;
+        SceneRef rCharmPoint;
+    }
+
+    int aListen1, aListen2, aListen4;
+
+    constructor()
+    {
+        aListen1 = TrackLinkObj.getAnimHandle("UB_Listening01");
+        aListen2 = TrackLinkObj.getAnimHandle("UB_Listening02");
+        aListen4 = TrackLinkObj.getAnimHandle("UB_Listening04");
+        SetStartState(PetronaStaffCleaner.goToToilet);
+    }
+
+    state Normal()
+    {
+        SwitchVarState(resume);
+    }
+
+    state GoToCharmPoint()
+    {
+        resume = CurrentState();
+        WalkToRefLocationWait(rCharmPoint);
+        TurnToObject(rFireman, 0);
+        SwitchState(Talk);
+    }
+
+    state Talk()
+    {
+        resume = CurrentState();
+        Geom.sendScriptCommand(rFireman, "ComeAndCharmMe");
+        PlayAnimWait(aTalking01);
+        PlayAnimWait(aTalking02);
+        PlayAnimWait(aTalking03);
+        PlayAnimWait(aTalking04);
+
+        HandleEvent(InEvent ev)
+        {
+            Talk: {}
+            Thread_TurnAround: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state Listen()
+    {
+        resume = CurrentState();
+        PlayAnimWait(aListen1);
+        PlayAnimWait(aListen2);
+        PlayAnimWait(aListen4);
+
+        HandleEvent(InEvent ev)
+        {
+            Talk: { SwitchState(Talk); }
+            Thread_TurnAround: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Talk: { SwitchState(GoToCharmPoint); }
+        Listen: { SwitchState(Listen); }
+        DoneTalking: { SwitchState(PetronaStaffCleaner.goToToilet); }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

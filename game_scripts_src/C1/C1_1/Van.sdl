@@ -1,0 +1,72 @@
+InEvent Drive { int iFast; }
+
+Script Van extends GenericCar
+{
+    NativeImport
+    {
+        SoundSetRef TruckSounds;
+    }
+
+    // Two unused four-byte cells precede the path reference.
+    int iUnused1, iUnused2;
+    SceneRef rPath;
+
+    constructor()
+    {
+        rPath = Car.GetRefToPath();
+        Car.SetMoveParams(500.0, 400.0, 350.0, 350.0);
+        Car.SetMoveSoundParams(-700, 1.5);
+        Car.SetRollingSoundParams(-700, 1.0);
+        Car.SetPath(rPath, 1.0);
+        Car.InitCarPosDir(1);
+        Car.UseWarnSystem(0);
+        SetStartState(Idle);
+    }
+
+    state Idle()
+    {
+        Sleep(10000.0);
+    }
+
+    state StartEngine()
+    {
+        Car.SoundEngineStart();
+        Sleep(0.2);
+        Car.StartMoveSound();
+        Sleep(1.0);
+
+        Car.SoundSpeedUp();
+        Sleep(0.8);
+        Car.SoundSpeedUp();
+        Sleep(0.8);
+        Car.SoundSpeedUp();
+        Sleep(0.8);
+
+        Car.SoundGearShift();
+        Sleep(0.2);
+        Car.StartRollingSound();
+        SwitchState(Drive);
+    }
+
+    state Drive()
+    {
+        Car.UseWarnSystem(1);
+        DriveForwardAndWait(0.0, 1);
+        Car.StopRollingSound();
+        Car.StopMoveSound();
+        Scene.HideRecursive(rSpline);
+        SwitchState(Idle);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Drive:
+        {
+            if (Bool(ev.iFast))
+                Car.SetMoveParams(1000.0, 800.0, 700.0, 700.0);
+
+            SwitchState(StartEngine);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

@@ -1,0 +1,206 @@
+InEvent HitmanSpotted
+{
+    float PosX, PosY, PosZ;
+}
+InEvent WindowBroken
+{
+    SceneRef rWindow;
+}
+
+Script SecurityGuardPatrol extends PatrolGuard
+{
+    NativeImport
+    {
+        List_If m_AlarmList;
+    }
+
+    int aCheckWatch, aListen;
+    Position tSpottedPos;
+    SceneRef rAlarmPoint;
+    bool bPlayedActionLine;
+    String sActionLine;
+    SceneRef rBrokenWindow;
+
+    constructor()
+    {
+        aCheckWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        aListen = TrackLinkObj.getAnimHandle("UB_Listening02");
+        bPlayedActionLine = 0;
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        tSpottedPos.fX = 0.0;
+        tSpottedPos.fY = 0.0;
+        tSpottedPos.fZ = 0.0;
+        switchDist (Engine.random())
+        {
+            upto 0.3: { Actor.ReplaceMove("Walk", "Forward", aPatrolRelaxed); }
+        }
+        switchDist (Engine.random())
+        {
+            upto 0.5: { EnableWhistling(); }
+            upto 1.0: { EnableHumming(); }
+        }
+        PlayAnim(aStandRelaxedMan);
+        SetStartState(Normal);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit == "ProgrammersSidjan_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue450);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        else if (sSuit == "SecurityGuardsPetronas_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue450);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        else if (sSuit == "SysAdmSidjan_HMas")
+        {
+            fRecognitionRadius = Float(iValue450);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        fRecognitionRadius = Float(iValue600);
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function PlayActionLine()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.25: { sActionLine = "/C4-2/Guards/ActionMode1"; }
+            upto 0.5:  { sActionLine = "/C4-2/Guards/ActionMode2"; }
+            upto 0.75: { sActionLine = "/C4-2/Guards/ActionMode3"; }
+            upto 1.0:  { sActionLine = "/C4-2/Guards/ActionMode5"; }
+        }
+        Dialog.OneLiner(sActionLine, iRefThis, 100.0, 2.5);
+    }
+
+    function OnAttackTargetPlaySound()
+    {
+        if (Bool(!Mute))
+        {
+            if (!bPlayedActionLine)
+            {
+                bPlayedActionLine = 1;
+                PlayActionLine();
+            }
+        }
+    }
+
+    function OnBodySearchFinished()
+    {
+        SwitchState(AlarmMode);
+    }
+
+    function PatrolGesture()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.3:
+            {
+                PlayAnimWait(aCheckWatch);
+                PlayAnimLoop(aStandRelaxedMan);
+            }
+            upto 0.5: { PlayAnimLoop(aListen); }
+            upto 1.0:
+            {
+                PlayAnimWait(aLookAround);
+                PlayAnimLoop(aStandRelaxedMan);
+            }
+        }
+    }
+
+    function WaitAtPatrolPoint()
+    {
+        PatrolGesture();
+        Sleep(WaitTime);
+    }
+
+    function OnPathRequest()
+    {
+        if (bContinuePath && !iAlertMode)
+        {
+            if (IsWaitPoint(rPatrolPoint))
+                bWaitAtPoint = 1;
+            else
+            {
+                rPatrolPoint = WayPoints.GetSeqLocation(rPatrolPoint);
+                WalkToRefLocation(rPatrolPoint);
+            }
+        }
+    }
+
+    function ChooseAlarmPoint()
+    {
+        rAlarmPoint = m_AlarmList.GetRndLocationEx(rAlarmPoint);
+    }
+
+    function OnWake()
+    {
+        m_Arbiter.BroadcastMessageClosestN(iRefThis, "Alarm", 7);
+        SwitchState(AlarmMode);
+    }
+
+    state AlarmMode()
+    {
+        float fAlarmEnd;
+        fAlarmEnd = Engine.getTime() + 180.0;
+        SwitchState(RunToAlarmPos);
+
+        state RunToAlarmPos()
+        {
+            ChooseAlarmPoint();
+            RunToRefLocationWait(rAlarmPoint);
+            SwitchAbsDerivedState(DoAlarmStuff);
+        }
+
+        state DoAlarmStuff()
+        {
+            if (Engine.random() > 0.5)
+                PlayAnimWait(aTurn180QuickLeft);
+            else
+                PlayAnimWait(aTurn180QuickRight);
+            PlayAnimWait(aStandAlert);
+            if (Engine.random() > 0.5)
+                PlayAnimWait(aTurn180QuickLeft);
+            else
+                PlayAnimWait(aTurn180QuickRight);
+            SwitchAbsDerivedState(RunToAlarmPos);
+        }
+
+        state StandDown()
+        {
+            FinishGoal();
+        }
+    }
+
+    state RunToSpottedPosition()
+    {
+        RunToAbsLocationWait(tSpottedPos.fX, tSpottedPos.fY, tSpottedPos.fZ);
+        SwitchState(Normal);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HitmanSpotted:
+        {
+            tSpottedPos.fX = ev.PosX;
+            tSpottedPos.fY = ev.PosY;
+            tSpottedPos.fZ = ev.PosZ;
+            SwitchState(RunToSpottedPosition);
+        }
+        WindowBroken:
+        {
+            rBrokenWindow = ev.rWindow;
+            RunToRefLocation(rBrokenWindow);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

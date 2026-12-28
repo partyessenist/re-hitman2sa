@@ -1,0 +1,452 @@
+InEvent Mr17Killed {}
+InEvent Mr17KilledCloseup {}
+InEvent Mr17FoundDead {}
+InEvent Mr17SetPosition {}
+InEvent GuardFoundMr17 {}
+InEvent SlowDownTheCar {}
+InEvent StopTheCar {}
+InEvent Mr17Aiming {}
+InEvent CutSequence_LastFrame {}
+InEvent ScriptCharacterKilled { SceneRef Victim; }
+
+Script LevelControl extends LevelControlBase
+{
+    NativeImport
+    {
+        SceneRef m_rMr17CutScene;
+        SceneRef m_rExitCutScene;
+        SceneRef m_rMr17;
+        SceneRef m_rMr17CheckBox;
+        List_If m_rGuardList;
+    }
+
+    Engine_If MissionEngine;
+    GUI_if MissionGUI;
+    LevelControl_if Mission;
+    SceneRef rThis, rHitman;
+    String sUnused650;
+    bool bObjectiveCancelled;
+    SceneRef rActorA, rActorB;
+    bool bEnterDialog, bLeaveDialog;
+    String sPrefix, sPartA, sPartB;
+    StateRef stAfterDialog;
+    bool bDialogDone;
+    int iLocation;
+    String sSuit, sZone;
+
+    constructor()
+    {
+        bObjectiveCancelled = 0;
+        stAfterDialog = StateRef(Normal);
+        rThis = Geom.GetSceneRef();
+        ChangeMode(0);
+        rHitman = Scene.GetSceneRef("HitmanGround");
+        SetLocaleFolder("C7-1");
+        SetObjective(1, "C7-1/Laptop/1");
+        SetObjective(2, "C7-1/Laptop/2");
+        SetStartState(RunLevel);
+        iLocation = -1;
+        Scene.SetSceneInt("g_Mr17Location", iLocation);
+        Scene.SetSceneRef("g_Mr17", m_rMr17);
+        Scene.SetSceneBool("g_Mr17Killed", 0);
+        Scene.SetSceneBool("g_Mr17FoundDead", 0);
+        Scene.SetSceneInt("g_ObjectiveLevel", 1);
+        UpdateLocation(String());
+    }
+
+    function PositionMr17()
+    {
+        Geom.SendCommand(m_rMr17, "Mr17SetPosition");
+    }
+
+    function CheckIdentity()
+    {
+        if ((Scene.GetSceneInt("g_ObjectiveLevel") == 1))
+        {
+            if (Bool(Scene.GetSceneBool("g_Mr17Killed")))
+            {
+                if (!bObjectiveCancelled)
+                {
+                    SetObjective(1, "AllLevels/Info/ObjectiveCancelled");
+                    MissionGUI.displayInfo("AllLevels/JustInCase/ObjectiveStatusChanged");
+                    bObjectiveCancelled = 1;
+                }
+                Scene.SetSceneInt("g_ObjectiveLevel", 2);
+                SwitchState(PlayMr17CutScene);
+            }
+        }
+    }
+
+    function OnMr17Killed(int closeup)
+    {
+        Scene.SetSceneBool("g_Mr17Killed", 1);
+        if (closeup)
+        {
+            if (!bObjectiveCancelled)
+            {
+                SetObjective(1, "AllLevels/Info/ObjectiveCancelled");
+                MissionGUI.displayInfo("AllLevels/JustInCase/ObjectiveStatusChanged");
+                bObjectiveCancelled = 1;
+            }
+            Scene.SetSceneInt("g_ObjectiveLevel", 2);
+            SwitchState(PlayMr17CutScene);
+        } else {
+            m_rGuardList.SendCommandList("Mr17Killed");
+            MissionGUI.displayInfo("C7-1/Info/IdentifyAssassin");
+        }
+        Scene.CopyObjectPosDir(m_rMr17CheckBox, m_rMr17);
+    }
+
+    function ReportBody()
+    {
+        if (Bool(!Scene.GetSceneBool("g_Mr17FoundDead")))
+        {
+            MissionGUI.DisplayWarning("C7-1/Info/FoundDeadAssassin");
+            sSuit = Mission.GetSuitName(m_rMr17);
+            if (Bool(sSuit.contains("Nude")))
+            {
+                MissionGUI.DisplayWarning("C7-1/Info/LookingForClone");
+            }
+            m_rGuardList.SendCommandList("Mr17FoundDead");
+            Scene.SetSceneBool("g_Mr17FoundDead", 1);
+        }
+    }
+
+    function CheckMetro()
+    {
+        if ((Scene.GetSceneInt("g_ObjectiveLevel") == 2))
+        {
+            CompleteObjective(2);
+            Scene.SetSceneInt("g_ObjectiveLevel", 3);
+            SwitchState(MissionCompleted);
+        }
+    }
+
+    function UpdateLocation(String zone)
+    {
+        Scene.SetSceneInt("g_HitmanLocation", 0);
+        if (zone == "Mr17CheckBox")
+        {
+            Scene.SetSceneInt("g_HitmanLocation", 1);
+            CheckIdentity();
+        } else {
+            if (zone == "HitmanInSniperHouse")
+            {
+                Scene.SetSceneInt("g_HitmanLocation", 2);
+                PositionMr17();
+            } else {
+                if (zone == "HitmanApproachSouth")
+                {
+                    Scene.SetSceneInt("g_HitmanLocation", 3);
+                    PositionMr17();
+                } else {
+                    if (zone == "HitmanApproachEast")
+                    {
+                        Scene.SetSceneInt("g_HitmanLocation", 4);
+                        PositionMr17();
+                    } else {
+                        if (Bool(zone.contains("Metro")))
+                        {
+                            Scene.SetSceneInt("g_HitmanLocation", 5);
+                            CheckMetro();
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    function RestoreMode()
+    {
+        ResetEntry();
+        bPlaying = 0;
+        iCurrentWave = 0;
+        bAllowFade = 1;
+        ChangeMode(iPreviousMode);
+    }
+
+    function CancelDialog()
+    {
+        Dialog.Leave();
+        SwitchVarState(stAfterDialog);
+        return;
+    }
+
+    function BeginDialog(String prefix, String partA, String partB, StateRef after)
+    {
+        rActorA = rThis;
+        rActorB = rHitman;
+        bEnterDialog = 1;
+        bLeaveDialog = 1;
+        sPrefix = String.fromValue(prefix);
+        sPartA = String.fromValue(partA);
+        sPartB = String.fromValue(partB);
+        stAfterDialog = after;
+        Dialog.DisableMapAndDrag();
+        Sleep(0.01);
+        SwitchState(DialogRun);
+    }
+
+    function WaitForText()
+    {
+        while (Bool(Dialog.IsShowingText()))
+        {
+            Sleep(0.01);
+        }
+    }
+
+    state DialogRun()
+    {
+        bool bNext;
+        bool bCameraA;
+        int iLines;
+        SceneRef rController;
+        String sLine;
+        int iNumber;
+        float fDuration;
+        bool bEntered;
+        SceneRef rOSD;
+        bool bOK;
+        bDialogDone = 0;
+        rController = Scene.GetSceneRef("LevelControl");
+        Geom.SendCommand_i(rController, "dialog_playing", 1);
+        Dialog.SetActorA(rActorA);
+        Dialog.SetActorB(rActorB);
+        Dialog.SetDlgController(rThis);
+        iNumber = 1;
+        bNext = 1;
+        bCameraA = 1;
+        sLine = sPrefix # iNumber # sPartA;
+        if (Bool(!Dialog.ResourceExists(sLine)))
+        {
+            sLine = sPrefix # iNumber # sPartA;
+            if (Bool(Dialog.ResourceExists(sLine)))
+            {
+                bCameraA = 0;
+            }
+        }
+        if (bEnterDialog)
+        {
+            bEntered = 0;
+            Dialog.RequestEnter();
+            waitForCondition(bEntered);
+            if (bCameraA)
+            {
+                Dialog.Enter();
+            } else {
+                Dialog.EnterToggle();
+            }
+        } else {
+            rOSD = Scene.GetSceneRef("rOSD");
+            Geom.SendCommand_r(rOSD, "MSG_OSDADDOWNER", rThis);
+        }
+        bOK = 0;
+        if (Bool(Dialog.ResourceExists(sPrefix)))
+        {
+            iLines++;
+            fDuration = Dialog.ShowText(sPrefix);
+            WaitForText();
+        } else {
+            while (bNext)
+            {
+                bNext = 0;
+                sLine = sPrefix # iNumber # sPartA;
+                if (Bool(Dialog.ResourceExists(sLine)))
+                {
+                    bNext = 1;
+                    if (!bCameraA)
+                    {
+                        Dialog.ToggleCamera();
+                        bCameraA = 1;
+                    }
+                    iLines++;
+                    fDuration = Dialog.ShowText(sLine);
+                    bOK = 0;
+                    WaitForText();
+                    Sleep(1.0);
+                }
+                sLine = sPrefix # iNumber # sPartB;
+                if (Bool(Dialog.ResourceExists(sLine)))
+                {
+                    bNext = 1;
+                    if (bCameraA)
+                    {
+                        Dialog.ToggleCamera();
+                        bCameraA = 0;
+                    }
+                    iLines++;
+                    fDuration = Dialog.ShowText(sLine);
+                    bOK = 0;
+                    WaitForText();
+                    Sleep(1.0);
+                }
+                iNumber++;
+            }
+        }
+        if (bLeaveDialog)
+        {
+            Dialog.Leave();
+        }
+        bDialogDone = 1;
+        if (Bool(!iLines)) {}
+        Geom.SendCommand_i(rController, "dialog_playing", 0);
+        SwitchVarState(stAfterDialog);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_End:
+            {
+                ParentHandler();
+            }
+            MSG_OSDCANCEL:
+            {
+                Geom.SendCommand_i(rController, "dialog_playing", 0);
+                if (bLeaveDialog)
+                {
+                    Dialog.Leave();
+                }
+                SwitchVarState(stAfterDialog);
+            }
+            MSG_OSDOK:
+            {
+                bOK = 1;
+            }
+            DLG_ENTER:
+            {
+                bEntered = 1;
+            }
+            Msg_InstantDeath:
+            {
+                CancelDialog();
+                ParentHandler();
+            }
+            HM2_ProjectileHit:
+            {
+                CancelDialog();
+                ParentHandler();
+            }
+            ReportNewTarget:
+            {
+                CancelDialog();
+                ParentHandler();
+            }
+            LNKANIMEND:
+            {
+                ParentHandler();
+            }
+            CheckInsideEnter:
+            {
+                ParentHandler(HANDLED);
+            }
+            CheckInsideLeave:
+            {
+                ParentHandler(HANDLED);
+            }
+        }
+    }
+
+    state RunLevel()
+    {
+        Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state Normal()
+    {
+        Sleep(1000.0);
+    }
+
+    state PlayMr17CutScene()
+    {
+        ChangeVolume(0.0, 0.1);
+        Sleep(2.0);
+        Geom.SendCommand_r(m_rMr17CutScene, "CutSequence_start", rThis);
+        rThis = Geom.GetSceneRef();
+        Sleep(10000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_LastFrame:
+            {
+                SwitchState(EndMr17CutScene);
+            }
+            CutSequence_End:
+            {
+                SwitchState(EndMr17CutScene);
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state EndMr17CutScene()
+    {
+        ChangeVolume(fVolume, 1.0);
+        MissionGUI.displayInfo("C7-1/Info/ReturnToMetro");
+        m_rGuardList.SendCommandList("Mr17Killed");
+        SwitchState(RunLevel);
+    }
+
+    state MissionCompleted()
+    {
+        Mission.MissionCompleted();
+        Sleep(100000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Mr17Aiming:
+        {
+            ChangeMode(iPreActionMode);
+        }
+        Mr17Killed:
+        {
+            OnMr17Killed(0);
+        }
+        Mr17KilledCloseup:
+        {
+            OnMr17Killed(1);
+        }
+        Mr17FoundDead:
+        {
+            ReportBody();
+        }
+        GuardFoundMr17:
+        {
+            ReportBody();
+        }
+        CheckInsideEnter:
+        {
+            iLocation = Scene.GetSceneInt("g_HitmanLocation");
+            if (iLocation != 0) {}
+            sZone = ev.Name;
+            UpdateLocation(sZone);
+        }
+        CheckInsideLeave:
+        {
+            UpdateLocation(String());
+        }
+        MSG_SOUNDNOTIFYSTOPPED:
+        {
+            if (eagerAnd((iMode == iPreActionMode), (ev.Sound == iRussiaAction)))
+            {
+                RestoreMode();
+            } else {
+                InheritedHandler();
+            }
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

@@ -1,0 +1,508 @@
+InEvent HitmanThresspassOn;
+InEvent HitmanThresspassOff;
+InEvent SmokeAlarm { SceneRef rSource; }
+InEvent SmokeAlarmOff;
+InEvent CharlieDead;
+InEvent SurveilanceDisabled;
+InEvent levelEndEntered;
+InEvent HelpSidjan;
+InEvent CutSequence_LastFrame;
+
+Script LevelControl4_1 extends LevelControlBase
+{
+    NativeImport
+    {
+        ConditionList_If basementGuardList;
+        ConditionList_If entranceGuardList;
+        ConditionList_If regularsList;
+        ConditionList_If firemenList;
+        ConditionList_If evacuationPointList;
+        ConditionList_If guardsEvacuationPoints;
+        SceneRef rArriveCS;
+        SceneRef rExitCS;
+        SceneRef rCallAgencyCS;
+        ConditionList_If fireDoorList;
+        SceneRef rFood;
+        SceneRef rFoodPosition;
+        SceneRef rSmokeBomb;
+        SceneRef rSurv1On;
+        SceneRef rSurv2On;
+        SceneRef rSurv1Off;
+        SceneRef rSurv2Off;
+        ConditionList_If alarmsList;
+        SoundRef rAlarmSound;
+        SoundRef rSignalSound;
+        SoundSetRef rTalkSound;
+        ConditionList_If speakerList;
+    }
+
+    int iRegulars, iBasementGuards, iEntranceGuards, iFiremen;
+    int iEvacuationPoints, iGuardPoints, iFireDoors;
+    SceneRef rRecipient, rEvacuationPoint, rSmokeSource, rController;
+    bool bAlarm;
+    float fAlarmStart, fAlarmDuration;
+    bool bCharlieDead, bSurveillanceDisabled;
+    int iReserved1, iReserved2, iReserved3;
+    bool bStoppingAlarm, bRestoreMusic, bAnnouncements;
+    int rAlarmSounds[32];
+    int rTalk1, rTalk2, rTalk3, rTalk4, rAnnouncement;
+    int iRandomPoint, iRecipient, iLockDoor, iUnlockDoor;
+    int iAlarm, iAlarms;
+    SceneRef rAlarm;
+    int iRemainder;
+    float fQuotient, fFractionalPart;
+
+    constructor()
+    {
+        iReserved1 = 0;
+        iReserved2 = 0;
+        iReserved3 = 0;
+        bStoppingAlarm = 0;
+        bRestoreMusic = 0;
+        bAnnouncements = 1;
+        SetLocaleFolder("C4-1");
+        SetObjective(1, "C4-1/Laptop/1");
+        SetObjective(2, "C4-1/Laptop/2");
+        bAlarm = 0;
+        fAlarmDuration = 120.0;
+        bCharlieDead = 0;
+        bSurveillanceDisabled = 0;
+        iRegulars = regularsList.getCount();
+        iBasementGuards = basementGuardList.getCount();
+        iEntranceGuards = entranceGuardList.getCount();
+        iFiremen = firemenList.getCount();
+        iEvacuationPoints = evacuationPointList.getCount();
+        iGuardPoints = guardsEvacuationPoints.getCount();
+        iFireDoors = fireDoorList.getCount();
+        rController = Geom.GetSceneRef();
+        ChangeMode(0);
+        if (rTalkSound)
+        {
+            rTalk1 = Sound.FindInSoundSet(rTalkSound, "*Talk1*");
+            rTalk2 = Sound.FindInSoundSet(rTalkSound, "*Talk2*");
+            rTalk3 = Sound.FindInSoundSet(rTalkSound, "*Talk3*");
+            rTalk4 = Sound.FindInSoundSet(rTalkSound, "*Talk4*");
+        }
+        Fork(threadAnnouncement);
+        Item.addseeableItem(rSmokeBomb);
+        SetStartState(setUp);
+    }
+
+    function SendAlarmCommand(String command)
+    {
+        iRandomPoint = 0;
+        iRecipient = 0;
+        if (Bool(!command.contains("fireAlarmOn")))
+        {
+            while (iRecipient < iFiremen)
+            {
+                rRecipient = firemenList.getRefNr(iRecipient);
+                Geom.SendScriptCommand_r(rRecipient, command, rSmokeSource);
+                iRecipient++;
+            }
+        }
+
+        iRecipient = 0;
+        while (iRecipient < iEntranceGuards)
+        {
+            iRandomPoint = Int(Engine.random() * Float(iGuardPoints));
+            rRecipient = entranceGuardList.getRefNr(iRecipient);
+            rEvacuationPoint = guardsEvacuationPoints.getRefNr(iRandomPoint);
+            Geom.SendScriptCommand_r(rRecipient, command, rEvacuationPoint);
+            iRecipient++;
+        }
+        iRecipient = 0;
+        while (iRecipient < iRegulars)
+        {
+            iRandomPoint = Int(Engine.random() * Float(iEvacuationPoints));
+            rRecipient = regularsList.getRefNr(iRecipient);
+            rEvacuationPoint = evacuationPointList.getRefNr(iRandomPoint);
+            Geom.SendScriptCommand_r(rRecipient, command, rEvacuationPoint);
+            iRecipient++;
+        }
+        iRecipient = 0;
+        while (iRecipient < iBasementGuards)
+        {
+            iRandomPoint = Int(Engine.random() * Float(iGuardPoints));
+            rRecipient = basementGuardList.getRefNr(iRecipient);
+            rEvacuationPoint = guardsEvacuationPoints.getRefNr(iRandomPoint);
+            Geom.SendScriptCommand_r(rRecipient, command, rEvacuationPoint);
+            iRecipient++;
+        }
+    }
+
+    function LockFireDoors()
+    {
+        iLockDoor = 0;
+        while (iLockDoor < iFireDoors)
+        {
+            rRecipient = fireDoorList.getRefNr(iLockDoor);
+            Geom.SendCommand_r(rRecipient, "MSG_LOCKDOOR", rController);
+            iLockDoor++;
+        }
+    }
+
+    function UnlockFireDoors()
+    {
+        iUnlockDoor = 0;
+        while (iUnlockDoor < iFireDoors)
+        {
+            rRecipient = fireDoorList.getRefNr(iUnlockDoor);
+            Geom.SendCommand_r(rRecipient, "MSG_UNLOCKDOOR", rController);
+            iUnlockDoor++;
+        }
+    }
+
+    function RestoreAmbient(int soundRef)
+    {
+        ResetEntry();
+        bPlaying = 0;
+        iCurrentWave = 0;
+        bAllowFade = 1;
+        ChangeMode(0);
+        bRestoreMusic = 0;
+    }
+
+    function DisableAlarms()
+    {
+        iAlarm = 0;
+        iAlarms = alarmsList.getCount();
+        while (iAlarm < iAlarms)
+        {
+            rAlarm = alarmsList.getRefNr(iAlarm);
+            Scene.MakeInActive(rAlarm);
+            iAlarm++;
+        }
+    }
+
+    function int AlarmRemainder(int index)
+    {
+        iRemainder = 0;
+        fQuotient = Float(index) / 3.0;
+        iRemainder = ReadInt(fQuotient);
+        fFractionalPart = fQuotient - Float(iRemainder);
+        iRemainder = Int(fFractionalPart * 3.0);
+        return iRemainder;
+    }
+
+    function StartMusicDelay()
+    {
+        Fork(WaitForMusicStart);
+    }
+
+    state WaitForMusicStart()
+    {
+        int mode;
+        SwitchDist(Engine.random() * 3.0)
+        {
+            Upto 1.0: { Sleep(120.0); }
+            Upto 2.0: { Sleep(180.0); }
+            Upto 3.0: { Sleep(240.0); }
+        }
+        mode = CurrentMode();
+        if (mode == 0)
+            RefreshMode();
+        Terminate();
+    }
+
+    state threadStartAlarms()
+    {
+        int reserved, index, soundIndex, count;
+        SceneRef alarm;
+        SoundRef handle;
+        Sleep(2.0);
+        reserved = 0;
+        index = 0;
+        while (index < iFiremen)
+        {
+            rRecipient = firemenList.getRefNr(index);
+            Geom.SendScriptCommand_r(rRecipient, "fireAlarmOn", rSmokeSource);
+            index++;
+        }
+
+        index = 0;
+        soundIndex = 0;
+        count = alarmsList.getCount();
+        while (index < count)
+        {
+            alarm = alarmsList.getRefNr(index);
+            if (AlarmRemainder(index) == 1)
+            {
+                handle = Sound.Play3dSound(rAlarmSound, alarm);
+                Sound.SetMinDist(handle, 1.5);
+                rAlarmSounds[soundIndex] = stacked(handle);
+                soundIndex++;
+            }
+            Scene.MakeActive(alarm);
+            index++;
+        }
+        SendAlarmCommand("fireAlarmOn");
+        Terminate();
+    }
+
+    state threadAnnouncement()
+    {
+        float roll;
+        if (bAnnouncements)
+        {
+            roll = Engine.random();
+            if (eagerAnd(roll > 0.6, !bAlarm))
+            {
+                rAnnouncement = rSignalSound;
+                Fork(threadStartAnnouncement);
+                Sleep(1.0);
+                SwitchDist(Engine.random() * 4.0)
+                {
+                    Upto 1.0: { rAnnouncement = stacked(rTalk1); }
+                    Upto 2.0: { rAnnouncement = stacked(rTalk2); }
+                    Upto 3.0: { rAnnouncement = stacked(rTalk3); }
+                    Upto 4.0: { rAnnouncement = stacked(rTalk4); }
+                }
+                Fork(threadStartAnnouncement);
+            }
+        }
+        Sleep(40.0);
+    }
+
+    state threadStartAnnouncement()
+    {
+        int index, count;
+        SceneRef speaker;
+        SoundRef handle;
+        index = 0;
+        count = speakerList.getCount();
+        while (index < count)
+        {
+            speaker = speakerList.getRefNr(index);
+            handle = Sound.Play3dSound(rAnnouncement, speaker);
+            Sound.SetVolume(handle, 50);
+            Sound.SetMinDist(handle, 1.3);
+            index++;
+        }
+        Terminate();
+    }
+
+    state threadStopAlarms()
+    {
+        int index, soundIndex, count;
+        SceneRef alarm;
+        SoundRef handle;
+        Sleep(2.0);
+        index = 0;
+        soundIndex = 0;
+        count = alarmsList.getCount();
+        while (index < count)
+        {
+            alarm = alarmsList.getRefNr(index);
+            if (AlarmRemainder(index) == 1)
+            {
+                handle = rAlarmSounds[soundIndex];
+                Sound.StopSound(handle);
+                soundIndex++;
+            }
+            Scene.MakeInActive(alarm);
+            index++;
+        }
+        Terminate();
+    }
+
+    state ThreadAlarmOff()
+    {
+        Sleep(30.0);
+        SendAlarmCommand("fireAlarmOff");
+        GUI.displayInfo("/C4-1/Info/FireAlarmStopped");
+        Fork(threadStopAlarms);
+        bAlarm = 0;
+        Sleep(60.0);
+        LockFireDoors();
+        Terminate();
+    }
+
+    state levelEnd()
+    {
+        SendAlarmCommand("LevelEnd");
+        Terminate();
+    }
+
+    state startArriveCS()
+    {
+        bool done;
+        done = 0;
+        Dialog.ShowText("/C4-1/Hitman/Arrival");
+        WaitForCondition(done);
+        Dialog.RemoveText();
+        SwitchState(setUp);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_End: { done = 1; }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state setUp()
+    {
+        DisableAlarms();
+        LockFireDoors();
+        SwitchState(idle);
+    }
+
+    state idle()
+    {
+        Sleep(10000.0);
+    }
+
+    state helpSidjan()
+    {
+        int index;
+        index = 0;
+        while (index < iBasementGuards)
+        {
+            rRecipient = basementGuardList.getRefNr(index);
+            Geom.SendScriptCommand(rRecipient, "HelpSidjan");
+            index++;
+        }
+        SwitchState(idle);
+    }
+
+    state AlarmOn()
+    {
+        fAlarmStart = Engine.getTime();
+        bAlarm = 1;
+        UnlockFireDoors();
+        GUI.displayInfo("/C4-1/Info/FireAlarmTriggered");
+        Fork(threadStartAlarms);
+        SwitchState(idle);
+    }
+
+    state alarmOff()
+    {
+        Geom.SendCommand(rSmokeBomb, "SmokeAlarmOff");
+        Fork(ThreadAlarmOff);
+        SwitchState(idle);
+    }
+
+    state thresspassOn()
+    {
+        SendAlarmCommand("HitmanThresspassOn");
+        SwitchState(idle);
+    }
+
+    state thresspassOff()
+    {
+        SendAlarmCommand("HitmanThresspassOff");
+        SwitchState(idle);
+    }
+
+    state EOF()
+    {
+        Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    state StartExitCS()
+    {
+        Fork(levelEnd);
+        Geom.SendCommand_r(rExitCS, "CutSequence_start", rController);
+        while (1)
+            Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_LastFrame:
+            {
+                LevelControl.MissionCompleted();
+                SwitchState(EOF);
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state StartCallAgencyCS()
+    {
+        Sleep(1.0);
+        Geom.SendCommand_r(rCallAgencyCS, "CutSequence_start", rController);
+        SwitchState(idle);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_End:
+            {
+                Dialog.RemoveText();
+                SwitchState(idle);
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HelpSidjan: { SwitchState(helpSidjan); }
+        CharlieDead:
+        {
+            ChangeMode(2);
+            bRestoreMusic = 1;
+            CompleteObjective(1);
+            bCharlieDead = 1;
+            SwitchState(StartCallAgencyCS);
+        }
+        SurveilanceDisabled:
+        {
+            if (!bSurveillanceDisabled)
+            {
+                CompleteObjective(2);
+                GUI.displayInfo("AllLevels/Info/SurveilanceDisabled");
+                bSurveillanceDisabled = 1;
+                Scene.MakeInActive(rSurv1On);
+                Scene.MakeInActive(rSurv2On);
+                Scene.MakeActive(rSurv1Off);
+                Scene.MakeActive(rSurv2Off);
+            }
+        }
+        levelEndEntered:
+        {
+            if (bCharlieDead) {} else {}
+            if (bSurveillanceDisabled) {} else {}
+            if (eagerAnd(bCharlieDead, bSurveillanceDisabled))
+                SwitchState(StartExitCS);
+        }
+        SmokeAlarm:
+        {
+            rSmokeSource = ev.rSource;
+            SwitchState(AlarmOn);
+        }
+        SmokeAlarmOff:
+        {
+            if (!bStoppingAlarm)
+            {
+                bStoppingAlarm = 1;
+                SwitchState(alarmOff);
+            }
+        }
+        HitmanThresspassOn: { SwitchState(thresspassOn); }
+        HitmanThresspassOff: { SwitchState(thresspassOff); }
+        MSG_SOUNDNOTIFYSTOPPED:
+        {
+            if (eagerAnd(ev.Sound == iMalaySlowB, iMode != 2))
+            {
+                bAllowFade = 0;
+                ResetEntry();
+                bPlaying = 0;
+                iCurrentWave = 0;
+                StartMusicDelay();
+            }
+            else if (eagerAnd(bRestoreMusic, iMode != 2))
+            {
+                RestoreAmbient(ev.Sound);
+                bRestoreMusic = 0;
+            }
+            else
+                InheritedHandler();
+        }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

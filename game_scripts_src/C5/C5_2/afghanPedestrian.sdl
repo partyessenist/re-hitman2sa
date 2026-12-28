@@ -1,0 +1,154 @@
+Script afghanPedestrian extends Pedestrian2
+{
+    int aLookDown;
+    bool bExaminingRifle;
+    SceneRef rRifle;
+    float fNextTurn;
+    float fLineDuration;
+    String sVisibleObjectName;
+    SceneRef rRifleOwner, rVisibleActor;
+    String sVisibleActorSuit;
+    bool bVisibleActorKilling, bVisibleActorArmed;
+
+    constructor()
+    {
+        aLookDown = TrackLinkObj.getAnimHandle("UB_LookDown");
+        bExaminingRifle = false;
+        fNextTurn = Engine.getTime();
+    }
+
+    function ShowLine(String line)
+    {
+        fLineDuration = Dialog.ShowText(line);
+        WaitUntilTextHidden();
+        Dialog.RemoveText();
+    }
+
+    function SpeakAggressively()
+    {
+        switchDist (Engine.random() * 10.0)
+        {
+            upto 1.0:  { Dialog.OneLiner("/C5-2/Locals/Aggressive/1", iRefThis, 100.0, 1.5); }
+            upto 2.0:  { Dialog.OneLiner("/C5-2/Locals/Aggressive/3", iRefThis, 100.0, 1.5); }
+            upto 3.0:  { Dialog.OneLiner("/C5-2/Locals/Aggressive/3", iRefThis, 100.0, 1.5); }
+            upto 4.0:  { Dialog.OneLiner("/C5-2/Locals/Aggressive/4", iRefThis, 100.0, 1.5); }
+            upto 5.0:  { Dialog.OneLiner("/C5-2/Locals/Aggressive/5", iRefThis, 100.0, 1.5); }
+            upto 6.0:  { Dialog.OneLiner("/C5-2/Locals/Aggressive/6", iRefThis, 100.0, 1.5); }
+            upto 7.0:  { Dialog.OneLiner("/C5-2/Locals/Aggressive/7", iRefThis, 100.0, 1.5); }
+            upto 8.0:  { Dialog.OneLiner("/C5-2/Locals/Aggressive/8", iRefThis, 100.0, 1.5); }
+            upto 9.0:  { Dialog.OneLiner("/C5-2/Locals/Aggressive/9", iRefThis, 100.0, 1.5); }
+            upto 10.0: { Dialog.OneLiner("/C5-2/Locals/Aggressive/10", iRefThis, 100.0, 1.5); }
+        }
+    }
+
+    function OnPathRequest()
+    {
+        if (!bExaminingRifle)
+        {
+            if (bWaitAtPoint)
+                SwitchState(WaitAtPoint);
+            if (bCalm)
+            {
+                rWalkPoint = NextWalkPoint();
+                if (Bool(IsWaitPoint(rWalkPoint)))
+                    bWaitAtPoint = true;
+                else
+                    bWaitAtPoint = false;
+                WalkToRefLocation(rWalkPoint);
+            }
+        }
+    }
+
+    function OnRunToSafeLocation()
+    {
+        bExaminingRifle = false;
+        Fork(runDialog);
+    }
+
+    function IdleByRifle()
+    {
+        PlayAnim(aDefaultRelaxed);
+        switchDist (Engine.random())
+        {
+            upto 0.3: { PlayAnimLoop(aDefaultRelaxed); }
+            upto 0.6: { PlayAnimLoop(aGrumble); }
+            upto 0.9: { PlayAnimLoop(aLookDown); }
+            upto 1.0: { PlayAnimLoop(aLookAround); }
+        }
+        Sleep(Engine.random() * 5.0 + 2.0);
+    }
+
+    state normal()
+    {
+        if (!bExaminingRifle)
+        {
+            Sleep(Engine.random() * 5.0);
+            rWalkPoint = NextWalkPoint();
+            SwitchState(walk);
+        }
+        else
+        {
+            SwitchState(ExamineRiffle);
+        }
+    }
+
+    state runDialog()
+    {
+        SpeakAggressively();
+        Terminate();
+    }
+
+    state ExamineRiffle()
+    {
+        Actor.setStopDistance(1.5);
+        WalkToRefLocationWait(rRifle);
+        TurnToObject(rRifle, 0);
+        LookAt(rNoTarget);
+        while (1)
+        {
+            IdleByRifle();
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ObjectVisible:
+        {
+            sVisibleObjectName = Scene.NameForObject(ev.rObject);
+            if (sVisibleObjectName.contains("Barret") && !bExaminingRifle)
+            {
+                rRifleOwner = Item.GetOwner(ev.rObject);
+                if (rRifleOwner != iRefHitman)
+                {
+                    bExaminingRifle = true;
+                    rRifle = ev.rObject;
+                    GUI.DisplayInfo("AllLevels/Info/CivilianSpotBarret");
+                    SwitchState(ExamineRiffle);
+                }
+            }
+
+            rVisibleActor = ev.rObject;
+            sVisibleActorSuit = LevelControl.getSuitName(rVisibleActor);
+            bVisibleActorKilling = LevelControl.IsKilling(rVisibleActor) == 1;
+            bVisibleActorArmed = LevelControl.IsCharacterArmed(rVisibleActor) > 0;
+            if (eagerAnd(eagerAnd(rVisibleActor == iRefHitman, bVisibleActorArmed),
+                         sVisibleActorSuit.contains("Regular") || bVisibleActorKilling))
+            {
+                RememberHitman();
+                ActivateRunToSafeLocation();
+            }
+            InheritedHandler();
+        }
+
+        Thread_TurnAround:
+        {
+            if (Engine.getTime() > fNextTurn)
+            {
+                fNextTurn = Engine.getTime() + 5.0;
+                InheritedHandler();
+            }
+        }
+
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

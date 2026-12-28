@@ -1,0 +1,115 @@
+InEvent HM2_ProjectileHit
+{
+    float PosX, PosY, PosZ;
+    float DirX, DirY, DirZ;
+    int Damage;
+    SceneRef Source;
+    String Animation;
+    int AmmoType, Bone, Type, Big;
+}
+
+InEvent groundHit {}
+
+Script flyingBird
+{
+    NativeImport
+    {
+        SceneRef rWpList;
+    }
+
+    Geom_If Geom;
+    Engine_If Engine;
+    Boid_If Boid;
+    int aGlide, aFlap, aTumble;
+    int iHitBone;
+    SceneRef rThis;
+
+    constructor()
+    {
+        aGlide = Boid.GetAnimHandle("fly_Glide");
+        aFlap = Boid.GetAnimHandle("fly_flap");
+        aTumble = Boid.GetAnimHandle("Die_tumble");
+        iHitBone = 0;
+        rThis = Geom.getSceneRef();
+        SetStartState(flyalongPath);
+    }
+
+    state flyalongPath()
+    {
+        float fInterval, fSpeed, fForce;
+
+        fInterval = 1.0;
+        Boid.disableallbehaviors();
+        Boid.UpdateLocalSpace(1);
+        Boid.enableBanking(1);
+        Boid.setMinMaxForce(0.0, 400.0);
+        Boid.setMinMaxSpeed(250.0, 350.0);
+        Boid.EnableFollowWaypointsBehavior(rWpList, 300.0, 1, 1);
+        Boid.enableSeparationBehavior(50.0, 1);
+        Boid.enableCohesionBehavior(1);
+        Boid.EnableWander2DBehavior(0.0, 100.0, 0.0, 150.0, 1);
+
+        while (1)
+        {
+            switchDist (Engine.random())
+            {
+                upto 0.8:
+                {
+                    Boid.ApplyConstantForce(0.0, 30.0, 0.0, 1);
+                    fSpeed = 200.0 + Engine.random() * 30.0;
+                    Boid.setMinMaxSpeed(150.0, fSpeed);
+                    fForce = 400.0 + Engine.random() * 50.0;
+                    Boid.setMinMaxForce(0.0, fForce);
+                    Boid.playAnimLoop(aFlap);
+                    fInterval = 4.0;
+                }
+                upto 1.0:
+                {
+                    Boid.playAnimLoop(aGlide);
+                    Boid.ApplyConstantForce(0.0, -30.0, 0.0, 1);
+                    Boid.setMinMaxSpeed(150.0, 200.0);
+                    Boid.setMinMaxForce(0.0, 400.0);
+                    fInterval = 1.0;
+                }
+            }
+            Sleep(Engine.random() * fInterval + fInterval);
+        }
+    }
+
+    state dead()
+    {
+        Boid.disableallbehaviors();
+        Boid.IgnoreBoid();
+        Boid.playAnimLoop(aTumble);
+        Boid.enableFallBehavior(0.0, -482.0, 0.0, 1);
+        Boid.setMinMaxForce(0.0, 482.0);
+        Boid.setMinMaxSpeed(10.0, 650.0);
+        Fork(FallInterrupter);
+        WaitForEvent(groundHit);
+        Boid.playAnim(aTumble);
+        Boid.DisableBoid();
+        Sleep(100000000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    state FallInterrupter()
+    {
+        Sleep(10.0);
+        Geom.sendScriptCommand(rThis, "groundHit");
+        Terminate();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HM2_ProjectileHit:
+        {
+            iHitBone = ev.Bone;
+            SwitchState(dead);
+        }
+        UnknownEvent: {}
+    }
+}

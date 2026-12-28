@@ -1,0 +1,48 @@
+// The index and direction belong to this guard. PatrolGuard supplies the route.
+Script PingPongGuard extends PatrolGuard2_1
+{
+    int iPathIndex;
+    int bGoingBack;
+
+    constructor()
+    {
+    }
+
+    function OnPathRequest()
+    {
+        if (bContinuePath)
+        {
+            if (IsWaitPoint(rPatrolPoint))
+            {
+                bWaitAtPoint = 1;
+            }
+            else
+            {
+                // Reverse at either end without visiting the endpoint twice.
+                if (bGoingBack)
+                {
+                    if (iPathIndex == 0)
+                    {
+                        iPathIndex++;
+                        bGoingBack = 0;
+                    }
+                    else
+                        iPathIndex--;
+                }
+                else
+                {
+                    if (iPathIndex >= WayPoints.GetCount() - 1)
+                    {
+                        iPathIndex--;
+                        bGoingBack = 1;
+                    }
+                    else
+                        iPathIndex++;
+                }
+
+                rPatrolPoint = WayPoints.getRefNr(iPathIndex);
+                WalkToRefLocation(rPatrolPoint);
+            }
+        }
+    }
+}

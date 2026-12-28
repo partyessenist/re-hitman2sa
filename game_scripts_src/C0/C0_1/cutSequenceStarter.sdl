@@ -1,0 +1,167 @@
+InEvent CutSequence_LastFrame;
+InEvent CutSequence_Cancel;
+
+Script cutSequenceStarter extends LevelControlBase
+{
+    NativeImport
+    {
+        SceneRef CutSicily;
+        SceneRef CutGrass;
+        SceneRef CutTomato;
+        SceneRef CutBucket;
+        SceneRef CutDoor;
+        SceneRef CutCloth;
+        SceneRef CutPray;
+        SceneRef Break01;
+        SceneRef Break0;
+        SceneRef Break1;
+        SceneRef Break2;
+        SceneRef Break3;
+        SceneRef Break4;
+        SceneRef Break5;
+        SceneRef Break6;
+    }
+
+    SceneRef rThis, rNone;
+    float fDuration;
+
+    constructor()
+    {
+        rThis = Geom.GetSceneRef();
+        Break0 = rNone;
+        Break1 = rNone;
+        Break2 = rNone;
+        Break3 = rNone;
+        Break4 = rNone;
+        Break5 = rNone;
+        Break6 = rNone;
+        SetStartState(startIntro);
+    }
+
+    function PlayLine(String path)
+    {
+        fDuration = Dialog.ShowText(path);
+        WaitForDialog();
+        Dialog.RemoveText();
+    }
+
+    function LoadMission()
+    {
+        Scene.PopScene();
+        Scene.PushScene("C0-1/C0-1__LOAD");
+    }
+
+    function PlayNextMovie()
+    {
+        if (Break01 != rNone)
+        {
+            Geom.sendCommand_r(Break01, "CutSequence_start", rThis);
+            Break01 = rNone;
+        }
+        else if (CutSicily != rNone)
+        {
+            Geom.sendCommand_r(CutSicily, "CutSequence_start", rThis);
+            CutSicily = rNone;
+        }
+        else if (Break0 != rNone)
+        {
+            Geom.sendCommand_r(Break0, "CutSequence_start", rThis);
+            Break0 = rNone;
+        }
+        else if (CutGrass != rNone)
+        {
+            Geom.sendCommand_r(CutGrass, "CutSequence_start", rThis);
+            CutGrass = rNone;
+        }
+        else if (Break1 != rNone)
+        {
+            Geom.sendCommand_r(Break1, "CutSequence_start", rThis);
+            Break1 = rNone;
+        }
+        else if (CutTomato != rNone)
+        {
+            Geom.sendCommand_r(CutTomato, "CutSequence_start", rThis);
+            CutTomato = rNone;
+        }
+        else if (Break2 != rNone)
+        {
+            Geom.sendCommand_r(Break2, "CutSequence_start", rThis);
+            Break2 = rNone;
+        }
+        else if (CutBucket != rNone)
+        {
+            Geom.sendCommand_r(CutBucket, "CutSequence_start", rThis);
+            CutBucket = rNone;
+        }
+        else if (Break3 != rNone)
+        {
+            Geom.sendCommand_r(Break3, "CutSequence_start", rThis);
+            Break3 = rNone;
+        }
+        else if (CutDoor != rNone)
+        {
+            Geom.sendCommand_r(CutDoor, "CutSequence_start", rThis);
+            CutDoor = rNone;
+        }
+        else if (Break4 != rNone)
+        {
+            Geom.sendCommand_r(Break4, "CutSequence_start", rThis);
+            Break4 = rNone;
+        }
+        else if (CutCloth != rNone)
+        {
+            Geom.sendCommand_r(CutCloth, "CutSequence_start", rThis);
+            CutCloth = rNone;
+        }
+        else if (Break5 != rNone)
+        {
+            Geom.sendCommand_r(Break5, "CutSequence_start", rThis);
+            Break5 = rNone;
+        }
+        else if (CutPray != rNone)
+        {
+            Geom.sendCommand_r(CutPray, "CutSequence_start", rThis);
+            CutPray = rNone;
+        }
+        else if (Break6 != rNone)
+        {
+            Geom.sendCommand_r(Break6, "CutSequence_start", rThis);
+            Break6 = rNone;
+        }
+        else
+        {
+            LoadMission();
+        }
+    }
+
+    state startIntro()
+    {
+        Sleep(0.1);
+        PlayNextMovie();
+        Sleep(1000.0);
+        SwitchState(idle);
+    }
+
+    state idle()
+    {
+        Sleep(3.0);
+        SwitchState(startIntro);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CutSequence_LastFrame:
+        {
+            SwitchState(startIntro);
+        }
+
+        CutSequence_Cancel:
+        {
+            LoadMission();
+        }
+
+        UnknownEvent:
+        {
+        }
+    }
+}

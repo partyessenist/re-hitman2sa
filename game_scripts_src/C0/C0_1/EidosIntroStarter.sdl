@@ -1,0 +1,160 @@
+InEvent CutSequence_LastFrame;
+InEvent CutSequence_Cancel;
+
+Script EidosIntroStarter extends LevelControlBase
+{
+    NativeImport
+    {
+        SceneRef c1;
+        SceneRef c2;
+        SceneRef c3;
+        SceneRef c4;
+        SceneRef c5;
+        SceneRef c6;
+        SceneRef c7;
+        SceneRef c8;
+        SceneRef c9;
+        SceneRef c10;
+        SceneRef c11;
+        SceneRef BlackScreen;
+        SceneRef Static1;
+        SceneRef Static2;
+        SceneRef Static3;
+    }
+
+    SceneRef rThis, rNone;
+    SceneRef rCUI;
+
+    constructor()
+    {
+        rThis = Geom.GetSceneRef();
+        PlayNextMovie();
+        rCUI = Scene.GetSceneRef("CUI");
+        Geom.sendCommand(rCUI, "DisableCUI");
+        SetStartState(startIntro);
+    }
+
+    function OpenMenu()
+    {
+        Scene.PopScene();
+        Scene.PushScene("MainMenu");
+    }
+
+    function PlayNextMovie()
+    {
+        if (c1 != rNone)
+        {
+            Geom.sendCommand_r(c1, "CutSequence_start", rThis);
+            c1 = rNone;
+        }
+        else if (c2 != rNone)
+        {
+            Geom.sendCommand_r(c2, "CutSequence_start", rThis);
+            c2 = rNone;
+        }
+        else if (BlackScreen != rNone)
+        {
+            Geom.sendCommand_r(BlackScreen, "CutSequence_start", rThis);
+            BlackScreen = rNone;
+        }
+        else if (c3 != rNone)
+        {
+            Geom.sendCommand_r(c3, "CutSequence_start", rThis);
+            c3 = rNone;
+        }
+        else if (c4 != rNone)
+        {
+            Geom.sendCommand_r(c4, "CutSequence_start", rThis);
+            c4 = rNone;
+        }
+        else if (c5 != rNone)
+        {
+            Geom.sendCommand_r(c5, "CutSequence_start", rThis);
+            c5 = rNone;
+        }
+        else if (c6 != rNone)
+        {
+            Geom.sendCommand_r(c6, "CutSequence_start", rThis);
+            c6 = rNone;
+        }
+        else if (Static1 != rNone)
+        {
+            Geom.sendCommand_r(Static1, "CutSequence_start", rThis);
+            Static1 = rNone;
+        }
+        else if (c8 != rNone)
+        {
+            Geom.sendCommand_r(c8, "CutSequence_start", rThis);
+            c8 = rNone;
+        }
+        else if (Static2 != rNone)
+        {
+            Geom.sendCommand_r(Static2, "CutSequence_start", rThis);
+            Static2 = rNone;
+        }
+        else if (c9 != rNone)
+        {
+            Geom.sendCommand_r(c9, "CutSequence_start", rThis);
+            c9 = rNone;
+        }
+        else if (c7 != rNone)
+        {
+            Geom.sendCommand_r(c7, "CutSequence_start", rThis);
+            c7 = rNone;
+        }
+        else if (Static3 != rNone)
+        {
+            Geom.sendCommand_r(Static3, "CutSequence_start", rThis);
+            Static3 = rNone;
+        }
+        else if (c10 != rNone)
+        {
+            Geom.sendCommand_r(c10, "CutSequence_start", rThis);
+            c10 = rNone;
+        }
+        else if (c11 != rNone)
+        {
+            Geom.sendCommand_r(c11, "CutSequence_start", rThis);
+            c11 = rNone;
+        }
+        else
+        {
+            OpenMenu();
+        }
+    }
+
+    state startIntro()
+    {
+        Sleep(1000.0);
+        SwitchState(idle);
+    }
+
+    state idle()
+    {
+        Sleep(3.0);
+        SwitchState(startIntro);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CutSequence_LastFrame:
+        {
+            PlayNextMovie();
+            SwitchState(startIntro);
+        }
+
+        CutSequence_Cancel:
+        {
+            Engine.print("CutSequence_Cancel");
+            OpenMenu();
+        }
+
+        CutSequence_End:
+        {
+        }
+
+        UnknownEvent:
+        {
+        }
+    }
+}

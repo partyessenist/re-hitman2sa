@@ -1,0 +1,128 @@
+InEvent StartEngine {}
+InEvent WarningZoneEnter {}
+
+Script Truck extends GenericCar
+{
+    NativeImport
+    {
+        SoundSetRef TruckSounds;
+        SceneRef rTrack1;
+        SceneRef rArmyGates;
+        SceneRef rHQGates;
+        SceneRef rGateGuard;
+        SceneRef rLevelControl;
+        SceneRef rGuard1;
+        SceneRef rGuard2;
+        SceneRef rGuard3;
+    }
+
+    SceneRef rTruck, rGround;
+    int iUnused70, iUnused74;
+    bool bStarted, bWarned;
+
+    constructor()
+    {
+        bStarted = 0;
+        bWarned = 0;
+        rTruck = GeomObj.GetSceneRef();
+        rGround = Scene.GetSceneRef("HitmanGround");
+        car.SetMoveParams(800.0, 300.0, 200.0, 600.0);
+        SetupMoveSound();
+        car.SetPath(rTrack1, 0.0);
+        car.InitCarPosDir(1);
+        SetStartState(Idle);
+    }
+
+    function SetupMoveSound()
+    {
+        car.SetMoveSoundParams(-300, 1.0);
+        car.SetRollingSoundParams(-100, 0.8);
+        car.SetSkidPitch(-300);
+        car.SetSoundScramble(-8.0, 1.5, 3);
+    }
+
+    state Idle()
+    {
+        Sleep(2000.0);
+    }
+
+    state StartEngine()
+    {
+        car.SoundEngineStart();
+        Sleep(0.2);
+        car.StartMoveSound();
+        Sleep(1.0);
+        car.SoundSpeedUp();
+        Sleep(0.8);
+        car.StartRollingSound();
+        Sleep((Engine.Random() * 3.0));
+        GUI.displayInfo("C2-3/Info/TruckStartUp");
+        SwitchState(Idle);
+    }
+
+    state WareHouseToHQ()
+    {
+        GeomObj.SendScriptCommand(rGateGuard, "MoveAwayFromGate");
+        car.SoundSpeedUp();
+        Sleep(0.8);
+        car.SoundSpeedUp();
+        Sleep(0.8);
+        car.SoundSpeedUp();
+        Sleep(0.8);
+        car.SoundGearShift();
+        Sleep(0.2);
+        GeomObj.SendCommand_r(rArmyGates, "DoorOpen", rTruck);
+        GeomObj.SendCommand_r(rHQGates, "DoorOpen", rTruck);
+        GeomObj.SendCommand(rGuard1, "ignorefuzzy");
+        GeomObj.SendCommand(rGuard2, "ignorefuzzy");
+        GeomObj.SendCommand(rGuard3, "ignorefuzzy");
+        DriveForwardAndWait(1.0, 1);
+        GeomObj.SendCommand(rGuard1, "ignorefuzzy");
+        GeomObj.SendCommand(rGuard2, "ignorefuzzy");
+        GeomObj.SendCommand(rGuard3, "ignorefuzzy");
+        GeomObj.SendCommand_r(rArmyGates, "DoorClose", rTruck);
+        GeomObj.SendCommand_r(rHQGates, "DoorClose", rTruck);
+        GeomObj.SendCommand_i(rGround, "MSG_LOCKHITMANINTRUCK", 0);
+        SwitchState(Parked);
+    }
+
+    state Parked()
+    {
+        Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckInsideEnter:
+        {
+            GeomObj.SendCommand_i(rGround, "MSG_LOCKHITMANINTRUCK", 1);
+        }
+        WarningZoneEnter:
+        {
+            if (!bWarned)
+            {
+                bWarned = 1;
+                SwitchState(WareHouseToHQ);
+            }
+        }
+        StartEngine:
+        {
+            if (eagerAnd(!bStarted, !bWarned))
+            {
+                bStarted = 1;
+                SwitchState(StartEngine);
+            }
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

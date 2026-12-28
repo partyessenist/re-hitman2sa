@@ -1,0 +1,278 @@
+Script Neutral62 extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef rPosWindow;
+        SceneRef rPosDoor;
+        SceneRef rPosSitDown;
+        int bWalkAround = 0;
+        ConditionList_If WalkAroundList;
+    }
+
+    int aCheckWatch, aSit, aBored, aSleeping, aRise, aWalk;
+    int iPointCount, iHelpCount;
+    bool bSeekingHelp;
+    SceneRef rAvoidPoint, rNextPoint;
+    int iIdleCount, iPointIndex;
+    String sHitmanSuit;
+
+    constructor()
+    {
+        aCheckWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        aSit = TrackLinkObj.getAnimHandle("Sit_On_Chair_Front");
+        aBored = TrackLinkObj.getAnimHandle("UB_Sit_on_chair_Bored");
+        aSleeping = TrackLinkObj.getAnimHandle("Sit_On_Chair_Sleeping");
+        aRise = TrackLinkObj.getAnimHandle("Get_Up_Chair_Front");
+        aWalk = TrackLinkObj.getAnimHandle("Walk");
+        iPointCount = 0;
+        iHelpCount = 0;
+        bSeekingHelp = 0;
+        if (bWalkAround != 0)
+            iPointCount = WalkAroundList.GetCount();
+        SetStartState(Startup);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        fRecognitionRadius = 50.0;
+        if (Bool(sSuit.contains("BodyGuard")))
+        {
+            fRecognitionRadius = 100.0;
+            fXenophobia = 0.0;
+            fSuitFamiliarity = 1.0;
+            fProximityAnnoyance = 0.0;
+            fTrespassAnnoyance = 0.0;
+            return 1;
+        }
+        else if (sSuit.contains("Patient") || sSuit.contains("Cult"))
+        {
+            if (IsArmedThreat(iRefHitman))
+            {
+                fRecognitionRadius = Float(iValue600);
+                fSuitFamiliarity = 0.0;
+                return 0;
+            }
+            fRecognitionRadius = 100.0;
+            fXenophobia = 0.0;
+            fSuitFamiliarity = 1.0;
+            fProximityAnnoyance = 0.0;
+            fTrespassAnnoyance = 0.0;
+            return 1;
+        }
+        else
+        {
+            fSuitFamiliarity = 0.0;
+            fProximityAnnoyance = 1.0;
+            fXenophobia = 1.0;
+            fTrespassAnnoyance = 1.0;
+            return 0;
+        }
+    }
+
+    function OnReachedHelpLocation()
+    {
+        if (iHelpCount > 2)
+        {
+            iHelpCount = 0;
+            bSeekingHelp = 0;
+            SwitchState(Normal);
+        }
+        else
+            iHelpCount++;
+    }
+
+    function OnRunToHelpLocation()
+    {
+        bSeekingHelp = 1;
+        TrackLinkObj.EraseGoal(1);
+        TrackLinkObj.EraseGoal(2);
+        TrackLinkObj.EraseGoal(3);
+        TrackLinkObj.EraseGoal(4);
+        TrackLinkObj.EraseGoal(5);
+        TrackLinkObj.EraseGoal(6);
+        PlayAnim(aStandRelaxedMan);
+        Sleep(0.2);
+    }
+
+    function OnRunToSafeLocation()
+    {
+        bSeekingHelp = 1;
+        TrackLinkObj.EraseGoal(1);
+        TrackLinkObj.EraseGoal(2);
+        TrackLinkObj.EraseGoal(3);
+        TrackLinkObj.EraseGoal(4);
+        TrackLinkObj.EraseGoal(5);
+        TrackLinkObj.EraseGoal(6);
+        PlayAnim(aStandRelaxedMan);
+        Sleep(0.2);
+    }
+
+    function IdleOnce()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.5: { PlayAnimWait(aStandRelaxedMan); }
+            upto 0.6: { PlayAnimWait(aCheckWatch); }
+            upto 0.7: { PlayAnimWait(aYawn); }
+            upto 0.8: { PlayAnimWait(aCough); }
+            upto 1.0: { PlayAnimWait(aLookAround); }
+        }
+    }
+
+    function IdleAtPoint()
+    {
+        iIdleCount = Int(Engine.random() * 3.0 + 1.0);
+        while (iIdleCount > 0)
+        {
+            IdleOnce();
+            iIdleCount--;
+        }
+    }
+
+    function ChoosePoint()
+    {
+        iPointIndex = Int(Engine.random() * Float(iPointCount - 1));
+        rNextPoint = WalkAroundList.GetRefNr(iPointIndex);
+        if (rNextPoint == rAvoidPoint)
+        {
+            if (iPointIndex == iPointCount - 1)
+                iPointIndex = 0;
+            else
+                iPointIndex++;
+            rNextPoint = WalkAroundList.GetRefNr(iPointIndex);
+        }
+    }
+
+    function DispatchIdleGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 1: { SwitchAbsDerivedState(Select); }
+            case 2: { SwitchAbsDerivedState(WalkToNextPoint); }
+            case 3: { SwitchAbsDerivedState(StandAtWindow); }
+            case 4: { SwitchAbsDerivedState(SitDown); }
+            case 5: { SwitchAbsDerivedState(LookOutDoor); }
+            case 6: { SwitchAbsDerivedState(GetUpFromChair); }
+            default: { HandleNeutralGoal(iGoal, rTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        DispatchIdleGoal(iGoal, rTarget);
+    }
+
+    state Startup()
+    {
+        PushGoalNow(100, 1, rNoTarget);
+    }
+
+    state Normal()
+    {
+        bSeekingHelp = 0;
+        SwitchState(Startup);
+    }
+
+    state Select()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.2:
+            {
+                if (bWalkAround)
+                {
+                    ChoosePoint();
+                    PushGoalNow(105, 2, rNoTarget);
+                }
+            }
+            upto 0.6:
+            {
+                if (rPosWindow != rNoTarget)
+                    PushGoalNow(105, 3, rNoTarget);
+            }
+            upto 0.9:
+            {
+                if (rPosSitDown != rNoTarget)
+                    PushGoalNow(105, 4, rNoTarget);
+            }
+            upto 1.0:
+            {
+                if (rPosDoor != rNoTarget)
+                    PushGoalNow(105, 5, rNoTarget);
+            }
+        }
+        IdleOnce();
+    }
+
+    state LookOutDoor()
+    {
+        WalkToRefLocationWait(rPosDoor);
+        IdleAtPoint();
+        FinishGoal();
+    }
+
+    state SitDown()
+    {
+        WalkToRefLocationWait(rPosSitDown);
+        Actor.shootIntoGround(0);
+        PlayAnimWait(aSit);
+        PlayAnimWait(aBored);
+        PlayAnimWait(aSleeping);
+        PlayAnimWait(aSleeping);
+        PlayAnimWait(aSleeping);
+        PlayAnimWait(aBored);
+        PlayAnimWait(aCheckWatch);
+        PlayAnimWait(aRise);
+        PlayAnim(aWalk);
+        Sleep(0.2);
+        Actor.shootIntoGround(1);
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep: {}
+            Thread_TurnAround: {}
+            Thread_TooClose: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state GetUpFromChair()
+    {
+        Actor.shootIntoGround(0);
+        PlayAnimWait(aRise);
+        FinishGoal();
+    }
+
+    state StandAtWindow()
+    {
+        WalkToRefLocationWait(rPosWindow);
+        IdleAtPoint();
+        FinishGoal();
+    }
+
+    state WalkToNextPoint()
+    {
+        WalkToRefLocationWait(rNextPoint);
+        IdleAtPoint();
+        FinishGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ObjectVisible:
+        {
+            if (eagerAnd(ev.rObject == iRefHitman, !bSeekingHelp))
+            {
+                sHitmanSuit = LevelControl.getSuitName(iRefHitman);
+                if (!AcceptSuit(sHitmanSuit))
+                {
+                    RememberHitman();
+                    SwitchState(RunToHelpLocation);
+                }
+            }
+            InheritedHandler();
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

@@ -1,0 +1,94 @@
+Script HospitalBaseWaypoints extends HospitalPersonelBase
+{
+    NativeImport
+    {
+        List_If Waypoints;
+    }
+
+    int aGreeting01, aGreeting02, aGreeting03;
+    int aSmile, aListenLocal, aPutItemRight;
+    int aSitOnChair, aGetUpChair;
+    SceneRef rWaypoint;
+
+    constructor()
+    {
+        aGreeting01 = TrackLinkObj.getAnimHandle("UB_Greeting01");
+        aGreeting02 = TrackLinkObj.getAnimHandle("UB_Greeting02");
+        aGreeting03 = TrackLinkObj.getAnimHandle("UB_Greeting03");
+        aSmile = TrackLinkObj.getAnimHandle("UB_Smile");
+        aListenLocal = TrackLinkObj.getAnimHandle("UB_Listening01");
+        aPutItemRight = TrackLinkObj.getAnimHandle("UB_Put_Item_Right");
+        aSitOnChair = TrackLinkObj.getAnimHandle("Sit_On_Chair_Front");
+        aGetUpChair = TrackLinkObj.getAnimHandle("Get_Up_Chair_Front");
+        PushGoal(50, 1, rNoTarget);
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 1: { SwitchState(WalkWaypoint); }
+            case 2: { SwitchState(WaypointNurse); }
+            case 3: { SwitchState(WaypointMedicine); }
+            case 4: { SwitchState(WaypointChair); }
+            case 5: { SwitchState(WaypointPatient); }
+            default: { DispatchHospitalGoal(iGoal, rTarget); }
+        }
+    }
+
+    state WalkWaypoint()
+    {
+        String sName;
+        rWaypoint = Waypoints.GetRndLocationEx(rWaypoint);
+        sName = Scene.NameForObject(rWaypoint);
+        WalkToRefLocationWait(rWaypoint);
+
+        if (Bool(sName.contains("Nurse")))
+            PushGoalNow(150, 2, rNoTarget);
+        if (Bool(sName.contains("Medicine")))
+            PushGoalNow(150, 3, rNoTarget);
+        if (Bool(sName.contains("Chair")))
+            PushGoalNow(150, 4, rNoTarget);
+        if (Bool(sName.contains("Patient")))
+            PushGoalNow(150, 5, rNoTarget);
+    }
+
+    state WaypointNurse()
+    {
+        PlayAnimWait(aGreeting01);
+        PlayAnimWait(aTalking01);
+        PlayAnimWait(aShrugShoulders);
+        PlayAnimWait(aSmile);
+        PlayAnimWait(aScratchHead);
+        PlayAnimWait(aScratchNose);
+        PlayAnimWait(aListenLocal);
+        FinishGoal();
+    }
+
+    state WaypointMedicine()
+    {
+        PlayAnimWait(aPutItemRight);
+        PlayAnimWait(aPickUpFloorRight);
+        FinishGoal();
+    }
+
+    state WaypointChair()
+    {
+        Actor.shootIntoGround(0);
+        PlayAnimWait(aSitOnChair);
+        PlayAnimWait(aGreeting03);
+        PlayAnimWait(aScratchHead);
+        PlayAnimWait(aTalking01);
+        PlayAnimWait(aGetUpChair);
+        Actor.shootIntoGround(1);
+        FinishGoal();
+    }
+
+    state WaypointPatient()
+    {
+        PlayAnimWait(aGreeting02);
+        PlayAnimWait(aTalking02);
+        PlayAnimWait(aYawn);
+        FinishGoal();
+    }
+}

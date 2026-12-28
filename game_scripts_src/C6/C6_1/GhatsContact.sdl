@@ -1,0 +1,100 @@
+InEvent HitmanCloseToContact;
+
+Script GhatsContact extends man2
+{
+    NativeImport
+    {
+        SceneRef K3Follow, CIA;
+    }
+
+    float fLastDialog;
+    SceneRef rBriefingMenu;
+    int bDialogDone;
+
+    constructor()
+    {
+        fLastDialog = -100.0;
+        bDialogDone = 0;
+        iDNACode = 1;
+        rBriefingMenu = Scene.GetSceneRef("rBRIEFINGMENU");
+        PushGoal(10, 1, rNoTarget);
+    }
+
+    function SetObjective(int index, String text)
+    {
+        Geom.SendCommand_is(rBriefingMenu, "SetObjective", index, text);
+        Geom.SendCommand_ii(rBriefingMenu, "SetObjectiveCompleted", index, 0);
+    }
+
+    function CompleteObjective(int index)
+    {
+        Geom.SendCommand_ii(rBriefingMenu, "SetObjectiveCompleted", index, 1);
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 1: { SwitchState(Normal); }
+            case 2: { SwitchState(RevealCarpetShopDialog); }
+        }
+    }
+
+    state Normal()
+    {
+        IdleStanding();
+
+        HandleEvent(InEvent ev)
+        {
+            HitmanCloseToContact:
+            {
+                if (!bDialogDone)
+                    SwitchState(RevealCarpetShopDialog);
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state DialogDone()
+    {
+        bDialogDone = 1;
+        Geom.SendCommand_i(CIA, "ShowMapIcon", 1);
+        SetObjective(1, "C6-1/Laptop/MeetCIA");
+        SetObjective(2, "C6-1/Laptop/AgentMustSurvive");
+        CompleteObjective(2);
+        FinishGoal();
+    }
+
+    state RevealCarpetShopDialog()
+    {
+        if (fLastDialog > Engine.GetTime() - 15.0)
+            SwitchState(Normal);
+        fLastDialog = Engine.GetTime();
+
+        // Both property reads survive. The first value is never used.
+        int iUnused = Scene.GetSceneInt("iCarpetShop");
+        int iDialog = Scene.GetSceneInt("iCarpetShop") + 1;
+        String sPath = "/C6-1/Contact/Dialogue_HM/" # iDialog # "/";
+        StateRef next = DialogDone;
+
+        LevelControl.SendCommand("ContactsDialogFinished");
+        PlayAnim(aTalking02);
+        BeginDialog(sPath, "a", "b", next);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HitmanCloseToContact:
+        {
+            if (!bDialogDone)
+                SwitchState(RevealCarpetShopDialog);
+        }
+        Thread_TurnAround: {}
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

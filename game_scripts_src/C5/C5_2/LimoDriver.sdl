@@ -1,0 +1,324 @@
+InEvent LeaveCar {}
+
+Script LimoDriver extends Being2
+{
+    NativeImport
+    {
+        SceneRef rCarGroup, rcarPos, rDesert, leaderCar;
+    }
+
+    int aLeave1, aLeave2, aLeave3, aLeave4, aLeave5, aLeave8;
+    int aEnter1, aEnter2, aEnter3, aEnter4, aEnter5, aEnter8;
+    int aPanic, aHideCrouch, aLookBothWays, aSheikDie;
+    SceneRef rMovingGroup, rParent;
+    String sApproachName;
+    SceneRef rApproach;
+    String sSeatName;
+    SceneRef rSeat;
+    Vector tPosition;
+    String sDoorPath;
+    SceneRef rDoor;
+    SceneRef rCarOpen;
+    String sOpenPath;
+    SceneRef rCarClose;
+    String sClosePath;
+    int iLeaveStart, iLeaveEnd, iLeaveValue386;
+    int iEnterStart, iEnterMiddle, iEnterEnd;
+
+    constructor()
+    {
+        aLeave1 = TrackLinkObj.getAnimHandle("LeaveCar_01");
+        aLeave2 = TrackLinkObj.getAnimHandle("LeaveCar_02");
+        aLeave3 = TrackLinkObj.getAnimHandle("LeaveCar_03");
+        aLeave4 = TrackLinkObj.getAnimHandle("LeaveCar_04");
+        aLeave5 = TrackLinkObj.getAnimHandle("LeaveCar_05");
+        aLeave8 = TrackLinkObj.getAnimHandle("LeaveCar_08");
+        aEnter1 = TrackLinkObj.getAnimHandle("GetInCar_01");
+        aEnter2 = TrackLinkObj.getAnimHandle("GetInCar_02");
+        aEnter3 = TrackLinkObj.getAnimHandle("GetInCar_03");
+        aEnter4 = TrackLinkObj.getAnimHandle("GetInCar_04");
+        aEnter5 = TrackLinkObj.getAnimHandle("GetInCar_05");
+        aEnter8 = TrackLinkObj.getAnimHandle("GetInCar_08");
+        aPanic = TrackLinkObj.getAnimHandle("UB_Panic");
+        aHideCrouch = TrackLinkObj.getAnimHandle("Hide_Crouch");
+        aLookBothWays = TrackLinkObj.getAnimHandle("UB_Look_Left_Right");
+        aSheikDie = TrackLinkObj.getAnimHandle("Sheik_die");
+        rParent = Scene.GetParent(iRefThis);
+        rMovingGroup = Scene.GetParent(rParent);
+        SetStartState(SitInCar);
+    }
+
+    function ApproachDoor(String car, String point, bool run)
+    {
+        sApproachName = car # "\" # point;
+        rApproach = Scene.findGeom(sApproachName);
+        if (Bool(!run))
+            WalkToRefLocationWait(rApproach);
+        else
+            RunToRefLocationWait(rApproach);
+        Scene.copyObjectPosDir(iRefThis, rApproach);
+        Actor.shootIntoGround(0);
+    }
+
+    function PlaceAtSeat(String car, int seat)
+    {
+        sSeatName = car # "\Pos_LeaveCar_0" # seat;
+        Actor.shootIntoGround(0);
+        rSeat = Scene.findGeom(sSeatName);
+        if (rSeat == rNoTarget)
+            Engine.print("ERROR: Can't find seat position " # sSeatName);
+        tPosition = Actor.getPosition();
+        tPosition = Scene.getObjectPos(rSeat);
+        Scene.copyObjectPosDir(iRefThis, rSeat);
+        tPosition = Actor.getPosition();
+    }
+
+    function AnimateDoor(String car, String door, int firstFrame, int lastFrame)
+    {
+        sDoorPath = car # "\Car_Body\" # door;
+        rDoor = Scene.findGeom(sDoorPath);
+        if (rDoor == rNoTarget)
+        {
+            sDoorPath = car # "\" # door;
+            rDoor = Scene.findGeom(sDoorPath);
+        }
+        Geom.SendCommand_i(rDoor, "FrameStart", firstFrame);
+        Geom.SendCommand_i(rDoor, "FrameEnd", lastFrame);
+        Geom.SendCommand(rDoor, "Activate");
+    }
+
+    function OpenDoor(String car, String door)
+    {
+        rCarOpen = Scene.findGeom(car);
+        if (rCarOpen != rNoTarget)
+        {
+            sOpenPath = Scene.FullNameForObject(rCarOpen);
+            if (door == "VDoor_FrontLeft")
+            {
+                Geom.SendCommand_i(rCarOpen, "OpenDoorStartFrameNo", 14);
+                Geom.SendCommand_i(rCarOpen, "CloseDoorEndFrameNo", 108);
+            }
+            if (door == "VDoor_FrontRight")
+            {
+                Geom.SendCommand_i(rCarOpen, "OpenDoorStartFrameNo", 4);
+                Geom.SendCommand_i(rCarOpen, "CloseDoorEndFrameNo", 136);
+            }
+            if (door == "VDoor_BackLeft")
+            {
+                Geom.SendCommand_i(rCarOpen, "OpenDoorStartFrameNo", 8);
+                Geom.SendCommand_i(rCarOpen, "CloseDoorEndFrameNo", 227);
+            }
+            if (door == "VDoor_BackRight")
+            {
+                Geom.SendCommand_i(rCarOpen, "OpenDoorStartFrameNo", 11);
+                Geom.SendCommand_i(rCarOpen, "CloseDoorEndFrameNo", 243);
+            }
+            Geom.SendCommand_s(rCarOpen, "OpenVehicleDoor", door);
+        }
+        else
+            Engine.print("Unable to find car " # car);
+        AnimateDoor(car, door, 0, 299);
+    }
+
+    function CloseDoor(String car, String door, int firstFrame, int lastFrame, int seat)
+    {
+        rCarClose = Scene.findGeom(car);
+        if (rCarClose != rNoTarget)
+        {
+            sClosePath = Scene.FullNameForObject(rCarClose);
+            switch (seat)
+            {
+                case 1:
+                {
+                    Geom.SendCommand_i(rCarClose, "OpenDoorStartFrameNo", 10);
+                    Geom.SendCommand_i(rCarClose, "CloseDoorEndFrameNo", 86);
+                }
+                case 2:
+                {
+                    Geom.SendCommand_i(rCarClose, "OpenDoorStartFrameNo", 4);
+                    Geom.SendCommand_i(rCarClose, "CloseDoorEndFrameNo", 67);
+                }
+                case 3:
+                {
+                    Geom.SendCommand_i(rCarClose, "OpenDoorStartFrameNo", 11);
+                    Geom.SendCommand_i(rCarClose, "CloseDoorEndFrameNo", 0);
+                }
+                case 4:
+                {
+                    Geom.SendCommand_i(rCarClose, "OpenDoorStartFrameNo", 11);
+                    Geom.SendCommand_i(rCarClose, "CloseDoorEndFrameNo", 0);
+                }
+                case 5:
+                {
+                    Geom.SendCommand_i(rCarClose, "OpenDoorStartFrameNo", 3);
+                    Geom.SendCommand_i(rCarClose, "CloseDoorEndFrameNo", 69);
+                }
+                case 8:
+                {
+                    Geom.SendCommand_i(rCarClose, "OpenDoorStartFrameNo", 11);
+                    Geom.SendCommand_i(rCarClose, "CloseDoorEndFrameNo", 90);
+                }
+            }
+            Geom.SendCommand_s(rCarClose, "CloseVehicleDoor", door);
+        }
+        else
+            Engine.print("Unable to find car " # car);
+        AnimateDoor(car, door, firstFrame, lastFrame);
+    }
+
+    // These two helpers have argument frames but no identified dispatch slots.
+    function LeaveFromSeat(String car, int seat)
+    {
+        iLeaveStart = 0;
+        iLeaveEnd = 400;
+        iLeaveValue386 = 386;
+        switch (seat)
+        {
+            case 1:
+            {
+                PlaceAtSeat(car, 1);
+                OpenDoor(car, "VDoor_FrontLeft");
+                PlayAnimWait(aLeave1);
+            }
+            case 2:
+            {
+                PlaceAtSeat(car, 2);
+                OpenDoor(car, "VDoor_BackLeft");
+                PlayAnimWait(aLeave2);
+            }
+            case 3:
+            {
+                PlaceAtSeat(car, 3);
+                PlayAnimWait(aLeave3);
+            }
+            case 4:
+            {
+                PlaceAtSeat(car, 4);
+                PlayAnimWait(aLeave4);
+            }
+            case 5:
+            {
+                PlaceAtSeat(car, 5);
+                OpenDoor(car, "VDoor_BackRight");
+                PlayAnimWait(aLeave5);
+            }
+            case 8:
+            {
+                PlaceAtSeat(car, 8);
+                OpenDoor(car, "VDoor_FrontRight");
+                PlayAnimWait(aLeave8);
+            }
+        }
+        Actor.shootIntoGround(1);
+    }
+
+    function EnterSeat(String car, int seat, bool run)
+    {
+        iEnterStart = 299;
+        iEnterMiddle = 324;
+        iEnterEnd = 396;
+        switch (seat)
+        {
+            case 1:
+            {
+                ApproachDoor(car, "Pos_Open_Door_LeftFront", run);
+                CloseDoor(car, "VDoor_FrontLeft", iEnterStart, iEnterEnd, 1);
+                PlayAnimWait(aEnter1);
+            }
+            case 2:
+            {
+                ApproachDoor(car, "Pos_Enter_Car_LeftBack", run);
+                CloseDoor(car, "VDoor_BackLeft", iEnterMiddle, iEnterEnd, 2);
+                PlayAnimWait(aEnter2);
+            }
+            case 3:
+            {
+                ApproachDoor(car, "Pos_Open_Door_LeftBack", run);
+                CloseDoor(car, "VDoor_BackLeft", iEnterStart, iEnterMiddle, 3);
+                PlayAnimWait(aEnter3);
+            }
+            case 4:
+            {
+                ApproachDoor(car, "Pos_Open_Door_RightBack", run);
+                CloseDoor(car, "VDoor_BackRight", iEnterStart, iEnterMiddle, 4);
+                PlayAnimWait(aEnter4);
+            }
+            case 5:
+            {
+                ApproachDoor(car, "Pos_Enter_Car_RightBack", run);
+                CloseDoor(car, "VDoor_BackRight", iEnterMiddle, iEnterEnd, 5);
+                PlayAnimWait(aEnter5);
+            }
+            case 8:
+            {
+                ApproachDoor(car, "Pos_Open_Door_RightFront", run);
+                CloseDoor(car, "VDoor_FrontRight", iEnterStart, iEnterEnd, 8);
+                PlayAnimWait(aEnter8);
+            }
+            default: {}
+        }
+    }
+
+    state altdead()
+    {
+        OnDeathCleanup();
+        Geom.sendScriptCommand(leaderCar, "carInFrontStopped");
+        PlayAnimWait(aSheikDie);
+        while (1)
+            Sleep(10000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            LNKANIMEND: { ParentHandler(); }
+            UnknownEvent: {}
+        }
+    }
+
+    state SitInCar()
+    {
+        PlayAnimWait(aEnter1);
+        rMovingGroup = Actor.PlaceInMovingGroup(rCarGroup, rcarPos, 1);
+        SwitchState(idle);
+    }
+
+    state idle()
+    {
+        Sleep(10.0);
+
+        HandleEvent(InEvent ev)
+        {
+            HM2_ProjectileHit: { SwitchAbsDerivedState(altdead); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state Panic()
+    {
+        String sCar;
+        Actor.RemoveFromMovingGroup(rMovingGroup, rcarPos, 0);
+        sCar = Scene.FullNameForObject(rCarGroup);
+        AnimateDoor(sCar, "VDoor_FrontLeft", 0, 60);
+        PlayAnimSegmentWait(aLeave1, 1, 0.0, 60.0, 1.0);
+        Actor.shootIntoGround(1);
+        PlayAnimLoop(aPanic);
+        RunToRefLocation(rDesert);
+        Sleep(1.0);
+        AnimateDoor(sCar, "VDoor_FrontLeft", 60, 0);
+        WaitForCondition(iPathResult);
+        PlayAnimWait(aHideCrouch);
+        while (1)
+        {
+            switchDist (Engine.random())
+            {
+                upto 0.5: { PlayAnimWait(aLookBothWays); }
+                upto 1.0: { PlayAnimWait(aPanic); }
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        LeaveCar: { SwitchState(Panic); }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

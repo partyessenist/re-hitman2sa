@@ -1,0 +1,275 @@
+InEvent TalkInRadio {}
+InEvent SpawnFirstAssassins {}
+
+Script K2Market extends Guard2
+{
+    NativeImport
+    {
+        ConditionList_If FleePositions;
+        ConditionList_If WalkPositions;
+    }
+
+    int aPose1, aPose2, aMarketHeadset, aLookAroundMarket, aMarketWalkBack;
+    Position tUnused;
+    float fPreviousDistance, fDistance;
+    bool bMarketWarned;
+    StateRef stResume;
+    String sHitmanSuit;
+
+    constructor()
+    {
+        aPose1 = TrackLinkObj.getAnimHandle("Shoot_Pose_Gun01");
+        aPose2 = TrackLinkObj.getAnimHandle("Shoot_Pose_Gun02");
+        aMarketHeadset = TrackLinkObj.getAnimHandle("UB_Headset");
+        aLookAroundMarket = TrackLinkObj.getAnimHandle("UB_look_left_right");
+        aMarketWalkBack = TrackLinkObj.getAnimHandle("Walk_Backward");
+        fPreviousDistance = 100000.0;
+        fDistance = 100000.0;
+        bMarketWarned = 0;
+        stResume = StateRef(InitWeapon);
+        Actor.setStopDistance(2.0);
+        fKneelingPrecision = 5.0;
+        fStandingPrecision = 20.0;
+        fMediumPrecision = 35.0;
+        fDrawPrecision = 70.0;
+        iDNACode = 0;
+        SetStartState(InitWeapon);
+    }
+
+    function int RecognizeHitman()
+    {
+        sHitmanSuit = LevelControl.getSuitName(iRefHitman);
+        if (sHitmanSuit == "CultMember")
+            return 0;
+        else if (sHitmanSuit == "RegularMaleIndian")
+            return 0;
+        else
+            return 1;
+    }
+
+    function ChoosePose()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.5: { PlayAnimLoop(aPose1); }
+            upto 1.0: { PlayAnimLoop(aPose2); }
+        }
+    }
+
+    function BroadcastAttack() {}
+
+    state normal()
+    {
+        SwitchState(stResume);
+    }
+
+    state InitWeapon()
+    {
+        SceneRef rStart;
+        stResume = CurrentState();
+        Actor.shootIntoGround(0);
+        WaitForEvent(SpawnFirstAssassins);
+        rStart = WalkPositions.GetRefNr(0);
+        Scene.CopyObjectPosDir(iRefThis, rStart);
+        Actor.shootIntoGround(1);
+        DrawWeapon();
+        Sleep(2.0);
+        HolsterWeapon();
+        SwitchState(WNL);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state WNL()
+    {
+        stResume = CurrentState();
+        HolsterWeapon();
+        SwitchState(LookForHM);
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                if (ev.rObject == iRefHitman)
+                {
+                    if (RecognizeHitman())
+                        SwitchState(FollowHM);
+                }
+                ParentHandler();
+            }
+            ObjectNotVisible:
+            {
+                if (ev.rObject == iRefHitman)
+                    SwitchState(LookForHM);
+                ParentHandler();
+            }
+            TalkInRadio: { PlayAnim(aMarketHeadset); }
+            UnknownEvent: { ParentHandler(); }
+        }
+
+        state LookForHM()
+        {
+            int iCount, iPoint;
+            SceneRef rPoint;
+            String sStatus;
+
+            stResume = CurrentState();
+            if (bHitmanVisible)
+                SwitchState(FollowHM);
+            fPreviousDistance = 100000.0;
+            iCount = WalkPositions.GetCount();
+            iPoint = Int(Engine.random() * Float(iCount));
+            rPoint = WalkPositions.GetRefNr(iPoint);
+            sStatus = "LookForHM: Walking to " # Scene.NameForObject(rPoint);
+            Actor.SetStatusString(sStatus);
+            WalkToRefLocation(rPoint);
+            WaitForEvent(PATHREQUEST);
+
+            HandleEvent(InEvent ev)
+            {
+                UnknownEvent: { ParentHandler(); }
+            }
+        }
+
+        state FollowHM()
+        {
+            String sStatus, sPathStatus;
+
+            stResume = CurrentState();
+            if (!bMarketWarned)
+            {
+                GUI.DisplayWarning("C6-1/Info/Assassin");
+                bMarketWarned = 1;
+            }
+            if (!bHitmanVisible)
+                SwitchState(LookForHM);
+            fDistance = Actor.GetDistanceToObject(iRefHitman);
+            if (fDistance < 350.0)
+                SwitchState(AttackTarget);
+            if (fPreviousDistance <= fDistance)
+            {
+                sStatus = "FollowHM " # fDistance # "  (" # fPreviousDistance # ")";
+                Actor.SetStatusString(sStatus);
+                WalkToRefLocation(iRefHitman);
+            }
+            fPreviousDistance = fDistance;
+            Sleep(fDistance / 1000.0);
+
+            HandleEvent(InEvent ev)
+            {
+                PATHREQUEST:
+                {
+                    sPathStatus = "FollowHM.PATHREQUEST: Walking towards HM, dist: " # fDistance;
+                    Actor.SetStatusString(sPathStatus);
+                    WalkToRefLocation(iRefHitman);
+                }
+                UnknownEvent: { ParentHandler(); }
+            }
+        }
+
+        state HitmanDisappeared()
+        {
+            stResume = CurrentState();
+            Actor.SetStatusString("HitmanDisappeared: Walking towards HM");
+            WalkToRefLocationWait(iRefHitman);
+            PlayAnimLoop(aLookAroundMarket);
+            Sleep(5.0);
+            SwitchState(LookForHM);
+
+            HandleEvent(InEvent ev)
+            {
+                UnknownEvent: { ParentHandler(); }
+            }
+        }
+    }
+
+    state TryToAssasinateHM()
+    {
+        int iShotAttempts;
+        float fRange;
+
+        stResume = CurrentState();
+        DrawWeapon();
+        LockAim(iRefHitman);
+        LockFacing(iRefHitman);
+        ChoosePose();
+        iShotAttempts = 3;
+        while (!TrackLinkObj.CheckFireTarget() && iShotAttempts)
+        {
+            fRange = TrackLinkObj.GetDistanceToObject(iRefHitman);
+            if (fRange < 300.0)
+                CheckPlayAnim(aMarketWalkBack);
+            else
+                TryWalkLeftOrRight();
+            iShotAttempts--;
+            Sleep(0.2);
+        }
+        if (iShotAttempts >= 0)
+            Fire3Shot();
+        LockAim(rNoTarget);
+        SwitchState(Flee);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state Alert()
+    {
+        stResume = CurrentState();
+        SwitchState(Flee);
+    }
+
+    state Flee()
+    {
+        int iCount, iPoint;
+        SceneRef rPoint;
+
+        stResume = CurrentState();
+        iCount = FleePositions.GetCount();
+        iPoint = Int(Engine.random() * Float(iCount));
+        rPoint = FleePositions.GetRefNr(iPoint);
+        RunToRefLocation(rPoint);
+        HolsterWeapon();
+        WaitForPathResult();
+        if (!bHitmanVisible)
+            SwitchState(HideForHM);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(HANDLED); }
+        }
+    }
+
+    state HideForHM()
+    {
+        int iTurns;
+        stResume = CurrentState();
+        iTurns = 3;
+        while (iTurns)
+        {
+            if (Engine.random() > 0.5)
+                PlayAnimWait(aTurn180QuickLeft);
+            else
+                PlayAnimWait(aTurn180QuickRight);
+            Sleep(5.0);
+            iTurns--;
+        }
+        SwitchState(WNL);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HelpRequest: {}
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

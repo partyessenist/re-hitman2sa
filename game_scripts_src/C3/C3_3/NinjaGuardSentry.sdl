@@ -1,0 +1,9 @@
+Script NinjaGuardSentry extends NinjaGuard
+{
+    constructor()
+    {
+        // Guard2 copies the exposed sentry settings into these runtime cells.
+        bSentry = 1;
+        fSentryRadius = 100.0;
+    }
+}

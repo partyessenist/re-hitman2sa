@@ -1,0 +1,343 @@
+InEvent StartRadio;
+InEvent NeverHappens;
+InEvent TargetKilled;
+InEvent CutSequence_LastFrame;
+InEvent ExitBoxEntered;
+InEvent SergeiUnderAttack;
+InEvent EnterKillingSpot;
+InEvent LeaveKillingSpot;
+InEvent EnteredBuilding;
+InEvent ScriptCharacterKilled { SceneRef rCharacter; }
+InEvent abortMeeting;
+
+Script LevelControl extends LevelControlBase
+{
+    NativeImport
+    {
+        SceneRef ExitCutScene;
+        SceneRef ArriveCutScene;
+    }
+
+    bool bTargetKilled, bFailed;
+    int iKillingSpots;
+    SceneRef rOfficer1, rOfficer2, rOfficer3, rOfficer4;
+    SceneRef rTarget, rSergei;
+    bool bAbortMeeting, bConversationDone;
+    int iConversationStep;
+
+    constructor()
+    {
+        bTargetKilled = 0;
+        bFailed = 0;
+        iKillingSpots = 0;
+        bAbortMeeting = 0;
+        bConversationDone = 0;
+        iConversationStep = 0;
+        SetLocaleFolder("C2-1");
+        SetObjective(2, "C2-1/Laptop/2");
+        SetObjective(3, "C2-1/Laptop/3");
+        SetObjective(4, "C2-1/Laptop/4");
+        CompleteObjective(3);
+        rOfficer1 = Scene.GetActor("KGBOfficer_01");
+        rOfficer2 = Scene.GetActor("KGBOfficer_02");
+        rOfficer3 = Scene.GetActor("KGBOfficer_03");
+        rOfficer4 = Scene.GetActor("KGBOfficer_04");
+        rSergei = Scene.GetActor("Sergei");
+        rTarget = rOfficer1;
+        SetStartState(ArrivalCutSeq);
+    }
+
+    function PlayRadioLine(String line, float delay)
+    {
+        Sleep(delay);
+        ChangeVolume(25.0, 0.1);
+        Dialog.ShowText(line);
+        while (Bool(Dialog.IsShowingText()))
+        {
+            Sleep(0.1);
+        }
+        Dialog.RemoveText();
+        ChangeVolume(fVolume, 0.1);
+    }
+
+    function StartMusicDelay()
+    {
+        Fork(WaitForMusicStart);
+    }
+
+    state WaitForMusicStart()
+    {
+        Sleep(60.0);
+        if (iMode == iAmbientMode)
+            RefreshMode();
+        else if (iMode == iPreActionMode)
+            ChangeMode(iAmbientMode);
+        Terminate();
+    }
+
+    state ArrivalCutSeq()
+    {
+        Geom.SendCommand(rTarget, "YouAreTarget");
+        Geom.SendCommand_r(ArriveCutScene, "CutSequence_start", Geom.GetSceneRef());
+        SwitchState(IntroDialog);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state IntroDialog()
+    {
+        bool bInside;
+        bInside = 0;
+        ChangeMode(iAmbientMode);
+        Sleep(60.0);
+        PlayRadioLine("/C2-1/Earphone/1/1Diana", 2.0);
+        while (!bInside)
+            Sleep(1.0);
+
+        if (!bAbortMeeting)
+            PlayRadioLine("/C2-1/Earphone/Diana-Countdown/1", 5.0);
+        if (!bAbortMeeting)
+            PlayRadioLine("/C2-1/Earphone/Diana-Countdown/2", 40.0);
+        if (!bAbortMeeting)
+            PlayRadioLine("/C2-1/Earphone/Diana-Countdown/3", 40.0);
+        if (!bAbortMeeting)
+            PlayRadioLine("/C2-1/Earphone/Diana-Countdown/4", 40.0);
+        if (!bAbortMeeting)
+            PlayRadioLine("/C2-1/Earphone/Diana-Countdown/5", 40.0);
+        if (!bAbortMeeting)
+            PlayRadioLine("/C2-1/Earphone/Diana-Countdown/6", 40.0);
+
+        Geom.SendCommand(rOfficer1, "timeisup");
+        Geom.SendCommand(rOfficer2, "timeisup");
+        Geom.SendCommand(rOfficer3, "timeisup");
+        Geom.SendCommand(rOfficer4, "timeisup");
+        Geom.SendCommand(rSergei, "timeisup");
+
+        if (!bAbortMeeting)
+            PlayRadioLine("/C2-1/Earphone/Diana-Countdown/7", 40.0);
+        if (!bTargetKilled)
+            SwitchState(meetingOver);
+        WaitForEvent(NeverHappens);
+
+        HandleEvent(InEvent ev)
+        {
+            StartRadio:
+            {
+                if (iKillingSpots)
+                    SwitchState(SniperConversation);
+            }
+            CheckInsideEnter: { bInside = 1; }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state meetingOver()
+    {
+        if (bAbortMeeting)
+        {
+            PlayRadioLine("C2-1/MissionFailed/Dianaproblem1", 0.5);
+            PlayRadioLine("C2-1/MissionFailed/HManswer2", 1.0);
+        }
+        if (!bConversationDone)
+        {
+            if (iConversationStep == 0)
+            {
+                PlayRadioLine("/C2-1/Earphone/2/4b", 5.0);
+                iConversationStep++;
+            }
+            if (iConversationStep == 1)
+            {
+                PlayRadioLine("/C2-1/Earphone/2/6b", 5.0);
+                iConversationStep++;
+            }
+            if (iConversationStep == 2)
+            {
+                PlayRadioLine("/C2-1/Earphone/2/8b", 5.0);
+                iConversationStep++;
+            }
+            if (iConversationStep == 3)
+            {
+                PlayRadioLine("/C2-1/Earphone/2/10b", 5.0);
+                iConversationStep++;
+            }
+            bConversationDone = 1;
+        }
+        SwitchState(Done);
+
+        HandleEvent(InEvent ev)
+        {
+            EnteredBuilding: {}
+            TargetKilled:
+            {
+                Dialog.RemoveText();
+                SwitchState(ExitConversation);
+                ParentHandler(HANDLED);
+            }
+            HITMAN_DEAD:
+            {
+                Dialog.RemoveText();
+                ParentHandler();
+                SwitchState(Done);
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state SniperConversation()
+    {
+        if (!bConversationDone)
+        {
+            PlayRadioLine("/C2-1/Earphone/2/1a", 0.1);
+            PlayRadioLine("/C2-1/Earphone/2/2b", 0.1);
+            PlayRadioLine("/C2-1/Earphone/2/3b", 0.1);
+            PlayRadioLine("/C2-1/Earphone/2/4b", 5.0);
+            iConversationStep = 1;
+            PlayRadioLine("/C2-1/Earphone/2/5a", 0.1);
+            PlayRadioLine("/C2-1/Earphone/2/6b", 0.1);
+            iConversationStep = 2;
+            PlayRadioLine("/C2-1/Earphone/2/7a", 0.1);
+            PlayRadioLine("/C2-1/Earphone/2/8b", 0.1);
+            iConversationStep = 3;
+            PlayRadioLine("/C2-1/Earphone/2/10b", 5.0);
+            iConversationStep = 4;
+            PlayRadioLine("/C2-1/Earphone/2/14a", 5.0);
+            bConversationDone = 1;
+        }
+        SwitchState(Done);
+
+        HandleEvent(InEvent ev)
+        {
+            TargetKilled:
+            {
+                Dialog.RemoveText();
+                SwitchState(ExitConversation);
+                ParentHandler(HANDLED);
+            }
+            HITMAN_DEAD:
+            {
+                Dialog.RemoveText();
+                ParentHandler();
+                SwitchState(Done);
+            }
+            SergeiUnderAttack:
+            {
+                Dialog.RemoveText();
+                if (!bConversationDone)
+                {
+                    bAbortMeeting = 1;
+                    SwitchState(meetingOver);
+                }
+                else
+                    SwitchState(Done);
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state Done()
+    {
+        WaitForEvent(NeverHappens);
+    }
+
+    state ExitConversation()
+    {
+        WaitForEvent(NeverHappens);
+    }
+
+    state MissionFailed()
+    {
+        bFailed = 1;
+        bInterruptible = 1;
+        ChangeMode(iPreActionMode);
+        if (Engine.random() > 0.5)
+            PlayRadioLine("C2-1/MissionFailed/DianaProblem2", 1.0);
+        else
+            PlayRadioLine("C2-1/MissionFailed/OfficerKilled", 1.0);
+        LevelControl.MissionFailed();
+        WaitForEvent(NeverHappens);
+
+        HandleEvent(InEvent ev)
+        {
+            ScriptCharacterKilled: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state RunCutScene()
+    {
+        Geom.SendCommand_r(ExitCutScene, "CutSequence_start", Geom.GetSceneRef());
+        WaitForEvent(CutSequence_LastFrame);
+        LevelControl.MissionCompleted();
+        WaitForEvent(NeverHappens);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        EnteredBuilding:
+        {
+            if (!bConversationDone)
+                SwitchState(meetingOver);
+        }
+        ExitBoxEntered:
+        {
+            if (eagerAnd(bTargetKilled, !bFailed))
+            {
+                QueueStop();
+                SwitchState(RunCutScene);
+            }
+            else if (!bFailed)
+            {
+            }
+            else
+            {
+            }
+        }
+        ScriptCharacterKilled:
+        {
+            if (eagerAnd(ev.rCharacter == rTarget, !bFailed))
+            {
+                bTargetKilled = 1;
+                bInterruptible = 1;
+                ChangeMode(iPreActionMode);
+                CompleteObjective(2);
+                Dialog.RemoveText();
+                SwitchState(ExitConversation);
+            }
+            else if (eagerOr(eagerOr(eagerOr(eagerOr(ev.rCharacter == rOfficer1,
+                     ev.rCharacter == rOfficer2), ev.rCharacter == rOfficer3),
+                     ev.rCharacter == rOfficer4), ev.rCharacter == rSergei))
+            {
+                bFailed = 1;
+                ReopenObjective(3);
+                SwitchState(MissionFailed);
+            }
+        }
+        MSG_SOUNDNOTIFYSTOPPED:
+        {
+            if (eagerAnd(ev.Sound == iExploration, eagerOr(iMode == iAmbientMode, iMode == iPreActionMode)))
+            {
+                bAllowFade = 0;
+                ResetEntry();
+                bPlaying = 0;
+                iCurrentWave = 0;
+                StartMusicDelay();
+            }
+            else
+                InheritedHandler();
+        }
+        EnterKillingSpot: { iKillingSpots++; }
+        LeaveKillingSpot: { iKillingSpots--; }
+        abortMeeting: { bAbortMeeting = 1; }
+        SergeiUnderAttack: { bAbortMeeting = 1; }
+        HITMAN_DEAD: { bConversationDone = 1; }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

@@ -1,0 +1,203 @@
+InEvent HitmanInKitchen {}
+
+Script Chef extends Neutral2
+{
+    NativeImport
+    {
+        ConditionList_If KitchenPositions;
+        SceneRef startPos;
+    }
+
+    int aWatch, aPutLeft, aPutRight, aScratch;
+    int aDeny, aDeny2, aDeny3, aCook, aGreet;
+    int iCount, iLast;
+    SceneRef rPosition, rStart;
+    bool bGreeted;
+    float fTurnTime;
+    StateRef stResume;
+    int iNext;
+    float fChance;
+    int iRemaining;
+    float fDuration, fChefNow;
+
+    constructor()
+    {
+        aWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        aPutLeft = TrackLinkObj.getAnimHandle("UB_Put_Item_Left");
+        aPutRight = TrackLinkObj.getAnimHandle("UB_Put_Item_Right");
+        aScratch = TrackLinkObj.getAnimHandle("Scratch_Butt");
+        aDeny = TrackLinkObj.getAnimHandle("Deny_Access");
+        aDeny2 = TrackLinkObj.getAnimHandle("Deny_Access02");
+        aDeny3 = TrackLinkObj.getAnimHandle("Deny_Access03");
+        aCook = TrackLinkObj.getAnimHandle("C1-1_TheCookingMama");
+        aGreet = TrackLinkObj.getAnimHandle("UB_Greeting01");
+        bGreeted = 0;
+        fTurnTime = Engine.getTime();
+        stResume = StateRef(walkToWorkPlace);
+        iCount = KitchenPositions.getCount();
+        iLast = 0;
+        rStart = Actor.GetInitialRefPos();
+    }
+
+    function int IsWaiter(String sSuit)
+    {
+        if (sSuit == "Waiter_HMas") {
+            return 1;
+        }
+        return 0;
+    }
+
+    function NextPosition()
+    {
+        iNext = Int((Engine.random() * Float(iCount)));
+        while ((iNext == iLast)) {
+            iNext = Int((Engine.random() * Float(iCount)));
+        }
+        rPosition = KitchenPositions.getRefNr(iNext);
+        iLast = iNext;
+    }
+
+    function IdleGestures()
+    {
+        iRemaining = Int(((Engine.random() * 5.0) + 1.0));
+        while (iRemaining) {
+            fChance = Engine.random();
+            switchDist (fChance) {
+                upto 0.1: {
+                    PlayAnimWait(aWatch);
+                }
+                upto 0.2: {
+                    PlayAnimWait(aScratchHead);
+                }
+                upto 0.3: {
+                    PlayAnimWait(aScratchNose);
+                }
+                upto 0.4: {
+                    PlayAnimWait(aGrumble);
+                }
+                upto 0.5: {
+                    PlayAnimWait(aPutLeft);
+                }
+                upto 0.6: {
+                    PlayAnimWait(aPutRight);
+                }
+                upto 0.7: {
+                    PlayAnimWait(aCough);
+                }
+                upto 0.8: {
+                    PlayAnimWait(aYawn);
+                }
+                upto 1.0: {
+                    PlayAnimWait(aScratch);
+                }
+            }
+            iRemaining--;
+        }
+    }
+
+    function ShowLine(String sText, float fDelay)
+    {
+        Sleep(fDelay);
+        fDuration = Dialog.ShowText(sText);
+        WaitUntilTextHidden();
+        Dialog.RemoveText();
+    }
+
+    function DenyKitchenAccess()
+    {
+        LookAt(iRefHitman);
+        switchDist (Engine.random()) {
+            upto 0.5: {
+                PlayAnim(aDeny);
+            }
+            upto 0.75: {
+                PlayAnim(aDeny2);
+            }
+            upto 1.0: {
+                PlayAnim(aDeny3);
+            }
+        }
+        Dialog.OneLiner("/C2-4/Cook/To_HM_Not_Disguised", iRefThis, 100.0, 2.5);
+    }
+
+    state normal()
+    {
+        SwitchVarState(stResume);
+    }
+
+    state walkToWorkPlace()
+    {
+        stResume = CurrentState();
+        WalkToRefLocationWait(startPos);
+        Scene.CopyObjectPosDir(iRefThis, startPos);
+        SwitchState(work);
+    }
+
+    state work()
+    {
+        String sSuit;
+        PlayAnimWait(aCook);
+        Scene.CopyObjectPosDir(iRefThis, startPos);
+
+        HandleEvent(InEvent ev)
+        {
+            HitmanInKitchen:
+            {
+                sSuit = LevelControl.getSuitName(iRefHitman);
+                if (!(IsWaiter(sSuit))) {
+                    SwitchState(throwOutHitman);
+                } else {
+                    if (!(bGreeted)) {
+                        bGreeted = 1;
+                        SwitchState(hitmanIsWaiter);
+                    }
+                }
+            }
+            CheckInsideLeave:
+            {
+                LookAt(rNoTarget);
+                SwitchState(walkToWorkPlace);
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state throwOutHitman()
+    {
+        stResume = CurrentState();
+        TurnToObject(iRefHitman, 0);
+        DenyKitchenAccess();
+        Sleep(1.0);
+        SwitchState(walkToWorkPlace);
+    }
+
+    state hitmanIsWaiter()
+    {
+        stResume = CurrentState();
+        TurnToObject(iRefHitman, 0);
+        Dialog.OneLiner("/C2-4/Cook/To_HM_As_Waiter", iRefThis, 100.0, 2.5);
+        PlayAnimWait(aGreet);
+        PlayAnimWait(aTalking04);
+        Sleep(1.0);
+        SwitchState(walkToWorkPlace);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Thread_TurnAround:
+        {
+            fChefNow = Engine.getTime();
+            if ((fChefNow > (fTurnTime + 10.0))) {
+                fTurnTime = fChefNow;
+                InheritedHandler();
+            }
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

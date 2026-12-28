@@ -1,0 +1,183 @@
+InEvent WarningZoneEnter {}
+InEvent WarningZoneLeave {}
+InEvent RestrictedZoneEnter {}
+InEvent RestrictedZoneLeave {}
+
+Script GuardLeftEntrance extends Guard62
+{
+    NativeImport
+    {
+        SceneRef rTakeAPisPoint;
+    }
+
+    int aPiss, aPissStop;
+    float fLastBreak;
+    int iWarning;
+    bool bWaitActive, bWarningZone, bRestrictedZone;
+
+    constructor()
+    {
+        aPiss = TrackLinkObj.getAnimHandle("Piss");
+        aPissStop = TrackLinkObj.getAnimHandle("Piss_Stop");
+        fLastBreak = 0.0;
+        iWarning = 0;
+        bWaitActive = 0;
+        bWarningZone = 0;
+        bRestrictedZone = 0;
+        fLastBreak = 0.0;
+        SetStartState(Startup);
+    }
+
+    function BeforeDenyAccess(int iStage)
+    {
+        switch (iStage)
+        {
+            case 0:
+            {
+                Dialog.ShowText3D("C6-2/Guards/First_Floor/Refused_Admission/4 ", iRefThis, 100.0, 2.5);
+                Fork(TextRemover);
+            }
+            case 1:
+            {
+                Dialog.ShowText3D("C6-2/Guards/First_Floor/Refused_Admission/5 ", iRefThis, 100.0, 2.5);
+                Fork(TextRemover);
+            }
+            case 2:
+            {
+                Dialog.ShowText3D("C6-2/Guards/First_Floor/Refused_Admission/6 ", iRefThis, 100.0, 2.5);
+                Fork(TextRemover);
+            }
+        }
+    }
+
+    function StartWait()
+    {
+        Fork(WaitThread);
+    }
+
+    function DispatchEntranceGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 1: { SwitchState(StandGuard); }
+            case 2: { SwitchState(Piss); }
+            case 3: { SwitchState(WarnHitman); }
+            default: { DispatchGuardGoal(iGoal, rTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        DispatchEntranceGoal(iGoal, rTarget);
+    }
+
+    state Startup()
+    {
+        PushGoalNow(100, 1, rNoTarget);
+        ProcessGoal();
+    }
+
+    state Normal()
+    {
+        SwitchState(Startup);
+    }
+
+    state WaitThread()
+    {
+        bWaitActive = 1;
+        Sleep(20.0);
+        bWaitActive = 0;
+        Terminate();
+    }
+
+    state StandGuard()
+    {
+        if (Engine.getTime() - fLastBreak > 50.0)
+        {
+            if (Engine.random() < 0.8)
+            {
+                fLastBreak = Engine.getTime();
+                SwitchState(DoGoPiss);
+            }
+        }
+        PlayGuardRoutine(5);
+    }
+
+    state Piss()
+    {
+        PlayAnimWait(aPiss);
+        PlayAnimWait(aPiss);
+        PlayAnimWait(aPiss);
+        PlayAnimWait(aPissStop);
+        FinishGoal();
+    }
+
+    state DoGoPiss()
+    {
+        PushGoal(350, 402, rTakeAPisPoint);
+        PushGoal(349, 2, rNoTarget);
+        PushGoal(348, 402, GuardPoint);
+        ProcessGoal();
+    }
+
+    state WarnHitman()
+    {
+        DenyAccess(iRefHitman, iWarning);
+        iWarning++;
+        if (iWarning > 2)
+        {
+            PopGoal();
+            NewTarget(iRefHitman);
+            SwitchState(AttackTarget);
+        }
+        else
+            FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep: {}
+            Thread_TurnAround: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        WarningZoneEnter: { bWarningZone = 1; }
+        WarningZoneLeave:
+        {
+            bWarningZone = 0;
+            StartWait();
+        }
+        RestrictedZoneEnter:
+        {
+            bRestrictedZone = 1;
+            if (eagerAnd(bHitmanVisible, bWaitActive))
+            {
+                NewTarget(iRefHitman);
+                SwitchState(AttackTarget);
+            }
+        }
+        RestrictedZoneLeave: { bRestrictedZone = 0; }
+        ObjectVisible:
+        {
+            Handler
+            {
+                if (ev.rObject == iRefHitman)
+                {
+                    if (bWarningZone)
+                        PushGoalNow(iValue250Alt + 10, 3, rNoTarget);
+                    else if (bRestrictedZone)
+                    {
+                        NewTarget(iRefHitman);
+                        SwitchState(AttackTarget);
+                    }
+                    else
+                        InheritedHandler();
+                }
+            }
+            InheritedHandler(HANDLED);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

@@ -1,0 +1,45 @@
+Script HallwayGuard extends InsideGuard
+{
+    NativeImport
+    {
+        ConditionList_If patrolPointList;
+    }
+
+    int iPointCount;
+    int iPoint;
+    SceneRef rNextPoint;
+
+    constructor()
+    {
+        iPointCount = patrolPointList.getCount();
+        iPoint = 0;
+        rNextPoint = patrolPointList.getRefNr(iPoint);
+        EnableWhistling();
+        EnableHumming();
+        SetStartState(guard);
+    }
+
+    function TurnAndPause()
+    {
+        PlayAnimWait(aTurn90Left);
+        PlayAnimWait(aTurn180Slow);
+        switchDist (Engine.random())
+        {
+            upto 0.25: { PlayAnimWait(aYawn); }
+            upto 0.5:  { PlayAnimWait(aGrumble); }
+            upto 0.75: { PlayAnimWait(aLookAround); }
+            upto 1.0:  { PlayAnimWait(aScratchHead); }
+        }
+    }
+
+    state guard()
+    {
+        WalkToRefLocationWait(rNextPoint);
+        iPoint++;
+        if (iPoint == iPointCount)
+            iPoint = 0;
+
+        rNextPoint = patrolPointList.getRefNr(iPoint);
+        TurnAndPause();
+    }
+}

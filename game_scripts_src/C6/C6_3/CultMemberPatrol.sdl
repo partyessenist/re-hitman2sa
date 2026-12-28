@@ -1,0 +1,216 @@
+InEvent Alarm {}
+
+Script CultMemberPatrol extends PatrolGuard
+{
+    NativeImport
+    {
+        List_If m_AlarmList;
+    }
+
+    int aCheckWatch, aLookUp;
+    SceneRef rAlarmPoint;
+    float fAlarmEnd;
+    String sDark;
+    float fDark;
+    int iDark;
+    String sAttack;
+    float fAttack;
+    int iAttack;
+    String sTemple;
+    float fTemple;
+    int iTemple;
+    String sNurse;
+    float fNurse;
+    int iNurse;
+
+    constructor()
+    {
+        aCheckWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        aLookUp = TrackLinkObj.getAnimHandle("Ub_LookUp");
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        fAlarmEnd = 0.0;
+        Actor.ReplaceMove("Walk", "Forward", aPatrolRelaxed);
+        switchDist (Engine.random())
+        {
+            upto 0.5: { EnableWhistling(); }
+            upto 1.0: { EnableHumming(); }
+        }
+        TrackLinkObj.SetVisRangeSpeed(5000.0, fRelaxedVisSpeed);
+        SetStartState(Normal);
+    }
+
+    function DispatchPatrolGoal(int iGoal, SceneRef rObject)
+    {
+        switch (iGoal)
+        {
+            case 1: { SwitchState(AlarmMode); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rObject)
+    {
+        DispatchPatrolGoal(iGoal, rObject);
+    }
+
+    function SpeakPatrolLine(String sLine, int iUnused)
+    {
+        Dialog.OneLiner(sLine, iRefThis, 100.0, 1.5);
+    }
+
+    function InDarkness()
+    {
+        sDark = "/C6-3/Basement/Soldiers/In_The_Dark/";
+        fDark = Engine.random() * 3.0;
+        iDark = Int(fDark + 1.0);
+        sDark = sDark # iDark;
+        Dialog.OneLiner(sDark, iRefThis, 100.0, 1.5);
+    }
+
+    function PeopleAttacked()
+    {
+        sAttack = "/C6-3/Walk_Through_A/People_Being_Attacked/";
+        fAttack = Engine.random() * 2.0;
+        iAttack = Int(fAttack + 1.0);
+        sAttack = sAttack # iAttack;
+        Dialog.OneLiner(sAttack, iRefThis, 100.0, 1.5);
+    }
+
+    function TempleSoldiers()
+    {
+        sTemple = "/C6-3/Walk_Through_A/Soldiers_At_Temple/";
+        fTemple = Engine.random() * 2.0;
+        iTemple = Int(fTemple + 1.0);
+        sTemple = sTemple # iTemple;
+        Dialog.OneLiner(sTemple, iRefThis, 100.0, 1.5);
+    }
+
+    function BusyNurse()
+    {
+        sNurse = "/C6-3/Walk_Through_B/Busy_Nurse/";
+        fNurse = Engine.random() * 2.0;
+        iNurse = Int(fNurse + 1.0);
+        sNurse = sNurse # iNurse;
+        Dialog.OneLiner(sNurse, iRefThis, 100.0, 1.5);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit == "Patient_HMas")
+        {
+            fRecognitionRadius = Float(iValue250);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        else if (sSuit == "BodyguardIndia_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue250);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        else if (sSuit == "CultMemberMale_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue250);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        else if (sSuit == "Doctor_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue250) - 50.0;
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        fRecognitionRadius = Float(iValue600);
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function OnBodySearchFinished()
+    {
+        m_Arbiter.BroadcastMessage(iRefThis, "Alarm");
+        PushGoal(200, 1, rNoTarget);
+    }
+
+    function ChooseAlarmPoint()
+    {
+        rAlarmPoint = m_AlarmList.GetRndLocationEx(rAlarmPoint);
+    }
+
+    function PatrolGesture()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.3:
+            {
+                PlayAnimWait(aCheckWatch);
+                PlayAnimLoop(aStandRelaxedMan);
+            }
+            upto 0.5:
+            {
+                PlayAnimWait(aCough);
+                PlayAnimLoop(aStandRelaxedMan);
+            }
+            upto 1.0:
+            {
+                PlayAnimWait(aLookAround);
+                PlayAnimWait(aLookUp);
+                PlayAnimLoop(aStandRelaxedMan);
+            }
+        }
+    }
+
+    function WaitAtPatrolPoint()
+    {
+        PatrolGesture();
+        Sleep(WaitTime);
+    }
+
+    state AlarmMode()
+    {
+        iAlertMode = 2;
+        DrawWeapon();
+        fAlarmEnd = Engine.getTime() + 180.0;
+        SwitchState(RunToAlarmPos);
+
+        state RunToAlarmPos()
+        {
+            ChooseAlarmPoint();
+            RunToRefLocationWait(rAlarmPoint);
+            SwitchState(DoAlarmStuff);
+        }
+
+        state DoAlarmStuff()
+        {
+            if (Engine.random() > 0.5)
+                PlayAnimWait(aTurn180QuickLeft);
+            else
+                PlayAnimWait(aTurn180QuickRight);
+            PlayAnimWait(aStandAlert);
+            if (Engine.random() > 0.5)
+                PlayAnimWait(aTurn180QuickLeft);
+            else
+                PlayAnimWait(aTurn180QuickRight);
+            if (Engine.getTime() > fAlarmEnd)
+                SwitchState(StandDown);
+            SwitchState(RunToAlarmPos);
+        }
+
+        state StandDown()
+        {
+            PlayAnimWait(aScratchHead);
+            HolsterWeapon();
+            FinishGoal();
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Alarm:
+        {
+            if (iAlertMode != 2)
+                PushGoalNow(200, 1, rNoTarget);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

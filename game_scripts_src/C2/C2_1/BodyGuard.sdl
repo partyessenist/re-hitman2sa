@@ -1,0 +1,141 @@
+InEvent DenyAccess {}
+InEvent SergeiUnderAttack {}
+InEvent DoorProtectOpen {}
+
+Script BodyGuard extends Guard2
+{
+    NativeImport
+    {
+        SceneRef rDoor1, rDoor2;
+    }
+
+    int aGuardOne, aGuardTwo, aKeepWarm, aFreezing;
+    bool bMafiaSuit;
+
+    constructor()
+    {
+        aGuardOne = TrackLinkObj.getAnimHandle("UB_StandGuard01");
+        aGuardTwo = TrackLinkObj.getAnimHandle("UB_StandGuard02");
+        aKeepWarm = TrackLinkObj.getAnimHandle("RoadBlock Ambient_KeepWarm");
+        aFreezing = TrackLinkObj.getAnimHandle("Stand_Freezing");
+        if (rDoor1 != rNoTarget)
+            TrackLinkObj.SendCommand_r(rDoor1, "DoorProtect", iRefThis);
+        if (rDoor2 != rNoTarget)
+            TrackLinkObj.SendCommand_r(rDoor2, "DoorProtect", iRefThis);
+        bCheckSound = 1;
+        fVisRange = 5000.0;
+        TrackLinkObj.SetVisRangeSpeed(fVisRange, fVisSpeed);
+    }
+
+    function KeepWarm()
+    {
+        if (Engine.random() < 0.5)
+        {
+            PlayAnimSegmentWait(aKeepWarm, 1, 0.0, 40.0, 1.0);
+            TrackLinkObj.Breathe();
+            TrackLinkObj.Breathe();
+            PlayAnimSegmentWait(aKeepWarm, 1, 41.0, 200.0, 1.0);
+            TrackLinkObj.Breathe();
+            TrackLinkObj.Breathe();
+            PlayAnimSegmentWait(aKeepWarm, 1, 201.0, 215.0, 1.0);
+        }
+        else
+        {
+            PlayAnimSegmentWait(aFreezing, 1, 0.0, 40.0, 1.0);
+            TrackLinkObj.Breathe();
+            TrackLinkObj.Breathe();
+            PlayAnimSegmentWait(aFreezing, 1, 41.0, 300.0, 1.0);
+        }
+    }
+
+    function RelaxedLookout_Var()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.1: { PlayAnimWait(aGuardOne); }
+            upto 0.2: { PlayAnimWait(aGuardTwo); }
+            upto 0.3: { PlayAnimWait(aFreezing); }
+            upto 0.4: { PlayAnimWait(aSmoking); }
+            upto 0.5:
+            {
+                PlayAnimWait(aDefaultRelaxed);
+            }
+            upto 0.85:
+            {
+                if (bLookAtObject)
+                    TrackLinkObj.LookAt(rNoTarget);
+                PlayAnimWait(aLookAround);
+                if (bLookAtObject)
+                    TrackLinkObj.LookAt(iRefLookObject);
+            }
+            upto 0.9:
+            {
+                if (tFuzzyOut.fOutput1 < 0.1)
+                    PlayAnimWait(aYawn);
+            }
+            upto 0.95: { PlayAnimWait(aHeadset); }
+            upto 1.0:
+            {
+                PlayLocationUBAnim();
+            }
+        }
+    }
+
+    function DenyGesture()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.5:  { PlayAnim(aDenyAccess); }
+            upto 0.75: { PlayAnim(aDenyAccess02); }
+            upto 1.0:  { PlayAnim(aDenyAccess03); }
+        }
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        bMafiaSuit = 0;
+        if (Bool(sSuit.contains("SoldierRussian")))
+        {
+            fRecognitionRadius = Float(iValue320);
+            fTrespassAnnoyance = 0.0;
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        if (Bool(sSuit.contains("BodyguardMafiaRussian")))
+        {
+            fRecognitionRadius = Float(iValue320);
+            fTrespassAnnoyance = 0.0;
+            fSuitFamiliarity = 1.0;
+            bMafiaSuit = 1;
+            return 1;
+        }
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent: { InheritedHandler(); }
+        SergeiUnderAttack:
+        {
+            NewTarget(iRefHitman);
+            if (bHitmanVisible)
+            {
+                tHitmanPos = Scene.GetObjectPos(iRefHitman);
+                m_arbiter.BroadCastMessage(iRefThis, "SergeiUnderAttack");
+                SwitchAbsDerivedState(AttackTarget);
+            }
+        }
+        DoorProtectOpen:
+        {
+            if (eagerOr(DistanceToHitman() < 300.0, bHitmanVisible))
+            {
+                if (AcceptSuit(LevelControl.getSuitName(iRefHitman)) && TrackLinkObj.IsWeaponAllowed())
+                    TryPushGoal(iValue250Alt, 510, rNoTarget);
+                else
+                    NewTarget(iRefHitman);
+            }
+        }
+        DenyAccess: { DenyGesture(); }
+    }
+}

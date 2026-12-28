@@ -1,0 +1,442 @@
+InEvent SafeOfficeMSG { SceneRef rTarget; }
+InEvent AmbassadorInBallroom {}
+InEvent AmbassadorNotInBallroom {}
+InEvent AmbassadorMoving {}
+InEvent AtSafe {}
+InEvent safeopen {}
+InEvent shootAmbassador { SceneRef rTarget; }
+InEvent StartSuitCaseCut {}
+InEvent SafeStatus { int iNumber; }
+
+Script Spetsnaz extends Guard2
+{
+    NativeImport
+    {
+        SceneRef rLevelControl;
+        SceneRef rAmbassador;
+        SceneRef rSuitCase;
+        SceneRef rEscapePoint;
+        SceneRef rFollowPos;
+        SceneRef rOutside;
+        SceneRef rOutside2;
+        SceneRef p1;
+        SceneRef p2;
+    }
+
+    int aWalkSuspicious, aLookUp, aWatch, aHoldUp;
+    bool bEntered, bFollowing, bInBallroom, bHostile;
+    SceneRef rStart;
+    int iVisitsAfterEntry, iEarlierVisits;
+    StateRef stResume;
+    SceneRef rSafe;
+    Position tSafe;
+    int iSafeStatus;
+    float fSpetsnazTextDuration, fDelay;
+
+    constructor()
+    {
+        aWalkSuspicious = TrackLinkObj.getAnimHandle("Ub_Walk_Suspicious");
+        aLookUp = TrackLinkObj.getAnimHandle("UB_LookUp");
+        aWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        aHoldUp = TrackLinkObj.getAnimHandle("UB_Pull_Gun_HoldUp");
+        bEntered = 0;
+        bFollowing = 0;
+        bInBallroom = 1;
+        bHostile = 0;
+        iVisitsAfterEntry = 0;
+        iEarlierVisits = 0;
+        stResume = StateRef(PreParty);
+        iSafeStatus = 0;
+        rStart = Actor.GetInitialRefPos();
+    }
+
+    function OnDeathCleanup()
+    {
+        Dialog.RemoveText();
+        StopPath();
+        LockAim(rNoTarget);
+        LockFacing(rNoTarget);
+        TrackLinkObj.SlipLeftHandItem();
+        TrackLinkObj.SlipRightHandItem();
+    }
+
+    function ShowLine(String sText)
+    {
+        fSpetsnazTextDuration = Dialog.ShowText(sText);
+        WaitUntilTextHidden();
+        Dialog.RemoveText();
+    }
+
+    function LookAround()
+    {
+        fDelay = Engine.random();
+        switchDist (fDelay) {
+            upto 0.6: {
+                TrackLinkObj.PlayAnimLoop(aLookDown);
+                fDelay = (Engine.random() * 10.0);
+                Sleep(fDelay);
+            }
+            upto 1.0: {
+                TrackLinkObj.PlayAnimLoop(aLookUp);
+                fDelay = (Engine.random() * 10.0);
+                Sleep(fDelay);
+            }
+        }
+    }
+
+    function int IsSuspicious(SceneRef rObject)
+    {
+        if (eagerAnd(IsArmedThreat(rObject), !(AcceptSuit(LevelControl.getSuitName(rObject))))) {
+            return 1;
+        }
+        if (eagerOrFloat(fuzzy(eagerOrFloat(fuzzy(eagerOr(IsTarget(rObject), LevelControl.IsKilling(rObject))), LevelControl.IsDraggingBody(rObject))), LevelControl.IsChangingClothes(rObject))) {
+            return 1;
+        }
+        if (eagerOr(eagerOr(LevelControl.IsPickingLock(rObject), LevelControl.IsPunching(rObject)), LevelControl.IsClimbingThroughWindow(rObject))) {
+            return 1;
+        }
+        if (bHostile) {
+            return 1;
+        }
+        return 0;
+    }
+
+    function BroadcastAttack()
+    {
+    }
+
+    state normal()
+    {
+        SwitchVarState(stResume);
+    }
+
+    state PreParty()
+    {
+        DrawWeapon();
+        TrackLinkObj.setUbAnim(aWalkSuspicious, 1);
+        SwitchState(AtParty);
+    }
+
+    state AtParty()
+    {
+        stResume = CurrentState();
+        LookAround();
+        if ((Geom.GetDistanceToObject(rStart) > 50.0)) {
+            WalkToRefLocationWait(rStart);
+        }
+        if (eagerAnd(eagerAnd(bEntered, (iVisitsAfterEntry >= 1)), bInBallroom)) {
+            SwitchState(threatenAmbassador);
+        }
+        if (eagerAnd((iEarlierVisits >= 5), bInBallroom)) {
+            SwitchState(threatenAmbassador);
+        }
+    }
+
+    state threatenAmbassador()
+    {
+        stResume = CurrentState();
+        Sleep(5.0);
+        Actor.setStopDistance(0.2);
+        WalkToRefLocationWait(rFollowPos);
+        TurnToObject(rAmbassador, 0);
+        TrackLinkObj.LookAt(rAmbassador);
+        SwitchState(threatenAmbassador2);
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround: {}
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state followAmbassador()
+    {
+        Position tFollow;
+        Position tCurrent;
+        bFollowing = 1;
+        while ((Geom.GetDistanceToObject(rAmbassador) < 125.0)) {
+            Sleep(0.2);
+        }
+        TrackLinkObj.setUbAnim(aWalkSuspicious, 1);
+        Sleep(1.0);
+        while (1) {
+            tFollow = Scene.GetObjectPos(rFollowPos);
+            tCurrent = Geom.getPosition();
+            if (((tFollow.fY - tCurrent.fY) < 50.0)) {
+                WalkToRefLocation(rAmbassador);
+            } else {
+                tFollow = Scene.GetObjectPos(rFollowPos);
+                tCurrent = Geom.getPosition();
+                WalkToAbsLocation(tSafe.fX, tSafe.fY, tSafe.fZ);
+                while (((tFollow.fY - tCurrent.fY) > 50.0)) {
+                    if (iPathResult) {
+                        WalkToAbsLocation(tSafe.fX, tSafe.fY, tSafe.fZ);
+                    }
+                    Sleep(1.0);
+                    tFollow = Scene.GetObjectPos(rFollowPos);
+                    tCurrent = Geom.getPosition();
+                }
+            }
+            Sleep(0.5);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            PATHERROR:
+            {
+                WalkToRefLocation(rAmbassador);
+            }
+            HelpRequest: {}
+            HelpRequestAccepted: {}
+            Thread_TurnAround: {}
+            Thread_TooClose: {}
+            Msg_Sound_FootStep: {}
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state threatenAmbassador2()
+    {
+        stResume = CurrentState();
+        Gui.displayInfo("C2-4/Info/SpetznasHoldUp");
+        TrackLinkObj.sendScriptCommand(rAmbassador, "spetsnazThreat");
+        stResume = StateRef(followAmbassador);
+        TrackLinkObj.setUbAnim(aWalkSuspicious, 0);
+        PlayAnimWait(aHoldUp);
+        TrackLinkObj.setUbAnim(aWalkSuspicious, 1);
+        while (1) {
+            Sleep(10.0);
+        }
+    }
+
+    state waitForSafeOpen()
+    {
+        stResume = CurrentState();
+        bFollowing = 0;
+        WalkToAbsLocationWait(tSafe.fX, tSafe.fY, tSafe.fZ);
+        bHostile = 1;
+        if (bHitmanVisible) {
+            NewTarget(iRefHitman);
+            SwitchAbsDerivedState(AttackTarget);
+        }
+        TrackLinkObj.setUbAnim(aWalkSuspicious, 0);
+        TurnToObject(rAmbassador, 1);
+        DrawWeapon();
+        iDNACode = 0;
+        LockAim(rAmbassador);
+        Geom.sendScriptCommand(rAmbassador, "openTheSafe");
+        SwitchState(waitForSafeOpen2);
+    }
+
+    state waitForSafeOpenFast()
+    {
+        SceneRef rOwner;
+        stResume = CurrentState();
+        bFollowing = 0;
+        RunToAbsLocationWait(tSafe.fX, tSafe.fY, tSafe.fZ);
+        while ((Geom.GetDistanceToObject(rSafe) > 300.0)) {
+            RunToAbsLocationWait(tSafe.fX, tSafe.fY, tSafe.fZ);
+        }
+        bHostile = 1;
+        if (bHitmanVisible) {
+            NewTarget(iRefHitman);
+            SwitchAbsDerivedState(AttackTarget);
+        }
+        TurnToObject(rAmbassador, 1);
+        DrawWeapon();
+        if (eagerAnd(!(LevelControl.isDeadBody(rAmbassador)), (iSafeStatus != 1))) {
+            iDNACode = 0;
+            LockAim(rAmbassador);
+            Geom.sendScriptCommand(rAmbassador, "openTheSafe");
+            SwitchState(waitForSafeOpen2);
+        } else {
+            if (!(LevelControl.isDeadBody(rAmbassador))) {
+                iDNACode = 0;
+                LockAim(rAmbassador);
+                SwitchState(killAmbassador);
+            }
+            rOwner = Item.GetOwner(rSuitCase);
+            if ((rOwner == iRefHitman)) {
+                HolsterWeapon();
+                SwitchState(runOutside);
+            } else {
+                if ((iSafeStatus == 1)) {
+                    PickUpLeftHandItem(rSuitCase, 0);
+                    iDNACode = 0;
+                    SwitchState(killAmbassador2);
+                } else {
+                    HolsterWeapon();
+                    SwitchState(runOutside);
+                }
+            }
+        }
+    }
+
+    state waitForSafeOpen2()
+    {
+        stResume = CurrentState();
+        iDNACode = 0;
+        PlayAnimWait(aStandRelaxedMan);
+        while (!(bHitmanVisible)) {
+            PlayAnimWait(aLookAround);
+        }
+    }
+
+    state killAmbassador()
+    {
+        SceneRef rAmbassadorTarget;
+        Bool bWaiting;
+        stResume = CurrentState();
+        bWaiting = 1;
+        TrackLinkObj.sendScriptCommand(rAmbassador, "NowYouDie");
+        Sleep(2.0);
+        Dialog.OneLiner("/C2-4/Spetznaz_Reply/To_Ambassador", iRefThis, 100.0, 1.5);
+        Sleep(1.0);
+        while (bWaiting) {
+            Sleep(0.1);
+        }
+        TrackLinkObj.sendScriptCommand(rAmbassador, "spetsnazShot");
+        fire3shot();
+        HolsterWeapon();
+        WalkToRefLocationWait(rAmbassadorTarget);
+        SwitchState(killAmbassador2);
+
+        HandleEvent(InEvent ev)
+        {
+            shootAmbassador:
+            {
+                rAmbassadorTarget = ev.rTarget;
+                bWaiting = 0;
+            }
+            Msg_Sound_Shot: {}
+            Msg_Sound_Pain: {}
+            Msg_Sound_Die: {}
+            HelpRequest: {}
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state fleeEmbassy()
+    {
+        stResume = CurrentState();
+        bHostile = 0;
+        WalkToRefLocationWait(rOutside);
+        WalkToRefLocationWait(rOutside2);
+        RunToRefLocationWait(rEscapePoint);
+        while (1) {
+            Sleep(1000.0);
+        }
+    }
+
+    state killAmbassador2()
+    {
+        stResume = CurrentState();
+        Item.PickUpItem(iRefThis, rSuitCase);
+        stResume = StateRef(fleeEmbassy);
+        Sleep(1.0);
+        SwitchState(fleeEmbassy);
+    }
+
+    state runOutside()
+    {
+        stResume = CurrentState();
+        RunToRefLocationWait(rOutside);
+        RunToRefLocationWait(p1);
+        NewTarget(iRefHitman);
+        SwitchState(patrol);
+    }
+
+    state patrol()
+    {
+        stResume = CurrentState();
+        while (1) {
+            RunToRefLocationWait(p2);
+            PlayAnimWait(aStandTenseArmed);
+            RunToRefLocationWait(p1);
+            PlayAnimWait(aStandTenseArmed);
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        PATHOPENDOOR: {}
+        SafeOfficeMSG:
+        {
+            rSafe = ev.rTarget;
+            tSafe = Scene.GetObjectPos(rSafe);
+            tSafe.fX = tSafe.fX - 200.0;
+        }
+        AmbassadorMoving:
+        {
+            SwitchState(followAmbassador);
+        }
+        AtSafe:
+        {
+            if (bFollowing) {
+                SwitchState(waitForSafeOpen);
+            } else {
+                SwitchState(waitForSafeOpenFast);
+            }
+        }
+        safeopen:
+        {
+            SwitchState(killAmbassador);
+        }
+        AmbassadorInBallroom:
+        {
+            bInBallroom = 1;
+            if (bEntered) {
+                iVisitsAfterEntry = (iVisitsAfterEntry + 1);
+            } else {
+                iEarlierVisits = (iEarlierVisits + 1);
+            }
+        }
+        AmbassadorNotInBallroom:
+        {
+            bInBallroom = 0;
+            if ((iVisitsAfterEntry == 1)) {
+                TrackLinkObj.sendScriptCommand(rAmbassador, "WaitForHijackNextTime");
+            }
+        }
+        CheckInsideEnter:
+        {
+            if (!(bEntered)) {
+                bEntered = 1;
+            }
+        }
+        ObjectVisible:
+        {
+            if (LevelControl.isDeadBody(ev.rObject)) {
+                InheritedHandler(HANDLED);
+            } else {
+                InheritedHandler();
+            }
+        }
+        Thread_ExamineHitman: {}
+        Thread_ActingStrange: {}
+        HelpRequest: {}
+        QueryAttackTarget: {}
+        ReportNewTarget: {}
+        StartSuitCaseCut:
+        {
+            SwitchState(runOutside);
+        }
+        SafeStatus:
+        {
+            iSafeStatus = ev.iNumber;
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

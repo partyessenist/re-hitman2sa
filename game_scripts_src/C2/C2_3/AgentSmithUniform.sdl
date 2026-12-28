@@ -1,0 +1,241 @@
+InEvent AgentSmithUniform {}
+InEvent HitmanAtExitEnter {}
+InEvent HitmanAtExitLeave {}
+
+Script AgentSmithUniform extends Being2
+{
+    NativeImport
+    {
+        SceneRef rHidePos, rShowPos;
+        SceneRef rElev11stFloorOut, rElev11stBsmtOut, rElev21stBsmtOut, rElev22ndBsmtOut;
+        SceneRef rElev1InsidePos, rElev2InsidePos, rElevator1Group, rElevator2Group;
+        SceneRef rOutsideRoom, rInside, rDoor;
+        SceneRef rElev11stFloorRoom, rElev11stBsmtRoom, rElev21stBsmtRoom, rElev22ndBsmtRoom;
+        SceneRef rElevatorDoor, rOuterElevatorDoor2ndBsmt, rOuterElevatorDoor1stBsmt;
+        SceneRef rColiBoxCIA, rExitPoint;
+    }
+
+    int aRelaxed, aRelaxedAlt, aWalk, aTurnLeft, aTurnRight;
+    Vector tUnused;
+    SceneRef rMovingGroup, rUnused1, rUnused2, rElevPos;
+    int iReserved208;
+    bool bReturningToLift, bHitmanAtExit;
+    StateRef stResume;
+    float fLiftDistance;
+
+    constructor()
+    {
+        aRelaxed = TrackLinkObj.getAnimHandle("Stand_Relaxed");
+        aRelaxedAlt = TrackLinkObj.getAnimHandle("Stand_Relaxed_Alt01");
+        aWalk = TrackLinkObj.getAnimHandle("Walk");
+        aTurnLeft = TrackLinkObj.getAnimHandle("Turn_180_Quick_Left");
+        aTurnRight = TrackLinkObj.getAnimHandle("Turn_180_Quick_Right");
+        iReserved208 = 0;
+        bReturningToLift = 0;
+        bHitmanAtExit = 0;
+        stResume = StateRef(Wait);
+        Actor.shootIntoGround(0);
+        Scene.CopyObjectPosDir(iRefThis, rHidePos);
+        TrackLinkObj.AutoAimRemoveAsTarget();
+        Scene.makeInactive(rColiBoxCIA);
+        SetStartState(Wait);
+    }
+
+    function IdleRelaxed()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.5: { PlayAnimWait(aRelaxed); }
+            upto 1.0: { PlayAnimWait(aRelaxedAlt); }
+        }
+    }
+
+    function OnWake()
+    {
+        if (bReturningToLift)
+        {
+            fLiftDistance = Geom.GetDistanceToObject(rElev22ndBsmtOut);
+            if (fLiftDistance > 500.0)
+                RunToRefLocationWait(rElev22ndBsmtOut);
+            else if (fLiftDistance > 150.0)
+                WalkToRefLocationWait(rElev22ndBsmtOut);
+        }
+        SwitchVarState(stResume);
+    }
+
+    state Normal()
+    {
+        SwitchVarState(stResume);
+    }
+
+    state Wait()
+    {
+        Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            AgentSmithUniform:
+            {
+                Actor.shootIntoGround(1);
+                Scene.CopyObjectPosDir(iRefThis, rShowPos);
+                bReturningToLift = 1;
+                SwitchState(RunToElevator);
+            }
+            UnknownEvent: {}
+        }
+    }
+
+    state PathError()
+    {
+        PlayAnimLoop(aRelaxed);
+        Sleep(2.0);
+        SwitchState(FollowHitman);
+    }
+
+    state RunToElevator()
+    {
+        float fDistance;
+        stResume = CurrentState();
+        Scene.MakeActive(rColiBoxCIA);
+        Geom.SendCommand(rDoor, "MSG_UNLOCKDOOR");
+        RunToRefLocationWait(rElev22ndBsmtOut);
+        Actor.shootIntoGround(0);
+        fDistance = Geom.GetDistanceToObject(rElev22ndBsmtOut);
+        if (fDistance < 30.0)
+            SwitchState(WaitForElevator);
+    }
+
+    state WaitForElevator()
+    {
+        bool bOpen;
+        int iDoorState;
+        stResume = CurrentState();
+        bOpen = 0;
+        PlayAnimLoop(aRelaxed);
+        while (!bOpen)
+        {
+            iDoorState = LevelControl.GetDoorState(rOuterElevatorDoor2ndBsmt);
+            if (iDoorState == 4)
+                bOpen = 1;
+            Sleep(1.0);
+        }
+        SwitchState(InsideElevator);
+    }
+
+    state InsideElevator()
+    {
+        bool bUnused, bArrived;
+        stResume = CurrentState();
+        bReturningToLift = 0;
+        bUnused = 0;
+        rElevPos = rElev2InsidePos;
+        rMovingGroup = Actor.PlaceInMovingGroup(rElevator2Group, rElev2InsidePos, 0);
+        PlayAnimWait(aWalk);
+        PlayAnimWait(aWalk);
+        if (Engine.random() > 0.5)
+            PlayAnimWait(aTurnLeft);
+        else
+            PlayAnimWait(aTurnRight);
+        PlayAnimLoop(aRelaxed);
+        bArrived = 0;
+        WaitForCondition(bArrived);
+        PlayAnimWait(aWalk);
+        Scene.makeInactive(rColiBoxCIA);
+        PlayAnimWait(aWalk);
+        Actor.RemoveFromMovingGroup(rMovingGroup, rElev21stBsmtOut, 0);
+        SwitchState(FollowHitman);
+
+        HandleEvent(InEvent ev)
+        {
+            HM2_ProjectileHit: {}
+            CheckInsideEnter: { bArrived = 1; }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state StandWait()
+    {
+        float fDistance;
+        bool bAnimEnd;
+        stResume = CurrentState();
+        fDistance = Geom.GetDistanceToObject(iRefHitman);
+        bAnimEnd = 0;
+        Actor.LookAt(iRefHitman);
+        PlayAnim(aRelaxed);
+        while (eagerAnd(!bAnimEnd, fDistance < 250.0))
+        {
+            Sleep(0.5);
+            fDistance = Geom.GetDistanceToObject(iRefHitman);
+        }
+        if (bAnimEnd)
+            bAnimEnd = 0;
+        if (fDistance >= 250.0)
+            SwitchState(FollowHitman);
+
+        HandleEvent(InEvent ev)
+        {
+            LNKANIMEND:
+            {
+                bAnimEnd = 1;
+                ParentHandler();
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state FollowHitman()
+    {
+        float fDistance;
+        stResume = CurrentState();
+        Actor.LookAt(rNoTarget);
+        Actor.setStopDistance(1.5);
+        fDistance = Geom.GetDistanceToObject(iRefHitman);
+        while (fDistance > 160.0)
+        {
+            if (eagerOrFloat(fuzzy(fDistance > 500.0), LevelControl.isRunning(iRefHitman)))
+            {
+                if (!bHitmanAtExit)
+                    RunToRefLocation(iRefHitman);
+                else
+                {
+                    MessageHook("Runnig to exit");
+                    RunToRefLocation(rExitPoint);
+                }
+            }
+            else
+            {
+                if (!bHitmanAtExit)
+                    WalkToRefLocation(iRefHitman);
+                else
+                {
+                    MessageHook("Walking to exit");
+                    WalkToRefLocation(rExitPoint);
+                }
+            }
+            Sleep(0.2);
+            fDistance = Geom.GetDistanceToObject(iRefHitman);
+        }
+        SwitchState(StandWait);
+
+        HandleEvent(InEvent ev)
+        {
+            PATHERROR:
+            {
+                SwitchState(PathError);
+                ParentHandler();
+            }
+            PATHREQUEST: { SwitchState(FollowHitman); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Thread_TurnAround: {}
+        Thread_TooClose: {}
+        Msg_Sound_FootStep: {}
+        HitmanAtExitEnter: { bHitmanAtExit = 1; }
+        HitmanAtExitLeave: { bHitmanAtExit = 0; }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

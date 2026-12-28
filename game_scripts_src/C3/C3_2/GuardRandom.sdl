@@ -1,0 +1,62 @@
+Script GuardRandom extends Guard32
+{
+    NativeImport
+    {
+        ConditionList_If WalkPositions;
+        int PatrolRelaxed;
+    }
+
+    int iStart;
+    SceneRef rStart;
+    int iSelected;
+    SceneRef rSelected;
+    SceneRef rPathPoint;
+
+    constructor()
+    {
+        if (PatrolRelaxed == 1)
+            Actor.ReplaceMove("Walk", "Forward", aPatrolRelaxed);
+
+        fXenophobia = 1.0;
+        EnableBreathing(1);
+        iStart = Int(Engine.random() * Float(WalkPositions.GetCount()));
+        rStart = WalkPositions.GetRefNr(iStart);
+        Scene.CopyObjectPosDir(iRefThis, rStart);
+        SetStartState(WaitAWhile);
+    }
+
+    function int PickWalkPoint()
+    {
+        iSelected = Int(Engine.random() * Float(WalkPositions.GetCount()));
+        rSelected = WalkPositions.GetRefNr(iSelected);
+        return rSelected;
+    }
+
+    function OnPathRequest()
+    {
+        rPathPoint = PickWalkPoint();
+        WalkToRefLocation(rPathPoint);
+    }
+
+    state WaitAWhile()
+    {
+        float fWait;
+
+        fWait = Engine.random() * 15.0;
+        Sleep(fWait);
+        SwitchState(Guard);
+    }
+
+    state Guard()
+    {
+        SceneRef rDestination;
+
+        rDestination = PickWalkPoint();
+        WalkToRefLocationWait(rDestination);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+}

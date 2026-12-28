@@ -1,0 +1,422 @@
+# Sources in linker order, relative to src/. See build.py for flag and PCH handling.
+# A vertical bar introduces replacement flags. The default is /O2 /Ob1 /G6 /Gy /GX.
+# @pch uses the target prefix, @through=header builds a private prefix, @sp5 uses the stock backend.
+# @preprocess runs /EP first to keep source and SDK paths out of the compiler input.
+
+[objects]
+engine/startup/Startup.cpp | /Og /Oi /Ot /Oy /Ob0 /Gf /G6
+engine/startup/EngineStartup.cpp | /O2 /Gy /GX /G6 /DREH2_ENGINEDATABASE_EXPORTS
+engine/startup/_wintel/WinMain.cpp
+engine/startup/_wintel/StackTrace.cpp @pch
+engine/startup/_wintel/InstallDirectory.cpp
+engine/system/cconfiguration.cpp
+engine/system/_wintel/cconfigurationwintel.cpp
+engine/system/configreader.cpp
+engine/system/actionlist.cpp | /O2 /Ob1 /G6 /Gy /GX /I{dx8}/include
+engine/system/actions.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_SAVEGAME_EXPORTS
+engine/system/_wintel/p5bend.cpp @pch
+engine/system/_wintel/p5motion.cpp @pch
+engine/system/syscom.cpp | /O2 /Ob1 /G6 /Gy /GX /YX
+engine/system/_wintel/syscomwintel.cpp
+engine/system/sysfile.cpp
+engine/system/_wintel/sysfilewintel.cpp
+engine/system/sysinput.cpp
+engine/system/sysinputhaptics.cpp
+engine/system/_wintel/sysinputwintel.cpp | /O2 /Ob1 /G6 /Gy /GX /I{dx8}/include
+engine/system/sysinterface.cpp
+engine/system/_wintel/ExceptionRuntime.cpp @pch | /O2 /Ob1 /G6 /GX
+engine/startup/_wintel/Startup.cpp
+engine/system/_wintel/sysinterfacewintel.cpp
+engine/system/sysmemnew.cpp
+engine/system/_wintel/sysmemwintel.cpp
+third_party/rijndael/rijndael_tables.cpp
+engine/enginedata/enginedatabase.cpp @pch
+engine/enginedata/eventlist.cpp
+engine/enginedata/geombuffer.cpp @pch
+engine/enginedata/ListUser.cpp
+engine/enginedata/locale.cpp
+engine/enginedata/savegame.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_SAVEGAME_EXPORTS
+engine/enginedata/enginedatadll.cpp
+engine/globals/globals.cpp
+engine/geomsbase/baseevent.cpp
+engine/geomsbase/z2dobj.cpp | /O2 /Ob1 /G6 /Gy /GX /YX
+engine/classinfo.cpp
+engine/geomsbase/zboneparticle.cpp @pch
+engine/geomsbase/zbound.cpp | /O2 /Ob1 /G6 /Gy /GX /YX
+engine/geomsbase/zboxgategroup.cpp
+engine/geomsbase/zcamera.cpp
+engine/geomsbase/zcloth.cpp
+engine/geomsbase/zcubegrid.cpp
+engine/geomsbase/zdebuggeom.cpp
+engine/geomsbase/zenvironment.cpp @through=engine/zstdlib/zstring.h
+engine/geomsbase/zgate.cpp
+engine/geomsbase/zgeom.cpp
+engine/geomsbase/zgroup.cpp @pch
+engine/geomsbase/zhelper.cpp
+engine/geomsbase/zinstance.cpp @pch
+engine/geomsbase/zlight.cpp @pch
+engine/geomsbase/zlist.cpp
+engine/geomsbase/zmaterialdescriptor.cpp
+engine/geomsbase/zparticle.cpp @through=engine/geomsbase/baseevent.h
+engine/geomsbase/zparticlebox.cpp
+engine/geomsbase/zpathgroup.cpp
+engine/geomsbase/zpicobj.cpp
+engine/geomsbase/zprimitive.cpp
+engine/geomsbase/zprojectmarks.cpp @pch
+engine/geomsbase/zroom.cpp | /O2 /Ob1 /G6 /Gy /GX /YX
+engine/geomsbase/zshape.cpp
+engine/geomsbase/zsndobj.cpp @pch
+engine/geomsbase/zstdobj.cpp
+engine/geomsbase/ztreegroup.cpp
+engine/geomsextend/zmovement.cpp
+engine/geomsextend/zplayer.cpp
+engine/geomsextend/allocmany.cpp @pch
+engine/geomsextend/bonesclass.cpp
+engine/geomsextend/zactionarbiter.cpp
+engine/geomsextend/zactor.cpp @pch
+engine/geomsextend/zboxstdobj.cpp
+engine/geomsextend/zconditionlist.cpp @pch
+engine/geomsextend/zctrliklnkobj.cpp
+engine/geomsextend/ziklnkobj.cpp
+engine/geomsextend/ziklnkobjactions.cpp
+engine/geomsextend/zitem.cpp @pch
+engine/geomsextend/zlightoverlay.cpp
+engine/geomsextend/zlnkobj.cpp
+engine/geomsextend/zlnkwhands.cpp
+engine/geomsextend/zlnkwhandsactions.cpp
+engine/geomsextend/zpathfinderblocker.cpp
+engine/geomsextend/zshotobj.cpp
+engine/eventsbase/action.cpp @pch
+engine/eventsbase/actorcollision.cpp
+engine/eventsbase/checkbordercrossx.cpp
+engine/eventsbase/checkinside.cpp
+engine/eventsbase/checkitem.cpp
+engine/eventsbase/checkside.cpp
+engine/eventsbase/checkvisible.cpp @pch
+engine/eventsbase/createinstance.cpp
+engine/eventsbase/cutsequence.cpp @pch
+engine/eventsbase/eventsbase.cpp @pch
+engine/eventsbase/geomsound.cpp
+engine/eventsbase/ikbomb.cpp
+engine/eventsbase/inventory.cpp @through=engine/geomsbase/zgroup_inline.h
+engine/eventsbase/keymove.cpp @pch
+engine/eventsbase/pointeroptions.cpp
+engine/eventsbase/rangenotify.cpp
+engine/eventsbase/relaymessage.cpp @pch
+engine/eventsbase/selectnotify.cpp
+engine/eventsbase/sigtecon.cpp
+engine/eventsbase/soundcontrol.cpp @pch
+engine/eventsbase/stdrouts.cpp @pch
+engine/eventsbase/zteleportlist.cpp
+engine/eventsbase/viewnotify.cpp
+engine/eventsbase/zwaves.cpp
+engine/eventsbase/windcontrol.cpp
+engine/eventsbase/zanimsequence.cpp
+engine/eventsbase/zattachgeomtobone.cpp
+engine/eventsbase/zgeomparticle.cpp @pch
+engine/eventsbase/zgeomspawn.cpp | /O2 /Ob1 /G6 /Gy /GX /YX
+engine/eventsbase/zmatposanim.cpp @pch
+engine/eventsbase/zparamanim.cpp
+engine/eventsbase/zparticleemitter.cpp
+engine/eventsbase/zshotactivate.cpp @pch
+engine/eventsbase/ztextureanim.cpp
+engine/eventsbase/zvertanim.cpp
+engine/zwindows/interface.cpp @pch
+engine/zwindows/wingfx.cpp
+engine/zwindows/winsys.cpp @through=engine/zwindows/winsys.h
+engine/zwindows/zbutton.cpp
+engine/zwindows/zcontrol.cpp | /O2 /Ob1 /G6 /Gy /GX /YXengine/zwindows/winsys.h
+engine/zwindows/zextcharobj.cpp
+engine/zwindows/zfont.cpp
+engine/zwindows/zlineobj.cpp
+engine/zwindows/zpanel.cpp @pch
+engine/zwindows/zscrollarea.cpp @pch
+engine/zwindows/zslider.cpp | /O2 /Ob1 /G6 /Gy /GX /YXengine/geomsbase/baseevent.h
+engine/zwindows/zttfont.cpp
+engine/zwindows/zwindow.cpp
+engine/zwindows/zwindowspack.cpp
+engine/zwindows/zwinpic.cpp
+engine/camera/autoaim.cpp
+engine/camera/basecamera.cpp
+engine/camera/cameracontrol.cpp @pch
+engine/camera/mouseconcam.cpp
+engine/camera/newdialogcamera.cpp
+unidentified/hitman2/TargetList.cpp
+hitman2/background/button.cpp
+hitman2/background/clothbundle.cpp
+hitman2/background/doors.cpp @pch @preprocess
+hitman2/background/elevator.cpp @pch
+hitman2/background/GeometryToggle.cpp
+hitman2/background/hm2events.cpp @pch
+hitman2/background/hm2lights.cpp @pch
+hitman2/background/hm2weaponsallowed.cpp @pch
+hitman2/background/keyPressRelay.cpp
+hitman2/background/penetrate.cpp @pch
+hitman2/background/projectilehit.cpp
+hitman2/background/sniper.cpp
+hitman2/background/typelist.cpp @pch
+engine/dynamics/guide.cpp @pch
+engine/dynamics/particle3.cpp @pch | /O2 /Ob1 /G6 /Gy /GX /DREH2_PARTICLE_EXPORTS
+engine/dynamics/rigidbody.cpp
+hitman2/camera/blankscreencamera.cpp
+hitman2/camera/hm2basecamera.cpp
+hitman2/camera/hm2binocularcam.cpp
+hitman2/camera/hm2camera1stp.cpp
+hitman2/camera/hm2cameraclass.cpp
+hitman2/camera/hm2lookaroundcam.cpp
+hitman2/camera/hm2nightvisioncamera.cpp
+hitman2/camera/hm2overlaycamera.cpp
+hitman2/camera/hm2scopecamera.cpp @pch
+hitman2/camera/hm2snipercam.cpp
+hitman2/camera/hm2sniperscope.cpp
+hitman2/camera/hm2stickcam.cpp @pch
+hitman2/characters/Boid.cpp
+hitman2/characters/c0_1.cpp
+hitman2/characters/c0_2.cpp @pch
+hitman2/characters/c1_1.cpp
+hitman2/characters/c2_1.cpp
+hitman2/characters/c2_2.cpp
+hitman2/characters/c2_3.cpp
+hitman2/characters/C2_3PhoneMobile.cpp
+hitman2/characters/c2_4.cpp
+hitman2/characters/c3_1.cpp
+hitman2/characters/c3_2.cpp
+hitman2/characters/c3_2a.cpp
+hitman2/characters/c3_2b.cpp
+hitman2/characters/c3_3.cpp
+hitman2/characters/c3_3LaserDoor.cpp
+hitman2/characters/c4_1.cpp
+hitman2/characters/C4_1LaundryChute.cpp
+hitman2/characters/C4_1MetalDetector.cpp
+hitman2/characters/c4_2.cpp
+hitman2/characters/c4_3.cpp
+hitman2/characters/c5_1.cpp
+hitman2/characters/c5_2.cpp
+hitman2/characters/C5_2JeepEngine.cpp
+hitman2/characters/c5_3.cpp
+hitman2/characters/c6_1.cpp
+hitman2/characters/c6_2.cpp
+hitman2/characters/c6_3.cpp
+hitman2/characters/c7_1.cpp
+hitman2/characters/c7_1sniperaim.cpp @pch
+hitman2/characters/c8_1.cpp
+hitman2/characters/disablefrmupdbox.cpp
+hitman2/characters/fuzzystate.cpp
+hitman2/characters/gameentity.cpp
+hitman2/characters/hm2weapons.cpp @pch
+hitman2/characters/levelcontrol.cpp
+hitman2/characters/rubberduck.cpp
+hitman2/characters/tracklnk_hm2.cpp @pch
+hitman2/characters/trespassbox.cpp
+hitman2/characters/WaypointFollow.cpp
+hitman2/characters/waypointrouts.cpp @pch
+hitman2/characters/zhitman2.cpp @pch
+engine/zstdlib/octree2.cpp | /O2 /Ob1 /G6
+hitman2/characters/zhitman2actions.cpp
+hitman2/characters/zhitman2autoaim.cpp
+hitman2/characters/zhitman2controls.cpp
+hitman2/characters/zhitman2movements.cpp
+hitman2/characters/zhitman2visible.cpp
+hitman2/gui/briefingmenu.cpp @through=hitman2/characters/levelcontrol.h
+hitman2/gui/buttonmenu.cpp @pch
+hitman2/gui/gfxhandler_hitman2.cpp @pch
+hitman2/gui/guimain.cpp @pch
+hitman2/gui/infodisplay.cpp @pch
+hitman2/gui/ingamemap.cpp @pch
+hitman2/gui/ingamemenu.cpp @pch
+hitman2/gui/invdetails.cpp
+hitman2/gui/inventoryMenu.cpp @pch
+hitman2/gui/languageversion.cpp @pch
+hitman2/gui/LevelMenu.cpp @pch
+hitman2/gui/LoadScreen.cpp @pch
+hitman2/gui/MainMenu.cpp @pch
+hitman2/gui/optionsmenu.cpp @pch
+hitman2/gui/SaveInv.cpp
+hitman2/gui/savemenu.cpp @pch
+hitman2/gui/selectlist.cpp @pch
+hitman2/gui/selectlistdraw.cpp @pch
+hitman2/gui/statisticsscreen.cpp @pch
+hitman2/gui/stressmeter.cpp @pch
+hitman2/gui/weaponammo.cpp @pch
+hitman2/gui/ZOnScreenDisplay.cpp @pch
+hitman2/_HM2_interfaces/Boid_if.cpp
+hitman2/_HM2_interfaces/guardarbiter_if.cpp
+hitman2/_HM2_interfaces/gui_if.cpp | /O2 /Ob1 /G6 /Gy /GX /YXengine/ScriptInterfaces/script_factory.h
+hitman2/_HM2_interfaces/hm2_event_translators.cpp
+hitman2/_HM2_interfaces/hm2scriptfactory.cpp
+hitman2/_HM2_interfaces/levelcontrol_if.cpp
+hitman2/_HM2_interfaces/tracklnk_hm2_if.cpp | /O2 /Ob2 /G6 /Gy /GX
+engine/ScriptInterfaces/scriptfactory.cpp
+engine/ScriptInterfaces/std_event_translator.cpp
+engine/ScriptInterfaces/dialog_if.cpp
+engine/ScriptInterfaces/engine_if.cpp
+engine/ScriptInterfaces/item_if.cpp | /O2 /Ob1 /G6 /Gy /GX /YXengine/ScriptInterfaces/script_factory.h
+engine/ScriptInterfaces/scene_if.cpp @pch
+engine/ScriptInterfaces/sound_if.cpp
+engine/ScriptInterfaces/actor_if.cpp
+engine/ScriptInterfaces/conditionlist_if.cpp
+engine/ScriptInterfaces/list_if.cpp
+engine/ScriptInterfaces/tracklink_if.cpp
+engine/ScriptInterfaces/zgeom_if.cpp @pch
+engine/shared/vehicles/car_if.cpp
+engine/shared/vehicles/moveonspline_if.cpp
+engine/shared/vehicles/vehicle_if.cpp
+engine/shared/vehicles/car.cpp
+engine/shared/vehicles/messagefilter.cpp
+engine/shared/vehicles/moveonspline.cpp
+engine/shared/vehicles/undercarriagecar.cpp
+engine/shared/vehicles/vehicle.cpp
+engine/shared/vehicles/wheel.cpp
+engine/shared/moveutils/movealongpath.cpp
+engine/shared/dynamics1d/damper.cpp
+engine/shared/dynamics1d/particle1d.cpp
+engine/shared/dynamics1d/spring1d.cpp
+engine/shared/savecoli.cpp
+engine/pathfinder/timeslicing.cpp
+engine/pathfinder/zpathfinder3.cpp
+engine/pathfinder/zpfoctreepacked.cpp
+
+[zstdlib.lib]
+engine/zstdlib/dllbase.cpp | /O2 /Ob2 /G6 /Gy /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/reftab.cpp | /O2 /Ob2 /G6 /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/ccom.cpp | /O2 /Ob1 /GX /G6 /Gy /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/zstring.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/simplexml.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/consolecommand.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/fastlookup.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/iozip.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/filesystem.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/console.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/chunk.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/zmallocsimple.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/zmalloc.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/zbasegeom.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/dblk.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/dbread.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/zhash.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/quicksort.cpp | /O2 /Ob2 /G6 /Gy
+engine/zstdlib/mempool.cpp | /O2 /Ob2 /G6 /Gy /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/zmath.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/extpolymath.cpp | /O2 /Ob1 /G6
+engine/zstdlib/uvproject.cpp
+engine/zstdlib/quadtree.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/treecommon.cpp | /O2 /Ob1 /G6 /Gy /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/octreecompiled.cpp | /O2 /Ob2 /G6
+engine/zstdlib/collisionresponse.cpp
+engine/zstdlib/zstl_glacierallocator.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/zanimfile.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/paramparticle.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/zrunmatposanim.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/zrunparamanim.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/fastboxcoli.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_REFTAB_OUT_OF_LINE /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/binarytrees.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/zbonecontrol.cpp
+engine/zstdlib/externmemory.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/zstdlib/zkeyspack.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+
+[diformat.lib]
+third_party/dinput/diformat.cpp @sp5 | /O2 /Ob1 /Gy /GX /I{dx8}/include
+
+[zlib.lib]
+third_party/zlib/deflate.c | /O2 /G6 /Gy /Gr /Zp1 /DWIN32 /DNDEBUG /DZEXPORT=__stdcall /MD
+third_party/zlib/crc32.c | /O2 /G6 /Gy /Gr /Zp1 /DWIN32 /DNDEBUG /DZEXPORT=__stdcall /MD
+third_party/zlib/inflate.c | /O2 /G6 /Gy /Gr /Zp1 /DWIN32 /DNDEBUG /DZEXPORT=__stdcall /MD
+third_party/zlib/zutil.c | /O2 /G6 /Gy /Gr /Zp1 /DWIN32 /DNDEBUG /DZEXPORT=__stdcall /MD
+third_party/zlib/adler32.c | /O2 /G6 /Gy /Gr /Zp1 /DWIN32 /DNDEBUG /DZEXPORT=__stdcall /MD
+third_party/zlib/trees.c | /O2 /G6 /Gy /Gr /Zp1 /DWIN32 /DNDEBUG /DZEXPORT=__stdcall /MD
+third_party/zlib/infblock.c | /O2 /G6 /Gy /Gr /Zp1 /DWIN32 /DNDEBUG /DZEXPORT=__stdcall /MD
+third_party/zlib/infcodes.c | /O2 /G6 /Gy /Gr /Zp1 /DWIN32 /DNDEBUG /DZEXPORT=__stdcall /MD
+third_party/zlib/inftrees.c | /O2 /G6 /Gy /Gr /Zp1 /DWIN32 /DNDEBUG /DZEXPORT=__stdcall /MD
+third_party/zlib/infutil.c | /O2 /G6 /Gy /Gr /Zp1 /DWIN32 /DNDEBUG /DZEXPORT=__stdcall /MD
+third_party/zlib/inffast.c | /O2 /G6 /Gy /Gr /Zp1 /DWIN32 /DNDEBUG /DZEXPORT=__stdcall /MD
+
+[sdl_module.lib]
+engine/SDL_Engine/Glacier/scriptdll_module.cpp @pch | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/SDL_Shared/hostinterface.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/SDL_Engine/inevent.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/SDL_Shared/runtime_typelib.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/SDL_Shared/runtime_typelib_entry.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+
+[sdl_engine.lib]
+engine/SDL_Engine/scriptengine.cpp @pch | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/SDL_Engine/scriptvm.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/SDL_Engine/scriptengine_load.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+
+[sdl_runtime.lib]
+engine/SDL_Engine/Glacier/scriptdll.cpp @pch | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/SDL_Engine/Glacier/scriptdll_names.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/SDL_Engine/Glacier/glacierhost.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/SDL_Shared/runtime_typelib_register.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/SDL_Shared/vm_image_info.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/SDL_Shared/native_method_data.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+
+[sdl_shared.lib]
+engine/SDL_Shared/serialize.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/SDL_Shared/opaquetype.cpp | /O2 /Ob1 /G6 /Gy /GX /YXengine/SDL_Shared/opaque_methoddata.h /DREH2_GAME_IMPORT_VIEW
+engine/SDL_Shared/ppo.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/SDL_Shared/sdl_extendtypes.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/SDL_Engine/runtime_signature.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+tools/crypto/md5/md5.cpp
+engine/SDL_Engine/scriptengine_patches.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/SDL_Engine/opaquetype_string.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/SDL_Engine/opaquetype_usertype.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+
+[soundengine.lib]
+engine/audio/soundengine/_wintel/soundwintel.cpp
+engine/audio/soundengine/sound.cpp
+engine/audio/soundengine/synthvoice.cpp | /O2 /Ob1 /G6 /Gy /GX /Gr
+engine/audio/synth/synth.cpp
+engine/audio/soundengine/synthopenal.cpp
+engine/audio/soundengine/synthlistener.cpp
+engine/audio/synth/_wintel/directsound/synthdirectsound.cpp | /O2 /Ob1 /G6 /Gy /GX /I{dx8}/include
+engine/audio/soundengine/soundgraph.cpp
+third_party/eax/eax-util.cpp
+engine/audio/soundengine/soundobjectmanager.cpp
+engine/audio/synth/soundstreamer.cpp
+engine/audio/soundengine/eventcontroller.cpp
+engine/audio/synth/_wintel/directsound/eax.cpp | /O2 /Ob1 /G6 /Gy /GX /I{dx8}/include
+engine/audio/synth/_wintel/directsound/misc.cpp | /O2 /Ob1 /G6 /Gy /GX /I{dx8}/include
+
+[expat.lib]
+third_party/xmlparse/xmlparse.c | /O2 /Ob1 /G6 /Gy /GX /Gr /Zp1
+third_party/xmlparse/xmltok.c | /O2 /Ob1 /G6 /Gy /GX /Gr /Zp1
+third_party/xmlparse/xmlrole.c | /O2 /Ob1 /G6 /Gy /GX /Gr /Zp1
+
+[drawing.lib]
+engine/drawing/zcollisionbox.cpp
+engine/drawing/zbonemodifybase.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/drawing/zprimcontrolbase.cpp
+engine/drawing/ragdoll2.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+engine/drawing/renderbase.cpp | /O2 /Ob1 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+
+[nifregistry.lib]
+unidentified/hitman2/NifRegistry.cpp | /O2 /Ob2 /G6 /Gy /GX /DREH2_GAME_IMPORT_VIEW
+
+[vorbis.lib]
+third_party/ogg/libvorbis-1.0rc3/lib/block.c | /O2 /Ob1 /G6 /Gy /GX /Gr /DWIN32 /Zp1
+third_party/ogg/libvorbis-1.0rc3/lib/info.c | /O2 /Ob1 /G6 /Gy /GX /Gr /DWIN32 /Zp1
+third_party/ogg/libvorbis-1.0rc3/lib/synthesis.c | /O2 /Ob1 /G6 /Gy /GX /Gr /DWIN32 /Zp1
+third_party/ogg/libvorbis-1.0rc3/lib/bitrate.c | /O2 /Ob1 /G6 /Gy /GX /Gr /DWIN32 /Zp1
+third_party/ogg/libvorbis-1.0rc3/lib/envelope.c | /O2 /Ob1 /G6 /Gy /GX /Gr /DWIN32 /Zp1
+third_party/ogg/libvorbis-1.0rc3/lib/psy.c | /O2 /Ob1 /G6 /Gy /GX /Gr /DWIN32 /Zp1
+third_party/ogg/libvorbis-1.0rc3/lib/sharedbook.c | /O2 /Ob1 /G6 /Gy /GX /Gr /DWIN32 /Zp1
+third_party/ogg/libvorbis-1.0rc3/lib/window.c | /O2 /Ob1 /G6 /Gy /GX /Gr /DWIN32 /Zp1
+third_party/ogg/libvorbis-1.0rc3/lib/mdct.c | /O2 /Ob1 /G6 /Gy /GX /Gr /DWIN32 /Zp1
+third_party/ogg/libvorbis-1.0rc3/lib/lpc.c | /O2 /Ob1 /G6 /Gy /GX /Gr /DWIN32 /Zp1
+third_party/ogg/libvorbis-1.0rc3/lib/codebook.c | /O2 /Ob1 /G6 /Gy /GX /Gr /DWIN32 /Zp1
+third_party/ogg/libvorbis-1.0rc3/lib/registry.c | /O2 /Ob1 /G6 /Gy /GX /Gr /DWIN32 /Zp1
+third_party/ogg/libvorbis-1.0rc3/lib/analysis.c | /O2 /Ob1 /G6 /Gy /GX /Gr /DWIN32 /Zp1
+third_party/ogg/libvorbis-1.0rc3/lib/mapping0.c | /O2 /Ob1 /G6 /Gy /GX /Gr /DWIN32 /Zp1
+third_party/ogg/libvorbis-1.0rc3/lib/res0.c | /O2 /Ob1 /G6 /Gy /GX /Gr /DWIN32 /Zp1
+third_party/ogg/libvorbis-1.0rc3/lib/floor1.c | /O2 /Ob1 /G6 /Gy /GX /Gr /DWIN32 /Zp1
+third_party/ogg/libvorbis-1.0rc3/lib/floor0.c | /O2 /Ob1 /G6 /Gy /GX /Gr /DWIN32 /Zp1
+third_party/ogg/libvorbis-1.0rc3/lib/time0.c | /O2 /Ob1 /G6 /Gy /GX /Gr /DWIN32 /Zp1
+third_party/ogg/libvorbis-1.0rc3/lib/smallft.c | /O2 /Ob1 /G6 /Gy /GX /Gr /DWIN32 /Zp1
+third_party/ogg/libvorbis-1.0rc3/lib/lsp.c | /O2 /Ob1 /G6 /Gy /GX /Gr /DWIN32 /Zp1
+
+[ogg.lib]
+third_party/ogg/libogg-1.0/src/framing.c | /O2 /Ob1 /G6 /Gy /GX /Gr /Zp1
+third_party/ogg/libogg-1.0/src/bitwise.c | /O2 /Ob1 /G6 /Gy /GX /Gr /Zp1
+
+[dieselpower.lib]
+engine/audio/soundengine/dieselpower.cpp @sp5 | /O2 /Ob1 /Gy /GX

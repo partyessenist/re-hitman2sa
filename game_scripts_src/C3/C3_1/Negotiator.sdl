@@ -1,0 +1,326 @@
+InEvent Greetings {}
+InEvent NewDialog { String sText; }
+InEvent EndDialog {}
+InEvent SaySomething { int iNumber; }
+InEvent DinnerIsReady { SceneRef rServer; SceneRef rDish; }
+
+Script Negotiator extends BaseGuard_C31
+{
+    NativeImport
+    {
+        SceneRef Opponent;
+        SceneRef Chair;
+        SceneRef Kitchen;
+        SceneRef Chef;
+    }
+
+    int aGetUp, aBow, aSit, aListen;
+    int iLine;
+    String sRole, sPrefix;
+    bool bGreeted, bStanding, bDinner, bFoodDialog;
+    float fFootstepAlert;
+
+    constructor()
+    {
+        aGetUp = TrackLinkObj.getAnimHandle("Get_Up_Pillow_Right");
+        aBow = TrackLinkObj.getAnimHandle("Chinese_bow");
+        aSit = TrackLinkObj.getAnimHandle("Sit_On_Pillow_Right");
+        aListen = TrackLinkObj.getAnimHandle("UB_Listening01");
+        iLine = 1;
+        bGreeted = 0;
+        bStanding = 1;
+        bDinner = 0;
+        bFoodDialog = 0;
+        fFootstepAlert = 0.0;
+    }
+
+    function StartNegotiationGoal(int iGoal, SceneRef rTargetRef)
+    {
+        switch (iGoal) {
+            case 101: {
+                SwitchState(Greet);
+            }
+            case 102: {
+                SwitchState(GetUp);
+            }
+            case 103: {
+                SwitchState(Sit);
+            }
+            case 104: {
+                SwitchState(KillTheChef);
+            }
+            default: {
+                CallOnStack(StartMafiaGoal);
+            }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTargetRef)
+    {
+        StartNegotiationGoal(iGoal, rTargetRef);
+    }
+
+    function AlertGuards()
+    {
+    }
+
+    function SendGreetings()
+    {
+        if (!(bGreeted)) {
+            Geom.sendScriptCommand(Opponent, "Greetings");
+            bGreeted = 1;
+        }
+    }
+
+    function NewConversation(String sPath)
+    {
+        sPrefix = String.fromValue(sPath);
+        iLine = 1;
+        TrackLinkObj.SendScriptCommand_sz(Opponent, "NewDialog", sPrefix);
+    }
+
+    function EatFish()
+    {
+    }
+
+    function OnEndExamineBody(SceneRef rBody)
+    {
+        PushGoalNow(700, 104, rNoTarget);
+    }
+
+    state KillTheChef()
+    {
+        FinishGoal();
+    }
+
+    state GetUp()
+    {
+        TrackLinkObj.PlayAnim(aGetUp);
+        WaitForEvent(LnkAnimEnd);
+        TrackLinkObj.shootIntoGround(1);
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    state Greet()
+    {
+        LookAt(Opponent);
+        SendGreetings();
+        PlayAnimWait(aBow);
+        LookAt(rNoTarget);
+        NewConversation("C3-1/Dinner_Conversation/1/");
+        Sleep(0.5);
+        if (sRole == "boss") {
+            SwitchState(Talk);
+        }
+        while (1) {
+            Sleep(5.0);
+        }
+    }
+
+    state Sit()
+    {
+        WalkToRefLocationWait(Chair);
+        Scene.CopyObjectPosDir(iRefThis, Chair);
+        TrackLinkObj.shootIntoGround(0);
+        PushGoal(2000, 102, rNoTarget);
+        PlayAnimWait(aSit);
+        Sleep(5.0);
+        NewConversation("C3-1/Dinner_Conversation/2/");
+        if (sRole == "haya") {
+            SwitchState(Talk);
+        }
+        while (1) {
+            Sleep(5.0);
+        }
+    }
+
+    state Wait()
+    {
+        while (1) { Sleep(10.0); }
+    }
+
+    state Talk()
+    {
+        String sLine;
+        int iVoice;
+        sLine = sPrefix # iLine # sRole;
+        if (Bool(!(Dialog.ResourceExists(sLine)))) {
+            TrackLinkObj.sendScriptCommand(Opponent, "EndDialog");
+            if (bStanding) {
+                bStanding = 0;
+                SwitchState(Sit);
+            } else {
+                if (bDinner) {
+                    SwitchState(TalkAboutFood);
+                } else {
+                    SwitchState(Wait);
+                }
+            }
+        }
+        iVoice = Dialog.OneLiner(sLine, iRefThis, 90.0, 2.5);
+        switchDist (Engine.random()) {
+            upto 0.2: {
+                PlayAnim(aTalking01);
+            }
+            upto 0.5: {
+                PlayAnim(aTalking02);
+            }
+            upto 0.8: {
+                PlayAnim(aTalking03);
+            }
+            upto 1.0: {
+                PlayAnim(aTalking04);
+            }
+        }
+        WaitForSound(iVoice);
+        iLine++;
+        TrackLinkObj.SendScriptCommand_i(Opponent, "SaySomething", iLine);
+        PlayAnimWait(aListen);
+        while (1) {
+            Sleep(20.0);
+        }
+    }
+
+    state TalkAboutFood()
+    {
+        Sleep(0.5);
+        if (!(bFoodDialog)) {
+            NewConversation("C3-1/Geisha_Serving_Fugu/");
+            bFoodDialog = 1;
+            if (sRole == "haya") {
+                SwitchState(Talk);
+            }
+        }
+        EatFish();
+        Sleep(2.0);
+    }
+
+    state UnderAttack()
+    {
+        TrackLinkObj.EraseGoal(100);
+        TrackLinkObj.EraseGoal(101);
+        TrackLinkObj.EraseGoal(102);
+        TrackLinkObj.EraseGoal(103);
+        TrackLinkObj.EraseGoal(104);
+        if (!(bUnderAttack)) {
+            PushGoal(200, 1, rNoTarget);
+            fXenophobia = 1.0;
+            bUnderAttack = 1;
+            IsSentry = 1;
+            bSentry = 1;
+            GuardPoint = AlarmPoint;
+        }
+        DrawWeapon();
+        AlertGuards();
+        if ((Geom.GetDistanceToObject(GuardPoint) > 50.0)) {
+            RunToRefLocationWait(GuardPoint);
+        }
+        while (1) {
+            PlayAnimLoop(aDefaultTense);
+            Sleep(10.0);
+            PlayAnimWait(aTurn180QuickLeft);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                if (eagerAnd(eagerAnd((iAlertMode != 1), (iAlertMode != 2)), (ev.rObject == iRefHitman))) {
+                    Handler {
+                        NewTarget(iRefHitman);
+                        SwitchState(AttackTarget);
+                    }
+                    }
+                ParentHandler();
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HelpRequest: {}
+        Msg_Sound_SilentShot:
+        {
+            if (eagerAnd(eagerAnd((ev.fDistance < 5.0), (ev.rSource == iRefHitman)), !(bUnderAttack))) {
+                SwitchState(UnderAttack);
+                InheritedHandler(HANDLED);
+            }
+            InheritedHandler();
+        }
+        Msg_Sound_Shot:
+        {
+            if (!(bUnderAttack)) {
+                if ((ev.fDistance < 50.0)) {
+                    SwitchState(UnderAttack);
+                    InheritedHandler(HANDLED);
+                }
+            }
+            InheritedHandler();
+        }
+        Msg_Sound_FootStep:
+        {
+            if (eagerAnd(eagerAnd(!(bUnderAttack), (ev.fDistance < 5.0)), (ev.rSource == iRefHitman))) {
+                fFootstepAlert += 0.24;
+                if ((fFootstepAlert > 1.0)) {
+                    SwitchState(UnderAttack);
+                    InheritedHandler(HANDLED);
+                }
+            }
+            InheritedHandler();
+        }
+        DinnerIsReady:
+        {
+            if (!(bUnderAttack)) {
+                bFoodDialog = 0;
+                bDinner = 1;
+                SwitchAbsDerivedState(TalkAboutFood);
+            }
+        }
+        NewDialog:
+        {
+            sPrefix = ev.sText;
+            iLine = 1;
+        }
+        EndDialog:
+        {
+            if (!(bUnderAttack)) {
+                if (bStanding) {
+                    bStanding = 0;
+                    SwitchState(Sit);
+                } else {
+                    if (bDinner) {
+                        SwitchState(TalkAboutFood);
+                    } else {
+                        SwitchState(Wait);
+                    }
+                }
+            }
+        }
+        SaySomething:
+        {
+            if (!(bUnderAttack)) {
+                iLine = ev.iNumber;
+                SwitchState(Talk);
+            }
+        }
+        Greetings:
+        {
+            if (!(bUnderAttack)) {
+                SwitchState(Greet);
+            }
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

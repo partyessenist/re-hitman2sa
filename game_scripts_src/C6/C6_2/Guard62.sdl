@@ -1,0 +1,90 @@
+Script Guard62 extends Guard2
+{
+    int aLookWatch;
+
+    constructor()
+    {
+        aLookWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        SetStartState(Startup);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        fRecognitionRadius = Float(iValue320);
+        if (Bool(sSuit.contains("BodyGuard")))
+        {
+            fXenophobia = 0.0;
+            fSuitFamiliarity = 1.0;
+            fProximityAnnoyance = 0.0;
+            fTrespassAnnoyance = 0.0;
+            return 1;
+        }
+        else if (sSuit.contains("Patient") || sSuit.contains("Cult"))
+        {
+            if (Bool(sSuit.contains("Patient")))
+                fRecognitionRadius = Float(iValue250);
+
+            fXenophobia = 0.0;
+            fSuitFamiliarity = 1.0;
+            fProximityAnnoyance = 0.0;
+            fTrespassAnnoyance = 0.0;
+            return 1;
+        }
+        else
+        {
+            fSuitFamiliarity = 0.0;
+            fXenophobia = 1.0;
+            fTrespassAnnoyance = 1.0;
+            return 0;
+        }
+    }
+
+    function PlayGuardRoutine(int iCount)
+    {
+        while (iCount)
+        {
+            switchDist (Engine.random())
+            {
+                upto 0.05: { PlayAnimWait(aCough); }
+                upto 0.1:  { PlayAnimWait(aLookWatch); }
+                upto 0.2:  { PlayAnimWait(aScratchHead); }
+                upto 0.25: { PlayAnimWait(aScratchNose); }
+                upto 0.3:  { PlayAnimWait(aYawn); }
+                upto 1.0:  { PlayAnimWait(aStandRelaxedMan); }
+            }
+            PlayAnimWait(aStandRelaxedMan);
+            iCount--;
+        }
+    }
+
+    function DispatchGuardGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 1:  { SwitchAbsDerivedState(StandGuard); }
+            default: { HandleGuardGoal(iGoal, rTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        DispatchGuardGoal(iGoal, rTarget);
+    }
+
+    state Startup()
+    {
+        PushGoalNow(100, 500, rNoTarget);
+        ProcessGoal();
+    }
+
+    state StandGuard()
+    {
+        float fDistance = TrackLinkObj.GetDistanceToObject(GuardPoint);
+        if (fDistance > 500.0)
+            WalkToRefLocationWait(GuardPoint);
+
+        PlayGuardRoutine(5);
+    }
+}

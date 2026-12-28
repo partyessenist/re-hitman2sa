@@ -1,0 +1,292 @@
+InEvent ScriptCharacterKilled { SceneRef Victim; }
+InEvent Lort {}
+InEvent tisserlort {}
+InEvent CutSequence_LastFrame {}
+InEvent helpfiberwirechloroform {}
+
+Script LevelControl extends LevelControlBase
+{
+    NativeImport
+    {
+        SceneRef EscapeCutSeq;
+        SceneRef EscapeCutSeq2;
+    }
+
+    bool bBossKilled, bCellChecked;
+    SceneRef rThis, rHitman, rNone;
+    bool bHasKey, bFirstKey;
+    int iMusicTimer;
+    bool bNotifyDialog;
+    float fDuration;
+    SceneRef rVictim;
+    String sVictim;
+    SceneRef rCarKey;
+    String sHint;
+    SceneRef rUI;
+
+    constructor()
+    {
+        bBossKilled = 0;
+        bCellChecked = 0;
+        bHasKey = 0;
+        bFirstKey = 1;
+        iMusicTimer = 0;
+        bNotifyDialog = 1;
+        rThis = Geom.GetSceneRef();
+        rHitman = Scene.GetSceneRef("HitmanGround");
+        ChangeMode(iAmbientMode);
+        SetStartState(Idle);
+        SetLocaleFolder("C1-1");
+        SetObjective(1, "C1-1/Laptop/1");
+        SetObjective(2, "C1-1/Laptop/1a");
+        SetObjective(3, "C1-1/Laptop/2");
+        SetObjective(4, "C1-1/Laptop/3");
+        SetEntry(0, iCustomMode, iSicilySlow, 0, 0, 1.0, 60.0, 2.0);
+        Fork(PollForCellKey);
+    }
+
+    function ShowAfter(String text, float delay)
+    {
+        Sleep(delay);
+        fDuration = Dialog.ShowText(text);
+        WaitForDialog();
+        Dialog.RemoveText();
+    }
+
+    function int CanEscape()
+    {
+        if (eagerAnd(bBossKilled, bCellChecked))
+        {
+            return 1;
+        }
+        return 0;
+    }
+
+    function StartClothesCheck()
+    {
+        Fork(WaitForClothesChange);
+    }
+
+    function ScheduleMusicRestart()
+    {
+        Fork(WaitForMusicStart);
+    }
+
+    function RestoreAmbient()
+    {
+        ResetEntry();
+        bPlaying = 0;
+        iCurrentWave = 0;
+        bAllowFade = 1;
+        ChangeMode(iAmbientMode);
+    }
+
+    state WaitForMusicStart()
+    {
+        while (iMusicTimer < 60)
+        {
+            if (iMode == iActionMode)
+            {
+                UseEntryInterrupt(1);
+                ChangeMode(iAmbientMode);
+                iMusicTimer = 0;
+                Terminate();
+            }
+            iMusicTimer++;
+            Sleep(1.0);
+        }
+        iMusicTimer = 0;
+        UseEntryInterrupt(1);
+        if (iMode == iAmbientMode)
+        {
+            RefreshMode();
+        } else {
+            if (eagerAnd(eagerAnd((iMode == iPreActionMode), (iCurrentWave != iSicilySlow)), (iCurrentWave != iSicilyAction)))
+            {
+                ResetEntry();
+                bPlaying = 0;
+                iCurrentWave = 0;
+                bAllowFade = 1;
+                ChangeMode(iAmbientMode);
+            }
+        }
+        Terminate();
+    }
+
+    state WaitForClothesChange()
+    {
+        String sSuit;
+        Sleep(0.5);
+        sSuit = LevelControl.GetSuitName(rHitman);
+        if (sSuit == "Postman_HMas") {}
+        Terminate();
+    }
+
+    state PollForCellKey()
+    {
+        SceneRef rKey;
+        rKey = Item.GetRef(rHitman, "KeyRoom");
+        if (eagerAnd(rKey, !bHasKey))
+        {
+            if (bFirstKey)
+            {
+                bFirstKey = 0;
+                ChangeMode(iPreActionMode);
+                UseEntryInterrupt(0);
+            }
+            CompleteObjective(2);
+            bHasKey = 1;
+        }
+        if (eagerAnd((rKey == rNone), bHasKey))
+        {
+            ReopenObjective(2);
+            bHasKey = 0;
+        }
+        Sleep(0.5);
+    }
+
+    state Idle()
+    {
+        Sleep(10000.0);
+    }
+
+    state ExplainMissingPriest()
+    {
+        SceneRef rTime;
+        String sName;
+        float fLine;
+        rTime = Scene.GetSceneRef("rPlayerTime");
+        sName = Scene.NameForObject(rTime);
+        Engine.print("Getting result from securom: " # sName);
+        if (sName != "<NONAME>")
+        {
+            bCellChecked = 0;
+            SwitchState(Idle);
+        }
+        if (bNotifyDialog)
+        {
+            LevelControl.SendCommand_i("dialog_playing", 1);
+        }
+        fLine = Dialog.ShowText("C1-1/IngameBriefing/HM1");
+        Sleep(fLine);
+        Dialog.RemoveText();
+        Sleep(0.5);
+        fLine = Dialog.ShowText("C1-1/IngameBriefing/1");
+        Sleep(fLine);
+        Dialog.RemoveText();
+        if (bNotifyDialog)
+        {
+            LevelControl.SendCommand_i("dialog_playing", 0);
+        }
+        GUI.displayInfo("AllLevels/JustInCase/ObjectiveStatusChanged");
+        Sleep(1.0);
+        SwitchState(Idle);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ScriptCharacterKilled:
+        {
+            rVictim = ev.Victim;
+            sVictim = Scene.NameForParentObject(rVictim);
+            if ((sVictim.contains("MafiaBoss") && !bBossKilled))
+            {
+                CompleteObjective(1);
+                bBossKilled = 1;
+                CanEscape();
+            }
+        }
+        Lort:
+        {
+            rCarKey = Item.GetRef(rHitman, "KeyCarFerrari");
+            if (rCarKey)
+            {
+                if (CanEscape())
+                {
+                    QueueStop();
+                    ResetPlayback();
+                    Geom.SendCommand_r(EscapeCutSeq, "CutSequence_Start", rThis);
+                }
+            } else {
+                GUI.displayInfo("AllLevels/Info/DoorLocked");
+            }
+        }
+        tisserlort:
+        {
+            if (CanEscape())
+            {
+                QueueStop();
+                ResetPlayback();
+                Geom.SendCommand_r(EscapeCutSeq2, "CutSequence_Start", rThis);
+            }
+        }
+        CheckInsideEnter:
+        {
+            if (!bCellChecked)
+            {
+                if (iCurrentWave != iSicilyAction)
+                {
+                    bNotifyDialog = 0;
+                    ChangeMode(iCustomMode);
+                }
+                UseEntryInterrupt(0);
+                SetObjective(3, "AllLevels/Info/ObjectiveCancelled");
+                bCellChecked = 1;
+                CanEscape();
+                SwitchState(ExplainMissingPriest);
+            }
+        }
+        MSG_SOUNDNOTIFYSTOPPED:
+        {
+            if (iMode != iActionMode)
+            {
+                if (eagerAnd(eagerOr((ev.Sound == iSicilyAction), (ev.Sound == iSicilySlow)), eagerOr((iMode == iPreActionMode), (iMode == iCustomMode))))
+                {
+                    bAllowFade = 0;
+                    ResetEntry();
+                    bPlaying = 0;
+                    iCurrentWave = 0;
+                    ScheduleMusicRestart();
+                } else {
+                    if (eagerAnd((ev.Sound == iExploration), (iMode == iAmbientMode)))
+                    {
+                        bAllowFade = 0;
+                        ResetEntry();
+                        bPlaying = 0;
+                        iCurrentWave = 0;
+                        ScheduleMusicRestart();
+                    } else {
+                        if (eagerAnd((ev.Sound != iExploration), (ev.Sound != iAmbientActionWave)))
+                        {
+                            RestoreAmbient();
+                            UseEntryInterrupt(1);
+                        } else {
+                            if (ev.Sound != iAmbientActionWave)
+                            {
+                                InheritedHandler();
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        Hitman_ChangedClothes:
+        {
+        }
+        CutSequence_LastFrame:
+        {
+            LevelControl.MissionCompleted();
+        }
+        helpfiberwirechloroform:
+        {
+            Engine.print("levelcontrol.sdl: helpfiberwirechloroform event recieved");
+            sHint = LevelControl.MapActionStrings("C1-1/Info/HelpFiberwireChloroform");
+            rUI = Scene.GetSceneRef("CUI");
+            Geom.SendCommand_s(rUI, "MSG_DISPLAYHINT", sHint);
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

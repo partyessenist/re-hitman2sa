@@ -1,0 +1,90 @@
+InEvent GeneratorOn {}
+InEvent GeneratorOff {}
+
+Script GeneratorGuard32 extends PatrolGuard32
+{
+    NativeImport
+    {
+        SceneRef m_rTurnOnPoint;
+        SceneRef m_rGenerator;
+    }
+
+    int bGeneratorOn;
+    int iSecondsOff;
+    int bRestart;
+
+    constructor()
+    {
+        bGeneratorOn = 1;
+        iSecondsOff = 0;
+        bRestart = 0;
+        TrackLinkObj.SetVisLightMultiplier(25.0);
+        SetStartState(Wait);
+        Fork(GeneratorCheck);
+    }
+
+    function OnPathRequest()
+    {
+        if (!bRestart)
+        {
+            if (IsPausePoint(rPatrolPoint))
+                SwitchAbsDerivedState(WaitAtPoint);
+            else
+            {
+                rPatrolPoint = WayPoints.GetSeqLocation(rPatrolPoint);
+                WalkToRefLocation(rPatrolPoint);
+            }
+        }
+    }
+
+    state GeneratorCheck()
+    {
+        Sleep(1.0);
+        if (bGeneratorOn)
+        {
+        }
+        else
+        {
+            if (iSecondsOff == 120)
+                bRestart = 1;
+            iSecondsOff++;
+        }
+    }
+
+    state Patrol()
+    {
+        float fDistance;
+
+        if (bRestart)
+        {
+            WalkToRefLocationWait(m_rTurnOnPoint);
+            Geom.SendCommand(m_rGenerator, "TurnOn");
+            bRestart = 0;
+        }
+
+        fDistance = Geom.GetDistanceToObject(iRefHitman);
+        if (fDistance < 10000.0 || TrackLinkObj.IsVisibleInCamera())
+        {
+            rPatrolPoint = WayPoints.GetSeqLocation(rPatrolPoint);
+            WalkToRefLocationWait(rPatrolPoint);
+            SwitchAbsDerivedState(PatrolGuard32.Wait);
+        }
+        else
+            Sleep(1.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        GeneratorOn: { bGeneratorOn = 1; }
+
+        GeneratorOff:
+        {
+            if (bGeneratorOn)
+            {
+                iSecondsOff = 0;
+                bGeneratorOn = 0;
+            }
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

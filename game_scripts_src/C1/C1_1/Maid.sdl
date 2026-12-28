@@ -1,0 +1,186 @@
+InEvent Greetings;
+
+Script Maid extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef PostMan;
+        SceneRef MafiaBoss;
+        SceneRef Flowers;
+        SceneRef LobbyGuard;
+        SceneRef FlowersDropOff;
+    }
+
+    int bWaiting;
+    SceneRef rStart;
+    int aGreeting;
+    int rVoice;
+
+    constructor()
+    {
+        bWaiting = 1;
+        aGreeting = TrackLinkObj.getAnimHandle("UB_Greeting_Relaxed");
+        rStart = Actor.GetInitialRefPos();
+        PushGoal(1, 1, rNoTarget);
+        fRunAnnoyance = 1.0;
+        fSneakAnnoyance = 1.0;
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 1:
+            {
+                SwitchState(WaitForPostMan);
+            }
+            case 2:
+            {
+                PostMan = rTarget;
+                SwitchState(GreetPostMan);
+            }
+            default:
+            {
+                HandleNeutralGoal(iGoal, rTarget);
+            }
+        }
+    }
+
+    function SayLine(String text, float fDistance, float fDuration)
+    {
+        if (Bool(!Dialog.IsShowingText()))
+        {
+            if (tFuzzyOut.fOutput5 > 0.1)
+            {
+                fDialogDuration = Dialog.ShowText3D("C1-1/Maid/Flowers_for_Don", iRefThis, fDistance, fDuration);
+                Fork(TextRemover);
+                Sleep(fDialogDuration);
+            }
+            else
+            {
+                rVoice = Dialog.OneLiner(text, iRefThis, fDistance, fDuration);
+                WaitForSound(rVoice);
+            }
+        }
+    }
+
+    state ResumeWhatever()
+    {
+        ProcessGoal();
+    }
+
+    state WaitForPostMan()
+    {
+        String suit;
+        SceneRef rOwner;
+        WalkToRefLocationWait(rStart);
+        fProximityAnnoyance = 0.0;
+        PlayAnimLoop(aStandRelaxedMan);
+        while (1)
+        {
+            Sleep(10.0);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                suit = LevelControl.getSuitName(iRefHitman);
+                if (eagerOr(suit == "Postman_HMas" && ev.rObject == iRefHitman, ev.rObject == PostMan))
+                {
+                    rOwner = Item.GetOwner(Flowers);
+                    if (eagerOr(rOwner == iRefHitman, rOwner == PostMan))
+                    {
+                        if (bWaiting)
+                        {
+                            bWaiting = 0;
+                            PopGoal();
+                            PushGoalNow(500, 2, rOwner);
+                        }
+                    }
+                }
+            }
+
+            Greetings:
+            {
+                if (bWaiting)
+                {
+                    bWaiting = 0;
+                    PopGoal();
+                    PushGoalNow(500, 2, PostMan);
+                }
+            }
+
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state GreetPostMan()
+    {
+        SceneRef rOwner;
+        PopGoal();
+        PlayAnimWait(aGreeting);
+        Sleep(0.5);
+        TrackLinkObj.setStopDistance(1.0);
+        while (Geom.GetDistanceToObject(PostMan) > 150.0)
+        {
+            WalkToRefLocation(PostMan);
+            Sleep(0.3);
+        }
+        StopPath();
+        PlayAnimLoop(aStandRelaxedMan);
+        PlayAnim(aTalking02);
+        if (PostMan != iRefHitman)
+        {
+            TrackLinkObj.sendScriptCommand(PostMan, "Greetings");
+        }
+        rOwner = Item.GetOwner(Flowers);
+        if (rOwner == PostMan)
+        {
+            Item.TransferItem(PostMan, iRefThis, Flowers);
+            Item.AttachRHand(iRefThis, Flowers);
+            SayLine("C1-1/Maid/Flowers_for_Don", 100.0, 2.5);
+            TrackLinkObj.setStopDistance(1.7);
+            WalkToRefLocationWait(LobbyGuard);
+            Geom.SendScriptCommand_r(LobbyGuard, "MSG_LookAtMaid", iRefThis);
+            Sleep(1.5);
+            TrackLinkObj.setStopDistance(0.0);
+            WalkToRefLocationWait(MafiaBoss);
+            Item.DetachRHand(iRefThis, Flowers);
+            Item.SetOwner(rNoTarget, Flowers);
+            Scene.CopyObjectPosDir(Flowers, FlowersDropOff);
+            Sleep(1.5);
+            WalkToRefLocationWait(rStart);
+        }
+        if (rOwner == rNoTarget)
+        {
+            PushGoal(1, 1, rNoTarget);
+            bWaiting = 1;
+        }
+        PlayAnimLoop(aStandRelaxedMan);
+        ProcessGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround:
+            {
+            }
+
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent:
+        {
+            ParentHandler();
+        }
+    }
+}

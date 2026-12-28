@@ -1,0 +1,69 @@
+InEvent WeaponDetected;
+InEvent CheckInsideEnter
+{
+    String sName;
+}
+
+Script MetalDetector
+{
+    NativeImport
+    {
+        SceneRef rHitman;
+        ConditionList_If GuardList;
+        SoundRef rSound;
+        SceneRef rPlaySoundPos;
+    }
+
+    Geom_If Geom;
+    Engine_If Engine;
+    Sound_If Sound;
+    int rGuard;
+    int iGuardCount;
+    int iValue002C;
+    int rThis;
+    int iGuard;
+
+    constructor()
+    {
+        iGuardCount = GuardList.getCount();
+        iValue002C = 0;
+        rThis = Geom.GetSceneRef();
+        SetStartState(idle);
+    }
+
+    function AlertGuards()
+    {
+        iGuard = 0;
+        while (iGuard < iGuardCount)
+        {
+            rGuard = GuardList.getRefNr(iGuard);
+            Geom.SendScriptCommand(rGuard, "MetalDetectorAlert");
+            iGuard++;
+        }
+    }
+
+    state idle()
+    {
+        Sleep(1000.0);
+    }
+
+    state checkForWeapons()
+    {
+        Geom.sendCommand_r(rThis, "DetectWeapon", rHitman);
+        SwitchState(idle);
+    }
+
+    state alarm()
+    {
+        Sound.Play3dSound(rSound, rPlaySoundPos);
+        AlertGuards();
+        SwitchState(idle);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        WeaponDetected: { SwitchState(alarm); }
+        CheckInsideEnter: { SwitchState(checkForWeapons); }
+        UnknownEvent: {}
+    }
+}

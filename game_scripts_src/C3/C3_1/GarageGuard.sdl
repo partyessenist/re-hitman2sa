@@ -1,0 +1,49 @@
+InEvent HonkHorn {}
+
+Script GarageGuard extends BaseGuard_C31
+{
+    NativeImport
+    {
+        SceneRef Garage;
+    }
+
+    constructor()
+    {
+        EnableHumming();
+    }
+
+    function DispatchGoal(int iGoal, SceneRef iTarget)
+    {
+        switch (iGoal)
+        {
+            case 101: { SwitchState(WalkToGarage); }
+        }
+    }
+
+    state WalkToGarage()
+    {
+        PlayAnimWait(aScratchHead);
+        Sleep(3.0);
+        DrawWeapon();
+        WalkToRefLocationWait(Garage);
+
+        PlayAnimWait(aScratchHead);
+        PlayAnimWait(aLookAround);
+        PlayAnimWait(aScratchHead);
+
+        if (Engine.random() > 0.5)
+            PlayAnimWait(aTurn180QuickLeft);
+        else
+            PlayAnimWait(aTurn180QuickRight);
+
+        PlayAnimWait(aScratchHead);
+        PlayAnimWait(aLookAround);
+        FinishGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HonkHorn: { PushGoalNow(200, 101, rNoTarget); }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

@@ -1,0 +1,25 @@
+InEvent CutSequence_LastFrame;
+
+Script Chapterexit
+{
+    Scene_If Scene;
+
+    constructor()
+    {
+        SetStartState(WaitFinish);
+    }
+
+    state WaitFinish()
+    {
+        Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_LastFrame:
+            {
+                Scene.PopScene();
+                Scene.PushScene("C0-2/C0-2__MAIN");
+            }
+        }
+    }
+}

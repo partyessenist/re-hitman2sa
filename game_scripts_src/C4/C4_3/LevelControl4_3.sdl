@@ -1,0 +1,410 @@
+InEvent fuseEvent { int Value; }
+InEvent IRWebAlert;
+InEvent Charlie2Dead;
+InEvent SafeOpen;
+InEvent SafeClosed;
+InEvent CharlieDead;
+InEvent SafeAlarm;
+InEvent LevelEnd;
+InEvent ElevatorAtPenthouse { int Present; }
+InEvent technicianDead;
+InEvent CutSequence_LastFrame;
+InEvent CutSequence_Cancel;
+
+Script LevelControl4_3 extends LevelControlBase
+{
+    NativeImport
+    {
+        ConditionList_If InhabitantList;
+        ConditionList_If BedRoomGuardList;
+        SceneRef rFuseBox;
+        SceneRef rFuseBoxDummy;
+        SceneRef rLightSwitch;
+        SceneRef rIRWeb;
+        SceneRef rTechnician;
+        SceneRef rStatue;
+        SceneRef rMoney;
+        SceneRef rSafe;
+        SceneRef rAlarmLight;
+        SceneRef rAlarmDisplay;
+        SceneRef hitmanArriveCSlist;
+        SceneRef Trolley;
+        SceneRef fuseCSlist;
+        SceneRef rElevator;
+        SceneRef SergeiHackCut;
+        SceneRef rHitmanEscape;
+        SceneRef rAmbient;
+        SceneRef lightToggle;
+        SceneRef rSecretary;
+        SceneRef rRandomSoundCon;
+        List_If soundList;
+        List_If randomSoundList;
+        SceneRef elevatorCheckBox;
+        List_If elevatorGuardList;
+    }
+
+    bool bFusesSmashed, bLightsOn, bTechnicianCalled;
+    float fTechnicianDelay, fLightsChanged;
+    bool bCharlieDead, bSafeOpen, bAlarm;
+    float fAlarmTime;
+    bool bTechnicianOverdue;
+    SceneRef rHitmanGround, rController, rOwner;
+    bool bHasStatue, bHasMoney, bRestoreMusic, bElevatorHere;
+    bool bRegisterElevator, bTechnicianDead, bCutCancelled;
+    int iInhabitants;
+    SceneRef rInhabitant;
+    int iInhabitant, iBedroomGuards;
+    SceneRef rBedroomGuard;
+    int iBedroomGuard;
+    float fDialogDuration;
+    int iGuard;
+    SceneRef rGuard, rOwnerOnOpen, rOwnerOnClose;
+
+    constructor()
+    {
+        bFusesSmashed = 0;
+        bTechnicianOverdue = 0;
+        bHasStatue = 0;
+        bHasMoney = 0;
+        bRestoreMusic = 0;
+        bElevatorHere = 0;
+        bRegisterElevator = 1;
+        bTechnicianDead = 0;
+        bCutCancelled = 0;
+        rRandomSoundCon = Scene.GetSceneRef("rRandomSoundCon");
+        rHitmanGround = Scene.GetSceneRef("HitmanGround");
+        rController = Geom.GetSceneRef();
+        bCharlieDead = 0;
+        bAlarm = 0;
+        bSafeOpen = 0;
+        bLightsOn = 1;
+        bTechnicianCalled = 1;
+        fTechnicianDelay = 0.0;
+        Scene.MakeActive(rIRWeb);
+        Scene.makeInActive(rMoney);
+        SetStartState(arrivalDialog);
+        ChangeMode(0);
+        SetObjectives();
+        Geom.sendScriptCommand_r(rSafe, "RegisterLC", rController);
+    }
+
+    function SetObjectives()
+    {
+        SetLocaleFolder("C4-3");
+        SetObjective(1, "C4-3/Laptop/1");
+        SetObjective(2, "C4-3/Laptop/2");
+        SetObjective(3, "C4-3/Laptop/3");
+    }
+
+    function NotifyInhabitants(String command)
+    {
+        iInhabitants = InhabitantList.getCount();
+        iInhabitant = 0;
+        while (iInhabitant < iInhabitants)
+        {
+            rInhabitant = InhabitantList.getRefNr(iInhabitant);
+            Geom.sendScriptCommand_i(rInhabitant, command, 0);
+            iInhabitant++;
+        }
+    }
+
+    function NotifyBedroomGuards(String command)
+    {
+        iBedroomGuards = BedRoomGuardList.getCount();
+        iBedroomGuard = 0;
+        while (iBedroomGuard < iBedroomGuards)
+        {
+            rBedroomGuard = BedRoomGuardList.getRefNr(iBedroomGuard);
+            Geom.sendScriptCommand(rBedroomGuard, command);
+            iBedroomGuard++;
+        }
+    }
+
+    function PlayDialog(String line)
+    {
+        fDialogDuration = Dialog.ShowText(line);
+        WaitForDialog();
+        Dialog.RemoveText();
+    }
+
+    function RestoreAmbient(int soundRef)
+    {
+        ResetEntry();
+        bPlaying = 0;
+        iCurrentWave = 0;
+        bAllowFade = 1;
+        ChangeMode(0);
+        bRestoreMusic = 0;
+    }
+
+    function int GuardsInElevator()
+    {
+        iGuard = 0;
+        Engine.print("Checking guards in elevator");
+        while (iGuard < 5)
+        {
+            rGuard = elevatorGuardList.getRefNr(iGuard);
+            if (Geom.CheckPointInsideBox(elevatorCheckBox, rGuard) && !LevelControl.IsDeadBody(rGuard))
+            {
+                Engine.print("Still guards in or close to elevator");
+                return 1;
+            }
+            iGuard++;
+        }
+        Engine.print("elevator empty");
+        return 0;
+    }
+
+    state arrivalDialog()
+    {
+        SceneRef rCUI;
+        Geom.sendCommand_r(hitmanArriveCSlist, "CutSequence_start", rController);
+        WaitForEvent(CutSequence_End);
+        if (!bCutCancelled)
+            Sleep(12.0);
+        rCUI = Scene.GetSceneRef("CUI");
+        Geom.SendCommand_s(rCUI, "MSG_WRITESUBTITLE", String());
+        SwitchState(idle);
+    }
+
+    state idle()
+    {
+        if (bRegisterElevator)
+        {
+            bRegisterElevator = 0;
+            Geom.sendScriptCommand_r(rElevator, "LevelControlRegister", rController);
+        }
+        Sleep(1.0);
+
+        if (eagerAnd(eagerAnd(eagerAnd(eagerAnd(!bAlarm, !bTechnicianCalled), !bLightsOn),
+            Engine.getTime() - fLightsChanged > fTechnicianDelay), !bTechnicianDead))
+        {
+            bTechnicianCalled = 1;
+            Geom.sendScriptCommand_r(rElevator, "TechnicianArriving", rTechnician);
+        }
+        if (eagerAnd(eagerAnd(bAlarm, bLightsOn), Engine.getTime() - fAlarmTime > 60.0))
+        {
+            NotifyInhabitants("AlarmEnd");
+            bAlarm = 0;
+        }
+        if (eagerAnd(eagerAnd(!bLightsOn, Engine.getTime() - fLightsChanged > 120.0), !bTechnicianOverdue))
+        {
+            Geom.sendScriptCommand(rElevator, "technicianOverdue");
+            bTechnicianOverdue = 1;
+        }
+
+        rOwner = Item.GetOwner(rMoney);
+        if (rOwner == rHitmanGround)
+            CompleteObjective(2);
+        else
+            ReopenObjective(2);
+        rOwner = Item.GetOwner(rStatue);
+        if (rOwner == rHitmanGround)
+            CompleteObjective(3);
+        else
+            ReopenObjective(3);
+    }
+
+    state lightsChanged()
+    {
+        String command;
+        int count, index;
+        SceneRef rRandomSound;
+        command = "";
+        if (bLightsOn)
+        {
+            soundList.SendCommandList("ActivateSound");
+            command = "ActivateSound";
+            NotifyInhabitants("LightsOn");
+        }
+        else
+        {
+            soundList.SendCommandList("DeactivateSound");
+            command = "DeactivateSound";
+            NotifyInhabitants("LightsOff");
+        }
+
+        count = randomSoundList.getCount();
+        index = 0;
+        while (index < count)
+        {
+            rRandomSound = randomSoundList.getRefNr(index);
+            Geom.sendCommand_r(rRandomSoundCon, command, rRandomSound);
+            index++;
+        }
+        SwitchState(idle);
+    }
+
+    state alertBedroomGuards()
+    {
+        NotifyBedroomGuards("IRWebBreached");
+        NotifyInhabitants("Alarm");
+        bLightsOn = !bLightsOn;
+        fLightsChanged = Engine.getTime();
+        SwitchState(idle);
+    }
+
+    state safeAlarm()
+    {
+        NotifyInhabitants("SafeAlarm");
+        Geom.sendScriptCommand(rElevator, "SafeAlarm");
+        SwitchState(idle);
+    }
+
+    state smashFuses()
+    {
+        ChangeMode(1);
+        bRestoreMusic = 1;
+        Geom.sendCommand_r(fuseCSlist, "CutSequence_start", rController);
+        WaitForEvent(CutSequence_End);
+        Geom.sendCommand(rLightSwitch, "DeactivateLight");
+        Geom.sendScriptCommand(rAlarmDisplay, "powerOff");
+        SwitchState(lightsChanged);
+    }
+
+    state missionDone()
+    {
+        if (GuardsInElevator())
+            SwitchState(idle);
+        NotifyInhabitants("LevelEnd");
+        Geom.sendCommand_r(rHitmanEscape, "CutSequence_start", rController);
+        WaitForEvent(CutSequence_LastFrame);
+        QueueStop();
+        SwitchState(idle);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_End: { LevelControl.MissionCompleted(); }
+            CutSequence_LastFrame: { LevelControl.MissionCompleted(); }
+            UnknownEvent: {}
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        SafeAlarm:
+        {
+            bAlarm = 1;
+            fAlarmTime = Engine.getTime();
+            SwitchState(safeAlarm);
+        }
+        CutSequence_End: { bCutCancelled = 0; }
+        CutSequence_Cancel: { bCutCancelled = 1; }
+        fuseEvent:
+        {
+            Geom.sendCommand_i(rSafe, "fuseEvent", 0);
+            if (bLightsOn)
+            {
+                Geom.sendCommand(rFuseBox, "ActionHide");
+                Scene.makeInActive(rIRWeb);
+                Geom.sendScriptCommand(rAlarmLight, "alarmOff");
+                Geom.sendCommand(lightToggle, "ToggleLists");
+                LevelControl.SetAmbientLightMultiplier(rAmbient, 0.3);
+                bTechnicianCalled = 0;
+                bFusesSmashed = 1;
+                GUI.DisplayInfo("AllLevels/Info/SecurityWarning");
+            }
+            else
+            {
+                Geom.sendScriptCommand(rAlarmDisplay, "powerOn");
+                Geom.sendCommand(lightToggle, "ToggleLists");
+                LevelControl.SetAmbientLightMultiplier(rAmbient, 1.0);
+                Scene.MakeActive(rFuseBox);
+                Scene.MakeActive(rIRWeb);
+                Geom.sendScriptCommand(rAlarmLight, "alarmOn");
+                bFusesSmashed = 0;
+            }
+            bLightsOn = !bLightsOn;
+            fLightsChanged = Engine.getTime();
+            if (bFusesSmashed)
+                SwitchState(smashFuses);
+            else
+                SwitchState(lightsChanged);
+        }
+        SafeOpen:
+        {
+            rOwnerOnOpen = Item.GetOwner(rMoney);
+            if (rOwnerOnOpen != rHitmanGround)
+                Scene.MakeActive(rMoney);
+            else
+                Geom.sendScriptCommand(rSecretary, "moneyStolen");
+            Geom.sendScriptCommand(rSecretary, "SafeOpen");
+            Geom.sendScriptCommand(rAlarmDisplay, "SafeOpen");
+            bSafeOpen = 1;
+        }
+        SafeClosed:
+        {
+            rOwnerOnClose = Item.GetOwner(rMoney);
+            if (rOwnerOnClose != rHitmanGround)
+                Scene.makeInActive(rMoney);
+            Geom.sendScriptCommand(rAlarmDisplay, "SafeClosed");
+            Geom.sendScriptCommand(rSecretary, "SafeClosed");
+            bSafeOpen = 0;
+        }
+        IRWebAlert:
+        {
+            if (bLightsOn)
+            {
+                fAlarmTime = Engine.getTime();
+                bAlarm = 1;
+                Geom.sendScriptCommand(rElevator, "SafeAlarm");
+                SwitchState(alertBedroomGuards);
+            }
+        }
+        CharlieDead:
+        {
+            CompleteObjective(1);
+            bCharlieDead = 1;
+        }
+        LevelEnd:
+        {
+            if (bElevatorHere)
+            {
+                rOwner = Item.GetOwner(rMoney);
+                if (rOwner == rHitmanGround)
+                {
+                    bHasMoney = 1;
+                }
+                else
+                {
+                }
+                rOwner = Item.GetOwner(rStatue);
+                if (rOwner == rHitmanGround)
+                {
+                    bHasStatue = 1;
+                }
+                else
+                {
+                }
+                if (eagerAnd(eagerAnd(bCharlieDead, bHasMoney), bHasStatue))
+                    SwitchState(missionDone);
+                else
+                    GUI.DisplayInfo("AllLevels/Info/ObjectiveNotComplete");
+            }
+        }
+        MSG_SOUNDNOTIFYSTOPPED:
+        {
+            if (eagerAnd(eagerAnd(bRestoreMusic, ev.Sound == iAmbient1), iMode != 2))
+            {
+                RestoreAmbient(ev.Sound);
+                bRestoreMusic = 0;
+            }
+            else
+                InheritedHandler();
+        }
+        ElevatorAtPenthouse:
+        {
+            if (ev.Present == 1)
+                bElevatorHere = 1;
+            else
+                bElevatorHere = 0;
+        }
+        HITMAN_DEAD:
+        {
+            LevelControl.MissionFailed();
+            InheritedHandler();
+        }
+        technicianDead: { bTechnicianDead = 1; }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

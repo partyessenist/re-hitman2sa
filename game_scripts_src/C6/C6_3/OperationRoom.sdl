@@ -1,0 +1,184 @@
+InEvent PatientKilled, PatientIsCultLeader;
+InEvent PlacePatientOnTable
+{
+    SceneRef rPatient;
+}
+InEvent RequestPatientRef;
+
+Script OperationRoom
+{
+    NativeImport
+    {
+        List_If rPeople;
+        SceneRef rAlarmLights, rLevelControl, rOperationTablePos;
+        SceneRef rGoonPosition, rGoonPosition2;
+        SceneRef rGoon, rGoon2;
+        SoundSetRef rSoundSet;
+        SceneRef rSoundEmitter, rKillPos;
+    }
+
+    Geom_If GeomObj;
+    Scene_If Scene;
+    Engine_If Engine;
+    Sound_If Sound;
+    Dialog_If Dialog;
+    LevelControl_if LevelControl;
+    int iReserved;
+    SceneRef rPatient;
+    int bCultLeader;
+    float fRemoveTextTime;
+    int bStartMonitor, bPlayFlatline, iMonitorSound, bPatientDead;
+    int iPerson;
+    SceneRef rPerson;
+    String sPersonName;
+    int iWave, iSound, iPlaying;
+    SceneRef rRoom;
+    String sRoomName;
+
+    constructor()
+    {
+        bStartMonitor = 1;
+        bPlayFlatline = 1;
+        iReserved = 0;
+        bCultLeader = 0;
+        bPatientDead = 0;
+        SetStartState(Idle);
+    }
+
+    function TurnOnAlarmLights()
+    {
+        GeomObj.SendCommand(rAlarmLights, "ActivateLight");
+    }
+
+    function NotifyStaff()
+    {
+        rPeople.SendCommandList("PatientDied");
+    }
+
+    function PositionGuards()
+    {
+        Scene.CopyObjectPosDir(rGoon, rGoonPosition);
+        Scene.CopyObjectPosDir(rGoon2, rGoonPosition2);
+        GeomObj.SendScriptCommand_r(rGoon, "SetGuardPos", rGoonPosition);
+        GeomObj.SendScriptCommand_r(rGoon2, "SetGuardPos", rGoonPosition2);
+    }
+
+    function RemoveStaff()
+    {
+        iPerson = rPeople.GetCount();
+        while (iPerson)
+        {
+            iPerson--;
+            rPerson = rPeople.GetRefNr(iPerson);
+            sPersonName = Scene.FullNameForObject(rPerson);
+            GeomObj.SendScriptCommand(rPerson, "RemoveActor");
+        }
+    }
+
+    function int PlayMonitor(String pattern)
+    {
+        iWave = Sound.FindInSoundSet(rSoundSet, pattern);
+        iSound = Sound.CastToIdx(iWave);
+        iPlaying = Sound.Play3DSound2(iSound, rSoundEmitter, 0, 0.0);
+        return iPlaying;
+    }
+
+    function StopMonitor(int iPlayingSound)
+    {
+        Sound.StopSound(iPlayingSound);
+    }
+
+    state Idle()
+    {
+        if (bStartMonitor)
+        {
+            iMonitorSound = PlayMonitor("Heart_Monitor_Biip");
+            bStartMonitor = 0;
+        }
+        Sleep(10000.0);
+    }
+
+    state SoundDie()
+    {
+        StopMonitor(iMonitorSound);
+        iMonitorSound = PlayMonitor("Heart_Monitor_Flatline");
+        Sleep(10.0);
+        StopMonitor(iMonitorSound);
+        Terminate();
+    }
+
+    state PatientDied()
+    {
+        Sleep(5.0);
+        if (bPlayFlatline)
+        {
+            Fork(SoundDie);
+            bPlayFlatline = 0;
+        }
+
+        if (bCultLeader)
+        {
+            GeomObj.SendCommand(rGoon, "CultLeaderDied");
+            GeomObj.SendCommand(rGoon2, "CultLeaderDied");
+        }
+        else
+        {
+            rPeople.SendCommandList("PatientDied");
+        }
+        Sleep(10000000000.0);
+    }
+
+    state TextRemover()
+    {
+        while (Engine.GetTime() < fRemoveTextTime)
+        {
+            Sleep(1.0);
+        }
+        Dialog.RemoveText();
+        Terminate();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        PatientKilled:
+        {
+            if (!bPatientDead)
+            {
+                bPatientDead = 1;
+                TurnOnAlarmLights();
+                if (bCultLeader)
+                {
+                    LevelControl.SendCommand("CultLeaderKilled");
+                }
+                SwitchState(PatientDied);
+            }
+        }
+
+        PatientIsCultLeader:
+        {
+            rRoom = GeomObj.GetSceneRef();
+            sRoomName = Scene.FullNameForObject(rRoom);
+            bCultLeader = 1;
+            PositionGuards();
+            RemoveStaff();
+        }
+
+        PlacePatientOnTable:
+        {
+            rPatient = ev.rPatient;
+            Scene.CopyObjectPosDir(ev.rPatient, rOperationTablePos);
+        }
+
+        RequestPatientRef:
+        {
+            if (!bPatientDead)
+            {
+                GeomObj.SendCommand_rr(rLevelControl, "RecievePatientRef", rPatient, rKillPos);
+            }
+            else
+            {
+            }
+        }
+        UnknownEvent: {}
+    }
+}

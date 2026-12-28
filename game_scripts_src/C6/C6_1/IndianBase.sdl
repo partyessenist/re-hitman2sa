@@ -1,0 +1,89 @@
+Script IndianBase extends Neutral2
+{
+    int aWalkTurn180, aTieShoelaces, aScratchButt;
+    float fUnused;
+    int iRepeats;
+
+    constructor()
+    {
+        aWalkTurn180 = TrackLinkObj.getAnimHandle("Walk_Turn180");
+        aTieShoelaces = TrackLinkObj.getAnimHandle("Tie_Shoelaces");
+        aScratchButt = TrackLinkObj.getAnimHandle("Scratch_Butt");
+        fUnused = 0.5;
+        SetStartState(Test);
+    }
+
+    function RandomTurn()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.5: { CheckPlayAnimWait(aWalkTurn180); }
+            upto 0.6: { PlayAnimWait(aTurn135Left); }
+            upto 0.7: { PlayAnimWait(aTurn135Right); }
+            upto 0.8: { PlayAnimWait(aTurn180Slow); }
+            upto 0.9: { PlayAnimWait(aTurn90Left); }
+            upto 1.0: { PlayAnimWait(aTurn90Right); }
+        }
+    }
+
+    function Fidget()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.3: { PlayAnimWait(aTieShoelaces); }
+            upto 1.0: { PlayAnimWait(aScratchButt); }
+        }
+    }
+
+    function IdleInPlace()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.30: { PlayAnimWait(aStandRelaxedMan); }
+            upto 0.65: { Fidget(); }
+            upto 1.00: { IdleGesture(); }
+        }
+    }
+
+    function IdleOrTurn()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.2: { PlayAnimWait(aStandRelaxedMan); }
+            upto 0.5: { Fidget(); }
+            upto 0.8: { IdleGesture(); }
+            upto 1.0: { RandomTurn(); }
+        }
+    }
+
+    function Converse()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.7:
+            {
+                iRepeats = Int(Engine.random() * 3.0 + 1.0);
+                Talk(iRepeats);
+            }
+            upto 0.9:
+            {
+                iRepeats = Int(Engine.random() * 2.0 + 1.0);
+                Listen(iRepeats);
+            }
+            upto 1.0:
+            {
+                switchDist (Engine.random())
+                {
+                    upto 0.33: { PlayAnimWait(aShrugShoulders); }
+                    upto 0.67: { PlayAnimWait(aScratchHead); }
+                    upto 1.00: { PlayAnimWait(aGrumble); }
+                }
+            }
+        }
+    }
+
+    state Test()
+    {
+        Converse();
+    }
+}

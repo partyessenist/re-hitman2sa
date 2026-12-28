@@ -1,0 +1,86 @@
+Script Guard62Entrance extends Guard62
+{
+    int iWarning;
+    bool bAdmitted;
+    float fWarningStart;
+
+    constructor()
+    {
+        iWarning = 0;
+        bAdmitted = 0;
+        fWarningStart = 0.0;
+        SetStartState(Startup);
+    }
+
+    function OnTooClose() {}
+    function OnProtective() {}
+
+    // The base body produces two cells. Child overrides return one.
+    function StringPair AdmissionLine()
+    {
+        return StringPair(String(), String());
+    }
+
+    // One unused argument. Its type is provisional.
+    function int ReturnTrue(int iUnused)
+    {
+        return 1;
+    }
+
+    function DispatchEntranceGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 3: { SwitchState(AdmitHitman); }
+            default: { DispatchGuardGoal(iGoal, rTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        DispatchEntranceGoal(iGoal, rTarget);
+    }
+
+    state Startup()
+    {
+        PushGoalNow(100, 1, rNoTarget);
+        ProcessGoal();
+    }
+
+    state AdmitHitman()
+    {
+        String sLine;
+
+        if (!bAdmitted)
+        {
+            LookAt(iRefHitman);
+            sLine = TopKeepLower(AdmissionLine());
+            bAdmitted = 1;
+            Dialog.ShowText3D(sLine, iRefThis, 100.0, 3.0);
+            Fork(TextRemover);
+            while (Bool(Dialog.IsShowingText()))
+            {
+                switchDist (Engine.random())
+                {
+                    upto 0.2: { PlayAnimWait(aTalking01); }
+                    upto 0.8: { PlayAnimWait(aTalking02); }
+                    upto 1.0: { PlayAnimWait(aTalking03); }
+                }
+            }
+        }
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep: {}
+            Thread_TurnAround: {}
+            Thread_TooClose: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

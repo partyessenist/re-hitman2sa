@@ -1,0 +1,139 @@
+InEvent InterruptTimer {}
+
+Script MansionGuards extends BodyGuards
+{
+    NativeImport
+    {
+        SceneRef m_rOutsideGuardPosition;
+        SceneRef m_rInsideGuardPosition;
+    }
+
+    SceneRef rDestination;
+    int bWaitingForMr17;
+    float fRunChance, fGuardDuration;
+    SceneRef rMansionMr17;
+
+    constructor()
+    {
+        bWaitingForMr17 = 1;
+        fRunChance = 0.0;
+        switch (iDifficulty)
+        {
+            case 0: { fGuardDuration = 40.0; }
+            case 1: { fGuardDuration = 30.0; }
+            case 2: { fGuardDuration = 20.0; }
+            case 3: { fGuardDuration = 10.0; }
+        }
+    }
+
+    function DispatchMansionGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 1:
+            {
+                rDestination = m_rOutsideGuardPosition;
+                fRunChance = 1.0;
+                SwitchState(RunAlertToGuardPoint);
+            }
+            case 2: { SwitchState(GuardOutside); }
+            case 3:
+            {
+                if (Scene.NameForObject(m_rInsideGuardPosition) == "FindMr17")
+                {
+                    rMansionMr17 = Scene.GetSceneRef("g_Mr17");
+                    rDestination = rMansionMr17;
+                    fRunChance = 1.0;
+                    Actor.setStopDistance(2.0);
+                }
+                else
+                {
+                    rDestination = m_rInsideGuardPosition;
+                    fRunChance = 0.5;
+                }
+                SwitchState(RunAlertToGuardPoint);
+            }
+            case 4:  { SwitchState(LookAround); }
+            default: { DispatchBodyguardGoal(iGoal, rTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        DispatchMansionGoal(iGoal, rTarget);
+    }
+
+    function OnSuitCheck()
+    {
+        if (bWaitingForMr17)
+            fXenophobia = 1.0;
+    }
+
+    state InterruptTimer()
+    {
+        Sleep(3.0 + Engine.random() * 5.0);
+        Geom.sendScriptCommand(iRefThis, "InterruptTimer");
+        Terminate();
+    }
+
+    state RunAlertToGuardPoint()
+    {
+        GuardPoint = rDestination;
+        if (Engine.random() < fRunChance)
+            RunToRefLocationWait(GuardPoint);
+        else
+        {
+            Fork(InterruptTimer);
+            WalkToRefLocationWait(GuardPoint);
+        }
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            InterruptTimer: { PushGoalNow(201, 4, rNoTarget); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state LookAround()
+    {
+        StopPath();
+        if (Engine.random() < 0.5)
+            PlayAnim(aStandTenseArmed);
+        else
+            PlayAnim(aStandTense);
+
+        PlayAnimWait(aLookAround);
+        FinishGoal();
+    }
+
+    state GuardOutside()
+    {
+        float fStart;
+
+        iAlertMode = 0;
+        DrawWeapon();
+        PlayAnimWait(aDefaultScared);
+        fStart = Engine.getTime();
+        while (Engine.getTime() - fStart < fGuardDuration)
+        {
+            TrackLinkObj.PlayAnim(aDefaultTense);
+            ScaredLookout_var();
+        }
+        HolsterWeapon();
+        FinishGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Mr17Killed:
+        {
+            bWaitingForMr17 = 0;
+            PushGoal(200, 1, rNoTarget);
+            PushGoal(199, 2, rNoTarget);
+            PushGoal(198, 3, rNoTarget);
+            ProcessGoal();
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

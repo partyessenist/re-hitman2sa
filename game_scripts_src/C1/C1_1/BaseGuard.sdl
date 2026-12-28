@@ -1,0 +1,791 @@
+InEvent SaySomething { int Line; }
+InEvent Greetings { SceneRef Opponent; }
+InEvent MSG_LookAtMaid { SceneRef Maid; }
+InEvent MafiaAlarm { SceneRef Point; }
+InEvent BossDead { int Value; }
+
+Script BaseGuard_C11 extends Guard2
+{
+    NativeImport
+    {
+        float RunAnnoyance = 1.0;
+        float SneakAnnoyance = 1.0;
+        float TrespassAnnoyance = 1.0;
+        float Xenophobia = 0.0;
+        int PostManAllowed = 1;
+        int AtKitchenGate = 0;
+        SceneRef ProtectPoint;
+        SceneRef m_rDistractPoint;
+        GuardArbiter_if m_PanicArbiter;
+    }
+
+    int iUnused688, iLine, iWarnings;
+    SceneRef rOpponent;
+    int iUnused698;
+    bool bWarnedAtGate, bBossDead;
+    SceneRef rOffice, rMaid, rBoss;
+    float fScale, fLastGateWarning, fLastQuery;
+    int iWarning;
+    String sWarning;
+    float fCheck, fClose, fRange, fHearing, fUnused6D4, fNow, fQuery;
+
+    constructor()
+    {
+        iUnused688 = 0;
+        iLine = 1;
+        iWarnings = 0;
+        bWarnedAtGate = 0;
+        bBossDead = 0;
+        rMaid = rNoTarget;
+        rBoss = Scene.GetSceneRef("MafiaBoss");
+        fScale = 1.0;
+        fRunAnnoyance = RunAnnoyance;
+        fSneakAnnoyance = SneakAnnoyance;
+        fTrespassAnnoyance = TrespassAnnoyance;
+        fXenophobia = Xenophobia;
+        fLastGateWarning = Engine.getTime();
+        fLastQuery = fLastGateWarning;
+        rCover = TrackLinkObj.GetClosestCover(rNoTarget, 1);
+        TrackLinkObj.SetHeightPenalty(rCover, 20.0, 200.0);
+        TrackLinkObj.ReleaseCoverPoint(rCover);
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        if (goal == 3)
+        {
+            TrackLinkObj.setStopDistance(2.0);
+            SwitchState(HideInOffice);
+        }
+    }
+
+    function HideInOfficeGoal()
+    {
+        PushGoalNow(150, 3, rNoTarget);
+    }
+
+    function OnAttackTargetPlaySound()
+    {
+        iWarning = Int(((Engine.random() * 16.0) + 2.0));
+        sWarning = "C1-1/Guards_warn/Guard" # iWarning;
+        if (!bWarnedAtGate)
+        {
+            bWarnedAtGate = 1;
+            Dialog.OneLiner(sWarning, iRefThis, 100.0, 2.5);
+        } else {
+            if ((Engine.random() > 0.75))
+            {
+                Dialog.OneLiner(sWarning, iRefThis, 100.0, 2.5);
+            }
+        }
+    }
+
+    function int AcceptSuit(String suit)
+    {
+        if (suit == "Hitman2")
+        {
+            fSuitFamiliarity = 0.0;
+            fTrespassAnnoyance = 1.0;
+            return 0;
+        } else {
+            fSuitFamiliarity = 1.0;
+        }
+        if (suit == "DeliveryBoy_HMas")
+        {
+            if (bBossDead == 1)
+            {
+                fRecognitionRadius = 2000.0;
+                fSuitFamiliarity = 0.0;
+                fTrespassAnnoyance = 1.0;
+                return 0;
+            } else {
+                fRecognitionRadius = Float(iValue320);
+            }
+            if (AtKitchenGate)
+            {
+                fTrespassAnnoyance = 0.0;
+            } else {
+                fTrespassAnnoyance = 1.0;
+                fRecognitionRadius *= fScale;
+            }
+            return 0;
+        }
+        if (suit == "Postman_HMas")
+        {
+            if (bBossDead == 1)
+            {
+                fRecognitionRadius = 2000.0;
+                fSuitFamiliarity = 0.0;
+                fTrespassAnnoyance = 1.0;
+                return 0;
+            } else {
+                fRecognitionRadius = Float(iValueMinus500);
+            }
+            if (PostManAllowed)
+            {
+                fTrespassAnnoyance = 0.0;
+            } else {
+                fTrespassAnnoyance = 1.0;
+                fRecognitionRadius *= fScale;
+            }
+            return 0;
+        }
+        if (suit == "BodyguardMafia_01_HMas")
+        {
+            fTrespassAnnoyance = 0.0;
+            if (bBossDead == 1)
+            {
+                fRecognitionRadius = 1000.0;
+            } else {
+                fRecognitionRadius = Float(iValue600);
+            }
+            fRecognitionRadius *= fScale;
+            return 1;
+        }
+        fTrespassAnnoyance = 1.0;
+        return 0;
+    }
+
+    function StringPair TrespassWarning()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.16:
+            {
+                return StringPair("C1-1/Guards_warn/Guard1", "C1-1/Guards_warn/Guard1");
+            }
+            upto 0.33:
+            {
+                return StringPair("C1-1/Guards_warn/Guard14", "C1-1/Guards_warn/Guard14");
+            }
+            upto 0.4:
+            {
+                return StringPair("C1-1/Guards_warn/Guard16", "C1-1/Guards_warn/Guard16");
+            }
+            upto 0.66:
+            {
+                return StringPair("C1-1/Guards_warn/Guard4", "C1-1/Guards_warn/Guard4");
+            }
+            upto 0.84:
+            {
+                return StringPair("C1-1/Guards_warn/Guard5", "C1-1/Guards_warn/Guard5");
+            }
+            upto 1.0:
+            {
+                return StringPair("C1-1/Guards_warn/Guard6", "C1-1/Guards_warn/Guard6");
+            }
+        }
+    }
+
+    function StringPair ProximityWarning()
+    {
+        return TrespassWarning();
+    }
+
+    function LeaveGoal(int goal)
+    {
+        if (goal == 402)
+        {
+            iInitialFlag = 0;
+        }
+    }
+
+    function OnReachedOffice()
+    {
+    }
+
+    state Guard()
+    {
+        iWarnings = 0;
+        fScale = 1.0;
+        PlayAnimLoop(aGuardRelaxed);
+        ReturnToGuardPoint();
+        if ((Geom.GetDistanceToObject(GuardPoint) < 60.0))
+        {
+            TrackLinkObj.AllowDisable(1);
+        }
+        iAlertMode = 0;
+        holsterWeapon();
+        fGuardStart = Engine.getTime();
+        Sleep(5.0);
+        if ((tFuzzyOut.fAlert > 0.2))
+        {
+            AlertLookout();
+        } else {
+            RelaxedLookout();
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state HideInOffice()
+    {
+        fXenophobia = 1.0;
+        drawWeapon();
+        if (rOffice)
+        {
+            RunToRefLocationWait(rOffice);
+            OnReachedOffice();
+            PopGoal();
+        } else {
+            FinishGoal();
+        }
+        IsSentry = 1;
+        bSentry = 1;
+        fSentryRadius = 500.0;
+        GuardPoint = rOffice;
+        SwitchState(Guard);
+    }
+
+    state WalkToRefWaitTodo()
+    {
+        iInitialFlag = 1;
+        WalkToRefLocationWait(rGoalTarget);
+        FinishGoal();
+    }
+
+    state LookAtOpponent()
+    {
+        LookAt(rOpponent);
+        TurnToObject(rOpponent, 0);
+        Sleep(5.0);
+        ProcessGoal();
+    }
+
+    state Talk()
+    {
+        String sLine;
+        sLine = "C1-1/Guardssmalltalk/guardssmalltalk" # iLine;
+        SpeakLine(sLine, 80.0, 1.0);
+        switchDist (Engine.random())
+        {
+            upto 0.2:
+            {
+                PlayAnim(aTalking01);
+            }
+            upto 0.5:
+            {
+                PlayAnim(aTalking02);
+            }
+            upto 0.8:
+            {
+                PlayAnim(aTalking03);
+            }
+            upto 1.0:
+            {
+                PlayAnim(aTalking04);
+            }
+        }
+        WaitUntilTextHidden();
+        Dialog.RemoveText();
+        iLine++;
+        if (iLine <= 9)
+        {
+            TrackLinkObj.SendScriptCommand_i(rOpponent, "SaySomething", iLine);
+            Sleep(15.0);
+        }
+        ProcessGoal();
+    }
+
+    state LookAtMaid()
+    {
+        iInitialFlag = 1;
+        LookAt(rMaid);
+        rMaid = rNoTarget;
+        Sleep(5.0);
+        WalkToRefLocationWait(m_rDistractPoint);
+        Sleep(10.0);
+        LookAt(rNoTarget);
+        WalkToRefLocationWait(GuardPoint);
+        SwitchState(Guard);
+    }
+
+    state MafiaBossDead()
+    {
+        GUI.DisplayWarning("AllLevels/Info/FoundDeadDress/MafiaBoss");
+        Sleep(10.0);
+        GUI.DisplayWarning("C1-1/Info/SecutityTightened");
+        Terminate();
+    }
+
+    state FollowHitman()
+    {
+        float fFollowingHM;
+        OnTrackHitman();
+        Sleep((DistanceToHitman() * 0.0006));
+        fFollowingHM = Scene.GetSceneFloat("fFollowingHM");
+        if (eagerOr((fFollowingHM == fGuardTimeB), (fFollowingHM < Engine.getTime())))
+        {
+            fFollowingHM = (Engine.getTime() + 10.0);
+            Scene.SetSceneFloat("fFollowingHM", fFollowingHM);
+            fGuardTimeB = fFollowingHM;
+            LookAt(iRefHitman);
+            SwitchState(follow);
+        }
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TooClose:
+            {
+            }
+            Thread_ActingStrange:
+            {
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+
+        state follow()
+        {
+            float fTime;
+            OnTrackHitman();
+            while (1)
+            {
+                tGuardHitmanState = TrackLinkObj.GetHitmanFuzzyState();
+                Actor.setStopDistance(2.0);
+                WalkToRefLocation(iRefHitman);
+                if ((tFuzzyOut.fOutput1 < 0.5))
+                {
+                    SwitchState(losthim);
+                }
+                if ((DistanceToHitman() < 260.0))
+                {
+                    SwitchState(foundhim);
+                }
+                if ((tGuardHitmanState.fOutput1 > 0.1))
+                {
+                    fTime = Engine.getTime();
+                    if (eagerAnd((iWarnings == 0), (fTime > (fLastGateWarning + 10.0))))
+                    {
+                        fDialogDuration = Dialog.ShowText3D("C1-1/Guards_warn/Guard9", iRefThis, 100.0, 2.5);
+                        Fork(man2.TextRemover);
+                        fLastGateWarning = fTime;
+                    }
+                    if (iWarnings > 1)
+                    {
+                        iWarnings = 1;
+                        NewTarget(iRefHitman);
+                        SwitchState(Guard2.AttackTarget);
+                    }
+                    iWarnings++;
+                }
+                if (((Engine.getTime() - fGuardTimeB) > 12.0))
+                {
+                    FinishGoal();
+                }
+                if ((TrackLinkObj.GetDistanceToObject(GuardPoint) > 4000.0))
+                {
+                    FinishGoal();
+                }
+                if ((TrackLinkObj.GetDistanceToObject(iRefHitman) > 400.0))
+                {
+                    Sleep(1.5);
+                } else {
+                    Sleep(0.5);
+                }
+            }
+        }
+
+        state losthim()
+        {
+            int iAttempt;
+            OnLostHitman();
+            StopPath();
+            PlayAnimWait(aDefaultRelaxed);
+            iAttempt = 0;
+            while (iAttempt < 3)
+            {
+                PlayUnlockedAnimWait(aLookAround);
+                Sleep(0.8);
+                PlayUnlockedAnimWait(aScratchHead);
+                Sleep(1.2);
+                iAttempt++;
+            }
+            PlayAnimWait(aTurn180Slow);
+            PlayAnimWait(aDefaultRelaxed);
+            PlayAnimWait(aTurn180Slow);
+            PlayAnimWait(aDefaultRelaxed);
+            GoToGuardPoint();
+            FinishGoal();
+
+            HandleEvent(InEvent ev)
+            {
+                ObjectVisible:
+                {
+                    if (ev.rObject == iRefHitman)
+                    {
+                        tFuzzyOut.fOutput1 = 1.0;
+                        ProcessGoal();
+                        ParentHandler();
+                    }
+                }
+                Msg_Sound_FootStep:
+                {
+                    if (ev.rSource == iRefHitman)
+                    {
+                        tFuzzyOut.fOutput1 = 1.0;
+                        ProcessGoal();
+                    }
+                }
+                UnknownEvent:
+                {
+                    ParentHandler();
+                }
+            }
+        }
+
+        state foundhim()
+        {
+            OnTrackHitman();
+            OnFoundHitman();
+            LookAt(iRefHitman);
+            PlayAnimLoop(aDefaultRelaxed);
+            PlayUnlockedAnimWait(aGrumble);
+            LookAt(rNoTarget);
+            FinishGoal();
+
+            HandleEvent(InEvent ev)
+            {
+                Thread_TurnAround:
+                {
+                }
+                UnknownEvent:
+                {
+                    ParentHandler();
+                }
+            }
+        }
+    }
+
+    state Alert()
+    {
+        float fDistance;
+        Vector pos;
+        PopGoal();
+        iAlertMode = 2;
+        TrackLinkObj.Stop();
+        WaitForPathResult();
+        fDistance = Scene.getDistanceBetweenObjects(iRefHitman, rDeadBody);
+        if (eagerOr(!bHitmanVisible, eagerAnd(bHitmanVisible, (fDistance > 1000.0))))
+        {
+            TurnToObject(rDeadBody, 1);
+            PlayAnim(aDefaultRelaxed);
+            LookAt(rDeadBody);
+            TrackLinkObj.setStopDistance(1.0);
+            pos = Scene.GetObjectPos(rDeadBody);
+            pos.fy = pos.fy + 100.0;
+            RunToAbsLocationWait(pos.fx, pos.fy, pos.fz);
+            LookAt(rNoTarget);
+            PlayAnim(aSpotBodyKneel);
+            switchDist (Engine.random())
+            {
+                upto 0.5:
+                {
+                    PlayAnimWait(aLookDown);
+                }
+                upto 1.0:
+                {
+                    PlayAnimWait(aLookDown);
+                }
+            }
+            ExamineBody(rDeadBody);
+            OnHuntUpdate();
+        } else {
+            SwitchState(ApproachHitmanNearDeadBody);
+        }
+        ProcessGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                TrackLinkObj.AllowDisable(0);
+                if (ev.rObject == iRefHitman)
+                {
+                    fDistance = Scene.getDistanceBetweenObjects(iRefHitman, rDeadBody);
+                    if (fDistance < 1000.0)
+                    {
+                        Handler
+                        {
+                            SwitchState(ApproachHitmanNearDeadBody);
+                        }
+                        ParentHandler(HANDLED);
+                    }
+                }
+                ParentHandler();
+            }
+            Thread_TurnAround:
+            {
+                ParentHandler(HANDLED);
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state ApproachHitmanNearDeadBody()
+    {
+        float fDistance;
+        fDistance = Scene.getDistanceBetweenObjects(iRefHitman, rDeadBody);
+        TrackLinkObj.Stop();
+        WaitForPathResult();
+        ReportBody(rDeadBody);
+        PopGoal();
+        if (fDistance < 500.0)
+        {
+            NewTarget(iRefHitman);
+            SwitchState(Guard2.AttackTarget);
+        } else {
+            LookAt(iRefHitman);
+            TurnToObject(iRefHitman, 1);
+            PlayUnlockedAnimWait(aGrumble);
+            if (sTargetSuit == LevelControl.getSuitName(iRefHitman))
+            {
+                SwitchState(Guard2.AttackTarget);
+            }
+            if (TryClaimHitman())
+            {
+                SwitchState(Guard2.FriskSearchHitman);
+            } else {
+                fCheckTimeB = Engine.getTime();
+                if (eagerAnd(eagerAnd(!bBusy, InSentryRange(iRefHitman)), (fNextCheck < fCheckTimeB)))
+                {
+                    fNextCheck = (fCheckTimeB + 15.0);
+                    TryPushGoal(iValue250Alt, 510, rNoTarget);
+                }
+            }
+        }
+        ProcessGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ObjectVisible:
+        {
+            TrackLinkObj.AllowDisable(0);
+            if (eagerAnd(!bBossDead, LevelControl.isDeadBody(ev.rObject)))
+            {
+                if (Bool("MafiaBoss".contains(LevelControl.getSuitName(ev.rObject))))
+                {
+                    TrackLinkObj.IsBodyReported(ev.rObject);
+                    bBossDead = 1;
+                    Fork(MafiaBossDead);
+                    m_PanicArbiter.BroadcastMessage_i(iRefThis, "BossDead", 0);
+                }
+            }
+            if (ev.rObject == iRefHitman)
+            {
+                if (LevelControl.actsIllegal(iRefHitman))
+                {
+                    Handler
+                    {
+                        TrackLinkObj.Stop();
+                        if (Bool(!Mute))
+                        {
+                            TrackLinkObj.PlaySound(iActorSoundSet, "*Hey*");
+                        }
+                        NewTarget(iRefHitman);
+                        SwitchAbsDerivedState(AttackTarget);
+                        InheritedHandler(HANDLED);
+                    }
+                }
+                if (eagerAnd(ValidateAttack(ev.rObject), !LevelControl.isDeadBody(ev.rObject)))
+                {
+                    Handler
+                    {
+                        TrackLinkObj.Stop();
+                        if (Bool(!Mute))
+                        {
+                            TrackLinkObj.PlaySound(iActorSoundSet, "*Hey*");
+                        }
+                        NewTarget(iRefHitman);
+                        SwitchAbsDerivedState(AttackTarget);
+                        InheritedHandler(HANDLED);
+                    }
+                } else {
+                    if ((LevelControl.IsCharacterArmed(ev.rObject) && !LevelControl.isDeadBody(ev.rObject)))
+                    {
+                        if (IsArmedThreat(ev.rObject))
+                        {
+                            if (Bool(!TrackLinkObj.IsWeaponAllowed()))
+                            {
+                                fRecognitionRadius = Float(iValue600);
+                                Handler
+                                {
+                                    fCheck = Engine.getTime();
+                                    if (eagerAnd(eagerAnd(!bBusy, InSentryRange(iRefHitman)), (fNextCheck < fCheck)))
+                                    {
+                                        fNextCheck = (fCheck + 15.0);
+                                        TryPushGoal(iValue250Alt, 510, rNoTarget);
+                                    }
+                                }
+                                InheritedHandler(HANDLED);
+                            }
+                        }
+                    }
+                    if (AcceptSuit(LevelControl.getSuitName(iRefHitman)))
+                    {
+                        Handler
+                        {
+                            fCheck = Engine.getTime();
+                            if (eagerAnd(eagerAnd(!bBusy, InSentryRange(iRefHitman)), (fNextCheck < fCheck)))
+                            {
+                                fNextCheck = (fCheck + 15.0);
+                                TryPushGoal(iValue250Alt, 510, rNoTarget);
+                            }
+                        }
+                        InheritedHandler(HANDLED);
+                    }
+                }
+                if (eagerAnd((!bCheckHitman && LevelControl.IsCharacterArmed(iRefHitman)), !LevelControl.isDeadBody(ev.rObject)))
+                {
+                    bCheckHitman = 1;
+                }
+                InheritedHandler();
+            }
+            if (ev.rObject != iRefHitman)
+            {
+                if (eagerAnd(eagerAnd(eagerAnd(InSentryRange(ev.rObject), !bBusy), LevelControl.isDeadBody(ev.rObject)), (iAlertMode == 0)))
+                {
+                    if ((!IsRecordedBody(ev.rObject) || RecordChangedBody(ev.rObject)))
+                    {
+                        Handler
+                        {
+                            RecordDeadBody(ev.rObject);
+                            if (eagerAnd((fNextResponse < Engine.getTime()), (iAlertMode == 0)))
+                            {
+                                PushGoalNow(iValue200, 506, ev.rObject);
+                            } else {
+                                ReportBody(ev.rObject);
+                            }
+                            fNextResponse = (Engine.getTime() + fResponseDelay);
+                        }
+                    }
+                } else {
+                    if (eagerOr(bBusy, bSentry))
+                    {
+                        if ((!IsRecordedBody(ev.rObject) || RecordChangedBody(ev.rObject)))
+                        {
+                            RecordDeadBody(ev.rObject);
+                            ReportBody(ev.rObject);
+                            fNextResponse = (Engine.getTime() + fResponseDelay);
+                        }
+                    }
+                    InheritedHandler(HANDLED);
+                }
+            }
+        }
+        BossDead:
+        {
+            bBossDead = 1;
+        }
+        Msg_Sound_FootStep:
+        {
+            if (AtKitchenGate)
+            {
+                if (ev.fDistance < 3.5)
+                {
+                    InheritedHandler();
+                }
+            } else {
+                InheritedHandler();
+            }
+        }
+        Msg_Sound_Shot:
+        {
+            fLastAlert = Engine.getTime();
+            TrackLinkObj.AllowDisable(0);
+            fClose = 15.0;
+            fRange = 10.0;
+            fHearing = 40.0;
+            if (eagerAnd((iAlertMode != 1), (ev.fDistance < fHearing)))
+            {
+                Handler
+                {
+                    tLastSound = EventAs("SoundInfo");
+                    fNow = Engine.getTime();
+                    if (eagerAnd(bHitmanVisible, eagerOr((ev.rSource == iRefHitman), (Geom.GetDistanceToObject(iRefHitman) < (fClose * 100.0)))))
+                    {
+                        NewTarget(iRefHitman);
+                        SwitchAbsDerivedState(AttackTarget);
+                        InheritedHandler(HANDLED);
+                    } else {
+                        fQuery = fNow;
+                        if (eagerAnd(eagerAnd((ev.rSource != iRefHitman), (ev.rSource != iRefThis)), ((fQuery - fLastQuery) > 4.0)))
+                        {
+                            fLastQuery = fQuery;
+                            m_Arbiter.QueryAttackTarget(iRefThis);
+                        }
+                        if (((fNow - fLastShotTime) > 1.0))
+                        {
+                            fLastShotTime = fSoundTime;
+                            if (eagerAnd(eagerAnd(PositionInSentryRange(tLastSound.fx, tLastSound.fy, tLastSound.fz), !bBusy), m_Arbiter.ApproachCrimeScene(iRefThis, 0, tLastSound.fx, tLastSound.fy, tLastSound.fz)))
+                            {
+                                if ((tLastSound.fDistance > fRange))
+                                {
+                                    if (bHitmanVisible)
+                                    {
+                                        InvestigateCrimeScene();
+                                    } else {
+                                        TurnAround();
+                                    }
+                                } else {
+                                    NewTarget(iRefHitman);
+                                    SwitchAbsDerivedState(AttackTarget);
+                                    InheritedHandler(HANDLED);
+                                }
+                            } else {
+                                TurnAround();
+                            }
+                            InheritedHandler(HANDLED);
+                        }
+                    }
+                }
+            }
+            InheritedHandler();
+        }
+        MSG_LookAtMaid:
+        {
+            rMaid = ev.Maid;
+            SwitchState(LookAtMaid);
+        }
+        Greetings:
+        {
+            rOpponent = ev.Opponent;
+            TrackLinkObj.SendScriptCommand_i(rOpponent, "SaySomething", 1);
+            SwitchState(LookAtOpponent);
+        }
+        SaySomething:
+        {
+            iLine = ev.Line;
+            SwitchState(Talk);
+        }
+        MafiaAlarm:
+        {
+            if (ProtectPoint)
+            {
+                rOffice = ProtectPoint;
+            } else {
+                rOffice = ev.Point;
+            }
+            iValue250 = iValue450;
+            iValueMinus500 = iValue450;
+            HideInOfficeGoal();
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

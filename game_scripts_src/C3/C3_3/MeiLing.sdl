@@ -1,0 +1,363 @@
+InEvent RunToHelicopter {}
+InEvent RemoveActor {}
+InEvent HelicopterExploded {}
+
+Script MeiLing extends Concubine
+{
+    NativeImport
+    {
+        SceneRef rHelicopterPos;
+    }
+
+    int aPutRight, aTenseAlt, aScared, aTense, aSit, aGetUp, aListen;
+    Position tStart;
+    bool bGaveCard, bFollowing, bExploded, bDialog;
+    SceneRef rCard;
+    int iHayamotoDead;
+
+    constructor()
+    {
+        aPutRight = TrackLinkObj.getAnimHandle("UB_Put_Item_Right");
+        aTenseAlt = TrackLinkObj.getAnimHandle("Stand_Tense_Alt01");
+        aScared = TrackLinkObj.getAnimHandle("Stand_Scared");
+        aTense = TrackLinkObj.getAnimHandle("Stand_Tense");
+        aSit = TrackLinkObj.getAnimHandle("Sit_On_Chair_Left");
+        aGetUp = TrackLinkObj.getAnimHandle("Get_Up_Chair_Right");
+        aListen = TrackLinkObj.getAnimHandle("UB_Listening04");
+        bExploded = 0;
+        bDialog = 0;
+        fXenophobia = 0.0;
+        fTrespassAnnoyance = 0.0;
+        fSuitFamiliarity = 0.0;
+        bGaveCard = 0;
+        bFollowing = 0;
+        rCard = Item.GetRef(iRefThis, "KeyCardSpecial");
+        tStart.fX = 0.0;
+        tStart.fY = 0.0;
+        tStart.fZ = 0.0;
+        SetStartState(startup);
+    }
+
+    function GiveCard()
+    {
+        PlayAnimWait(aPutRight);
+        Item.TransferItem(iRefThis, iRefHitman, rCard);
+    }
+
+    function WaitGesture()
+    {
+        switchDist (Engine.random()) {
+            upto 0.2: {
+                PlayAnimWait(aTenseAlt);
+            }
+            upto 0.6: {
+                PlayAnimWait(aScared);
+            }
+            upto 1.0: {
+                PlayAnimWait(aTense);
+            }
+        }
+    }
+
+    function CheckHayamoto()
+    {
+        iHayamotoDead = Scene.GetSceneInt("HayamotoEliminated");
+        if (eagerAnd(bGaveCard, (iHayamotoDead == 1))) {
+            bFollowing = 1;
+            PushGoal(370, 12, rNoTarget);
+            ProcessGoal();
+        } else {
+            if (eagerAnd(!(bGaveCard), (iHayamotoDead == 1))) {
+                bFollowing = 1;
+                PushGoal(370, 12, rNoTarget);
+                ProcessGoal();
+            } else {
+                if (eagerAnd(!(bGaveCard), (iHayamotoDead != 1))) {
+                    Engine.print("Switchstate");
+                    SwitchState(PlayHitmanDialog);
+                }
+            }
+        }
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        fRecognitionRadius = Float(iValue600);
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTargetRef)
+    {
+        switch (iGoal) {
+            case 10: {
+                SwitchState(GetUpPillow);
+            }
+            case 11: {
+                SwitchState(SitDownPillow);
+            }
+            case 12: {
+                SwitchState(InitiateFollowHitman);
+            }
+            case 13: {
+                SwitchState(GiveCardToHitman);
+            }
+            case 14: {
+                SwitchState(PlayHitmanDialog);
+            }
+            case 15: {
+                SwitchState(MeiLingIdle);
+            }
+            default: {
+                HandleConcubineGoal(iGoal, rTargetRef);
+            }
+        }
+    }
+
+    state startup()
+    {
+        ClearGoals();
+        SwitchState(MeiLingIdle);
+    }
+
+    state Normal()
+    {
+        SwitchState(MeiLingIdle);
+    }
+
+    state MeiLingIdle()
+    {
+        float fDelay;
+        fDelay = Engine.random();
+        switchDist (fDelay) {
+            upto 0.5: {
+                PlayAnimWait(aYawn);
+                PlayAnimLoop(aStandRelaxedMan);
+                fDelay = ((Engine.random() * 10.0) + 5.0);
+                Sleep(fDelay);
+            }
+            upto 1.0: {
+                PlayAnimWait(aListen);
+                PlayAnimLoop(aRelaxedAlt);
+                fDelay = ((Engine.random() * 13.7) + 5.41);
+                Sleep(fDelay);
+            }
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                if (ev.rObject == iRefHitman) {}
+                ParentHandler(HANDLED);
+            }
+            CheckInsideEnter:
+            {
+                CheckHayamoto();
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state PlayHitmanDialog()
+    {
+        StateRef stAfter;
+        bSeated = 0;
+        stAfter = StateRef(GiveCardToHitman);
+        bDialog = 1;
+        BeginDialog("/C3-3/MeiLing/", "a", "b", stAfter);
+    }
+
+    state GiveCardToHitman()
+    {
+        LevelControl.AddSaveGame();
+        Gui.displayInfo("AllLevels/Info/BonusSave");
+        GiveCard();
+        PlayAnimWait(aBow);
+        bGaveCard = 1;
+        bDialog = 0;
+        FinishGoal();
+    }
+
+    state SitDownPillow()
+    {
+        if (!(bSeated)) {
+            bSeated = 1;
+            Actor.shootIntoGround(0);
+            PlayAnimWait(aSit);
+        }
+        FinishGoal();
+    }
+
+    state GetUpPillow()
+    {
+        if (bSeated) {
+            bSeated = 0;
+            PlayAnimWait(aGetUp);
+            Actor.shootIntoGround(1);
+        }
+        FinishGoal();
+    }
+
+    state InitiateFollowHitman()
+    {
+        PlayAnimWait(aBow);
+        bFollowing = 1;
+        Actor.setStopDistance(100.0);
+        SwitchState(FollowHitman);
+    }
+
+    state PathError()
+    {
+        WaitGesture();
+        SwitchState(FollowHitman);
+    }
+
+    state FollowHitman()
+    {
+        float fDistance;
+        bFollowing = 1;
+        Actor.setStopDistance(1.5);
+        while (1) {
+            Actor.setStopDistance(1.0);
+            fDistance = Geom.GetDistanceToObject(iRefHitman);
+            switchDist (fDistance) {
+                upto 400.0: {
+                    WalkToRefLocation(iRefHitman);
+                }
+                upto 1000.0: {
+                    RunToRefLocation(iRefHitman);
+                }
+            }
+            Sleep(2.0);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            PATHERROR:
+            {
+                SwitchState(Wait);
+                ParentHandler();
+            }
+            PATHREQUEST:
+            {
+                SwitchState(FollowHitman);
+            }
+            PATHFINISHED:
+            {
+                SwitchState(Wait);
+                ParentHandler();
+            }
+            ObjectVisible: {}
+            ObjectNotVisible: {}
+            Msg_Sound_Shot: {}
+            Msg_Sound_SilentShot: {}
+            Msg_Sound_Empty: {}
+            Msg_Sound_Pain: {}
+            Msg_Sound_Impact: {}
+            Msg_Sound_Die: {}
+            RunToHelicopter:
+            {
+                if (!(bExploded)) {
+                    SwitchState(RunToHelicopter);
+                }
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+
+        state Wait()
+        {
+            float fWaitDistance;
+            fWaitDistance = Geom.GetDistanceToObject(iRefHitman);
+            while ((fWaitDistance < 250.0)) {
+                Sleep(1.0);
+                fWaitDistance = Geom.GetDistanceToObject(iRefHitman);
+                WaitGesture();
+            }
+            SwitchState(FollowHitman);
+        }
+    }
+
+    state RunToHelicopter()
+    {
+        RunToRefLocationWait(rHelicopterPos);
+        PlayAnimLoop(aTense);
+        Sleep(1e+09);
+
+        HandleEvent(InEvent ev)
+        {
+            RemoveActor:
+            {
+                ClearGoals();
+                SwitchState(Destructor);
+            }
+            PATHERROR:
+            {
+                ParentHandler();
+            }
+            PATHREQUEST:
+            {
+                ParentHandler();
+            }
+            PATHFINISHED:
+            {
+                ParentHandler();
+            }
+            HelicopterExploded:
+            {
+                bExploded = 1;
+                SwitchState(FollowHitman);
+            }
+            UnknownEvent:
+            {
+                MessageHook("Eating unknown event");
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        RemoveActor:
+        {
+            if (!(bGaveCard)) {
+                ClearGoals();
+                SwitchState(Destructor);
+            }
+        }
+        ObjectVisible:
+        {
+            Handler {
+                if (eagerAnd(eagerAnd(!(bDialog), (ev.rObject == iRefHitman)), !(bFollowing))) {
+                    SwitchState(MeiLingIdle);
+                }
+            }
+            InheritedHandler(HANDLED);
+        }
+        HelicopterExploded:
+        {
+            bExploded = 1;
+        }
+        HelpRequest: {}
+        Msg_Sound_FootStep: {}
+        Msg_Sound_Shot: {}
+        Msg_Sound_SilentShot: {}
+        Msg_Sound_Empty: {}
+        Msg_Sound_Pain: {}
+        Msg_Sound_Impact: {}
+        Msg_Sound_Die: {}
+        Thread_TurnAround: {}
+        Thread_TooClose: {}
+        Thread_Protective: {}
+        Thread_Angry: {}
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

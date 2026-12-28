@@ -1,0 +1,110 @@
+InEvent HayamotoJRDies {}
+
+Script MafiaBoss extends Negotiator
+{
+    NativeImport
+    {
+        SceneRef Concubine;
+        SceneRef BodyGuard1;
+        SceneRef BodyGuard2;
+        SceneRef ExtraFrontDoorGuard1;
+        SceneRef ExtraFrontDoorGuard2;
+        SceneRef ExtraGardenDoorGuard1;
+        SceneRef ExtraGardenDoorGuard2;
+        SceneRef ExtraBodyGuardGuard1;
+        SceneRef ExtraBodyGuardGuard2;
+    }
+
+    int aEat, aServe;
+    bool bPoisoned, bCanAlert;
+
+    constructor()
+    {
+        aEat = TrackLinkObj.getAnimHandle("Sit_Eat_Sushi");
+        aServe = TrackLinkObj.getAnimHandle("C3-1_Serve_Sushi_FatMale");
+        bPoisoned = 0;
+        bCanAlert = 1;
+        m_iHitpoints = 40;
+        sRole = "boss";
+    }
+
+    function EatFish()
+    {
+        if (!(bFoodDialog)) {
+            PlayAnimWait(aServe);
+        }
+    }
+
+    function AlertGuards()
+    {
+        if (bCanAlert) {
+            bCanAlert = 0;
+            Fork(SendForGuards);
+        }
+    }
+
+    state SendForGuards()
+    {
+        MessageHook("Alerting guards");
+        TrackLinkObj.sendScriptCommand(Opponent, "MafiaAlarm");
+        Sleep(1.0);
+        TrackLinkObj.sendScriptCommand(BodyGuard1, "MafiaAlarm");
+        TrackLinkObj.sendScriptCommand(BodyGuard2, "MafiaAlarm");
+        Sleep(1.0);
+        TrackLinkObj.sendScriptCommand(ExtraFrontDoorGuard1, "MafiaAlarm");
+        TrackLinkObj.sendScriptCommand(ExtraFrontDoorGuard2, "MafiaAlarm");
+        Sleep(1.0);
+        TrackLinkObj.sendScriptCommand(ExtraBodyGuardGuard1, "MafiaAlarm");
+        TrackLinkObj.sendScriptCommand(ExtraBodyGuardGuard2, "MafiaAlarm");
+        Sleep(1.0);
+        TrackLinkObj.sendScriptCommand(ExtraGardenDoorGuard1, "MafiaAlarm");
+        TrackLinkObj.sendScriptCommand(ExtraGardenDoorGuard2, "MafiaAlarm");
+        Sleep(1.0);
+        TrackLinkObj.sendScriptCommand(Concubine, "MafiaAlarm");
+        Terminate();
+    }
+
+    state Guard()
+    {
+        bLookAtObject = 1;
+        PlayAnimLoop(aGuardRelaxed);
+        ReturnToGuardPoint();
+        if (bPoisoned) {
+            SwitchState(Alert);
+        }
+        AlertLookout();
+        ProcessGoal();
+    }
+
+    state TalkAboutPoison()
+    {
+        String sVoice;
+        int iVoiceLine;
+        PlayAnim(aPanic);
+        sVoice = "C3-1/Hayamoto_Eat_Fugu/2boss";
+        iVoiceLine = Dialog.OneLiner(sVoice, iRefThis, 100.0, 2.5);
+        WaitForSound(iVoiceLine);
+        Sleep(5.0);
+        sVoice = "C3-1/Hayamoto_Eat_Fugu/4boss";
+        iVoiceLine = Dialog.OneLiner(sVoice, iRefThis, 100.0, 2.5);
+        WaitForSound(iVoiceLine);
+        PushGoal(iValue200, 506, Opponent);
+        PushGoal(100, 1, rNoTarget);
+        ProcessGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HayamotoJRDies:
+        {
+            if (!(bUnderAttack)) {
+                bPoisoned = 1;
+                SwitchState(TalkAboutPoison);
+            }
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

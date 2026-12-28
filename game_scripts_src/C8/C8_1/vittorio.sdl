@@ -1,0 +1,184 @@
+InEvent SergeiFreaks {}
+InEvent AllDead {}
+
+Script vittorio extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef rKnockedOutPos;
+    }
+
+    int aSit, aWait, aKnocked;
+    SceneRef rChair;
+    bool bUnused45c, bAllDead, bUnused464;
+
+    constructor()
+    {
+        aSit = TrackLinkObj.getAnimHandle("Sit_On_Chair_Right");
+        aWait = TrackLinkObj.getAnimHandle("UB_Sit_On_chair_Bored");
+        aKnocked = TrackLinkObj.getAnimHandle("Vittorio_knocked_loop");
+        bUnused45c = 1;
+        bAllDead = 0;
+        bUnused464 = 0;
+        rChair = Actor.GetInitialRefPos();
+        TrackLinkObj.AutoaimRemoveAsTarget();
+        SetStartState(Init);
+    }
+
+    function ShowAfter(String line, float delay)
+    {
+        Sleep(delay);
+        Dialog.ShowText(line);
+        WaitUntilTextHidden();
+        Dialog.RemoveText();
+    }
+
+    state Init()
+    {
+        bool bDone;
+        bDone = 0;
+        WaitForCondition(bDone);
+        Scene.CopyObjectPosDir(iRefThis, rChair);
+        SwitchState(SitDown);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_End:
+            {
+                bDone = 1;
+            }
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    state SitDown()
+    {
+        PlayAnimWait(aSit);
+        SwitchState(WaitForAction);
+    }
+
+    state WaitForAction()
+    {
+        PlayAnimWait(aWait);
+        Scene.CopyObjectPosDir(iRefThis, rChair);
+    }
+
+    state WaitForSergeiFreaks()
+    {
+        Scene.CopyObjectPosDir(iRefThis, rChair);
+        PlayAnimWait(aWait);
+
+        HandleEvent(InEvent ev)
+        {
+            SergeiFreaks:
+            {
+                SwitchState(ShowDown);
+            }
+            LNKANIMEND:
+            {
+                ParentHandler();
+            }
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    state TalkToHitman()
+    {
+        String sLine;
+        Sleep(3.0);
+        switchDist (Engine.random())
+        {
+            upto 0.33:
+            {
+                sLine = "/C8-1/Vittorio/Confession_Booth/CutSeq/Ominious_Monologue/1";
+            }
+            upto 0.66:
+            {
+                sLine = "/C8-1/Vittorio/Confession_Booth/CutSeq/Ominious_Monologue/2";
+            }
+            upto 1.0:
+            {
+                sLine = "/C8-1/Vittorio/Confession_Booth/CutSeq/Ominious_Monologue/3";
+            }
+        }
+        PlayAnim(aTalking01);
+        Dialog.ShowText3D(sLine, iRefThis, 100.0, 4.0);
+        Fork(man2.TextRemover);
+        SwitchState(WaitForSergeiFreaks);
+
+        HandleEvent(InEvent ev)
+        {
+            CheckInsideEnter:
+            {
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state ShowDown()
+    {
+        Scene.CopyObjectPosDir(iRefThis, rKnockedOutPos);
+        PlayAnimWait(aKnocked);
+
+        HandleEvent(InEvent ev)
+        {
+            LNKANIMEND:
+            {
+                ParentHandler();
+            }
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        LNKANIMEND:
+        {
+            InheritedHandler();
+        }
+        AllDead:
+        {
+            bAllDead = 1;
+            SwitchState(TalkToHitman);
+        }
+        Thread_TurnAround:
+        {
+        }
+        HM2_ProjectileHit:
+        {
+        }
+        ObjectVisible:
+        {
+        }
+        Msg_Sound_FootStep:
+        {
+        }
+        Msg_Sound_Shot:
+        {
+        }
+        Msg_Sound_Pain:
+        {
+        }
+        Msg_Sound_Impact:
+        {
+        }
+        Msg_Sound_Empty:
+        {
+        }
+        Msg_Sound_SilentShot:
+        {
+        }
+        UnknownEvent:
+        {
+        }
+    }
+}

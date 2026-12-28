@@ -1,0 +1,373 @@
+InEvent ScriptCharacterKilled { SceneRef Victim; }
+InEvent CharacterUnconscious {}
+InEvent Msg_ButtonPressed { int Button; }
+InEvent LieutenantDead {}
+InEvent ElevatorPassedControlBox {}
+InEvent ImNotDead {}
+InEvent ImDead {}
+InEvent AlarmActivated { SceneRef Source; }
+InEvent elevatorAlarm {}
+InEvent BaseEntered {}
+
+Script LevelControl5_3 extends LevelControlBase
+{
+    NativeImport
+    {
+        ConditionList_If InsideGuardList;
+        ConditionList_If OutsideGuardList;
+        SceneRef rBox;
+        SceneRef rGeneratorSwitch;
+        SceneRef rLiftButton1;
+        SceneRef rDummyLiftButton1;
+        SceneRef rLiftPanel1;
+        SceneRef rDummyLiftPanel1;
+        SceneRef rLiftButton2;
+        SceneRef rDummyLiftButton2;
+        SceneRef rLiftPanel2;
+        SceneRef rDummyLiftPanel2;
+        List_If soundList;
+        List_If alarmList;
+        SceneRef NukeHouseDoor;
+        SceneRef ingameBriefCSList;
+        SceneRef rAmbient;
+        SceneRef AfghanMaleSkin;
+        SceneRef rElevatorAlarm;
+        SceneRef rElevatorGuardRelay;
+    }
+
+    GUI_if MissionGUI;
+    bool bLieutenantDead, bElevatorPassed, bGuardsClear, bBriefed, bPower;
+    float fPowerOffAt;
+    bool bRequestedPower;
+    int iInside, iOutside;
+    float fRestartDelay;
+    SceneRef rThis, rSender, rAlarmSource;
+    int i;
+    SceneRef rGuard;
+    float fDuration;
+
+    constructor()
+    {
+        bLieutenantDead = 0;
+        bElevatorPassed = 0;
+        bGuardsClear = 0;
+        bBriefed = 0;
+        bPower = 1;
+        bRequestedPower = 0;
+        fRestartDelay = 20.0;
+        rThis = Geom.GetSceneRef();
+        iInside = InsideGuardList.getCount();
+        iOutside = OutsideGuardList.getCount();
+        ChangeMode(iAmbientMode);
+        SetEntry(0, iCustomMode, iIraqAction, 0, 0, 1.0, 60.0, 2.0);
+        Geom.sendCommand_r(rThis, "SetSkin", AfghanMaleSkin);
+        SetupObjectives();
+        SetStartState(preIdle);
+    }
+
+    function SetupObjectives()
+    {
+        SetLocaleFolder("C5-3");
+        SetObjective(1, "C5-3/Laptop/1");
+        SetObjective(2, "C5-3/Laptop/2");
+        SetObjective(3, "C5-3/Laptop/3");
+    }
+
+    function StartAlarms()
+    {
+        soundList.SendCommandList("MSG_SOUNDSEGMENTSTART");
+        alarmList.SendCommandList("AlarmOn");
+    }
+
+    function NotifyGuards(String command, SceneRef sender)
+    {
+        i = 0;
+        if (command != "AlarmActivated")
+        {
+            while (i < iInside)
+            {
+                rGuard = InsideGuardList.getRefNr(i);
+                Geom.sendScriptCommand_r(rGuard, command, sender);
+                i++;
+            }
+        } else {
+            while (i < iInside)
+            {
+                rGuard = InsideGuardList.getRefNr(i);
+                Geom.sendScriptCommand_r(rGuard, command, sender);
+                i++;
+            }
+        }
+    }
+
+    function EnableLift()
+    {
+        Scene.hideObject(rDummyLiftButton1);
+        Scene.hideObject(rDummyLiftPanel1);
+        Scene.unhideObject(rLiftButton1);
+        Scene.unhideObject(rLiftPanel1);
+    }
+
+    function DisableLift()
+    {
+        Scene.unhideObject(rDummyLiftButton1);
+        Scene.unhideObject(rDummyLiftPanel1);
+        Scene.hideObject(rLiftButton1);
+        Scene.hideObject(rLiftPanel1);
+    }
+
+    function PlayLine(String text)
+    {
+        fDuration = Dialog.ShowText(text);
+        Sleep(fDuration);
+        WaitForDialog();
+    }
+
+    function ArrivalBriefing()
+    {
+        PlayLine("/C5-3/MissionBriefing/LaptopArrival1");
+        PlayLine("/C5-3/MissionBriefing/LaptopArrival2");
+        PlayLine("/C5-3/MissionBriefing/LaptopArrival3");
+        PlayLine("/C5-3/MissionBriefing/LaptopArrival4");
+    }
+
+    function Briefing()
+    {
+        PlayLine("/C5-3/MissionBriefing/IngameBriefing");
+    }
+
+    function RestoreAmbient()
+    {
+        UseEntryInterrupt(1);
+        ResetEntry();
+        bPlaying = 0;
+        iCurrentWave = 0;
+        bAllowFade = 1;
+        ChangeMode(iAmbientMode);
+    }
+
+    function ScheduleMusicRestart()
+    {
+        Fork(WaitForMusicStart);
+    }
+
+    state dialogState()
+    {
+        PlayLine("/C5-3/Chopper/Guards/1");
+        Terminate();
+    }
+
+    state preIdle()
+    {
+        Sleep(1.0);
+        EnableLift();
+        Geom.sendCommand(rLiftButton1, "PushButton");
+        Geom.sendScriptCommand_r(rElevatorAlarm, "LevelControlRegister", rThis);
+        SwitchState(idle);
+    }
+
+    state idle()
+    {
+        Sleep(5.0);
+        if (eagerAnd(eagerAnd(!bPower, ((Engine.getTime() - fPowerOffAt) > fRestartDelay)), !bRequestedPower))
+        {
+            Geom.sendScriptCommand(rGeneratorSwitch, "RequestTurnOn");
+            bRequestedPower = 1;
+        } else {
+            if (eagerAnd(!bPower, !bRequestedPower)) {}
+        }
+    }
+
+    state checkGuards()
+    {
+        SceneRef rCheck;
+        int j;
+        int k;
+        j = 0;
+        while (j < iInside)
+        {
+            rCheck = InsideGuardList.getRefNr(j);
+            if ((Geom.CheckPointInsideBox(rBox, rCheck) && !LevelControl.IsDeadBody(rCheck)))
+            {
+                MissionGUI.DisplayWarning("C5-3/Info/GuardsOnSurface");
+                SwitchState(idle);
+            }
+            j++;
+        }
+        k = 0;
+        while (k < iOutside)
+        {
+            rCheck = OutsideGuardList.getRefNr(k);
+            if ((Geom.CheckPointInsideBox(rBox, rCheck) && !LevelControl.IsDeadBody(rCheck)))
+            {
+                MissionGUI.DisplayWarning("C5-3/Info/GuardsOnSurface");
+                SwitchState(idle);
+            }
+            k++;
+        }
+        bGuardsClear = 1;
+        SwitchState(completed);
+    }
+
+    state checkMissionStatus()
+    {
+        if (eagerAnd(eagerAnd(!bBriefed, bElevatorPassed), bLieutenantDead))
+        {
+            Geom.sendCommand_r(ingameBriefCSList, "CutSequence_start", rThis);
+            bBriefed = 1;
+            WaitForEvent(CutSequence_End);
+            Sleep(6.0);
+        }
+        if (eagerAnd(bElevatorPassed, bLieutenantDead))
+        {
+            SwitchState(checkGuards);
+        } else {
+            MissionGUI.displayInfo("AllLevels/Info/ObjectiveNotComplete");
+            SwitchState(idle);
+        }
+    }
+
+    state completed()
+    {
+        CompleteObjective(3);
+        if (eagerAnd(eagerAnd(bLieutenantDead, bElevatorPassed), bGuardsClear))
+        {
+            LevelControl.MissionCompleted();
+            SwitchState(idle);
+        }
+        SwitchState(idle);
+    }
+
+    state alarm()
+    {
+        MissionGUI.DisplayWarning("C5-3/Info/Alarm");
+        MissionGUI.DisplayWarning("C5-3/Info/Reinforcements.");
+        NotifyGuards("AlarmActivated", rAlarmSource);
+        SwitchState(idle);
+    }
+
+    state WaitForMusicStart()
+    {
+        while (iMusicCheckCount < 48)
+        {
+            if (iMode != iAmbientMode)
+            {
+                iMusicCheckCount = 0;
+                Terminate();
+            }
+            iMusicCheckCount++;
+            Sleep(5.0);
+        }
+        iMusicCheckCount = 0;
+        if (eagerAnd(eagerAnd(eagerAnd((iMode == iAmbientMode), (iCurrentWave != iAmbient1)), (iCurrentWave != iAmbient2)), (iCurrentWave != iIraqAction)))
+        {
+            RefreshMode();
+        }
+        Terminate();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        AlarmActivated:
+        {
+            if (bPower)
+            {
+                rAlarmSource = ev.Source;
+                StartAlarms();
+                SwitchState(alarm);
+            }
+        }
+        Msg_ButtonPressed:
+        {
+            if (bPower)
+            {
+                ChangeMode(iPreActionMode);
+                LevelControl.SetAmbientLightMultiplier(rAmbient, 0.2);
+                bPower = 0;
+                bRequestedPower = 0;
+                fPowerOffAt = Engine.getTime();
+                NotifyGuards("LightsAreOut", rSender);
+                Geom.sendScriptCommand(rGeneratorSwitch, "Off");
+                soundList.SendCommandList("MSG_SOUNDSEGMENTSTOP");
+                alarmList.SendCommandList("AlarmOff");
+                DisableLift();
+            } else {
+                LevelControl.SetAmbientLightMultiplier(rAmbient, 1.0);
+                bPower = 1;
+                NotifyGuards("LightsAreOn", rSender);
+                Geom.sendScriptCommand(rGeneratorSwitch, "On");
+                EnableLift();
+            }
+        }
+        ElevatorPassedControlBox:
+        {
+            bElevatorPassed = !bElevatorPassed;
+            if (bElevatorPassed)
+            {
+            } else {
+            }
+        }
+        CheckInsideEnter:
+        {
+            bGuardsClear = 0;
+            Geom.sendCommand_r(NukeHouseDoor, "MSG_UNLOCKDOOR", rThis);
+            SwitchState(checkMissionStatus);
+        }
+        LieutenantDead:
+        {
+            CompleteObjective(2);
+            bLieutenantDead = 1;
+            bInterruptible = 1;
+            ChangeMode(iCustomMode);
+        }
+        BaseEntered:
+        {
+            CompleteObjective(1);
+        }
+        MSG_SOUNDNOTIFYSTOPPED:
+        {
+            if (eagerAnd((iMode != iActionMode), (ev.Sound == iAmbient1)))
+            {
+                RestoreAmbient();
+            } else {
+                if (eagerAnd((ev.Sound == iExploration), (iMode == iAmbientMode)))
+                {
+                    bAllowFade = 0;
+                    ResetEntry();
+                    bPlaying = 0;
+                    iCurrentWave = 0;
+                    ScheduleMusicRestart();
+                } else {
+                    if (eagerAnd((ev.Sound == iIraqAction), (iMode == iCustomMode)))
+                    {
+                        RestoreAmbient();
+                    } else {
+                        InheritedHandler();
+                    }
+                }
+            }
+        }
+        ScriptCharacterKilled:
+        {
+            if (eagerAnd(bLieutenantDead, bElevatorPassed))
+            {
+                SwitchState(checkGuards);
+            }
+        }
+        CharacterUnconscious:
+        {
+            if (eagerAnd(bLieutenantDead, bElevatorPassed))
+            {
+                SwitchState(checkGuards);
+            }
+        }
+        elevatorAlarm:
+        {
+            Geom.sendCommand(rElevatorGuardRelay, "elevatorAlarm");
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

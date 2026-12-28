@@ -1,0 +1,675 @@
+InEvent CheckInsideLeave { String Name; }
+InEvent Trigger_Crawl {}
+InEvent Trigger_DontFall {}
+InEvent Trigger_GoToConfession {}
+InEvent Trigger_KeyHole {}
+InEvent Trigger_Ladder {}
+InEvent Trigger_OpenDoor {}
+InEvent Trigger_The_Ruin {}
+InEvent Trigger_The_Shed {}
+InEvent Trigger_Vittorio_Dialog {}
+InEvent Trigger_Speak_Escape {}
+InEvent Trigger_Run {}
+InEvent Trigger_Map {}
+InEvent Trigger_DianaSpeak {}
+InEvent Trigger_PickLock {}
+InEvent Trigger_TheToolShed {}
+InEvent Trigger_GoToScareCrow {}
+InEvent Trigger_ScareCrow {}
+InEvent Trigger_Sneak {}
+InEvent Trigger_EndLevel {}
+
+Script TrainingController
+{
+    NativeImport
+    {
+        SceneRef LevelController;
+        SceneRef Vittorio;
+        SceneRef rExitIcon;
+        SceneRef rConfessionIcon1;
+        SceneRef rConfessionIcon2;
+    }
+
+    Geom_If Geom;
+    Scene_If Scene;
+    Engine_If Engine;
+    Dialog_If Dialog;
+    LevelControl_if LevelControl;
+    GUI_if GUI;
+    SceneRef rThis;
+    String sPrompt;
+    bool bCrawl, bDontFall, bConfession, bKeyHole, bLadder, bOpenDoor, bRuin, bShed;
+    bool bVittorio, bEscape, bCanExit, bReturnToShed;
+    bool bToolShed, bToolShedAlt, bGoToScareCrow, bScareCrow, bSneak, bClearText;
+    float fExitTime, fDuration;
+    SceneRef rHitman;
+    float fScareCrowTime;
+    bool bCheckRun, bRunLesson, bCheckMap;
+    bool bWaitLevel;
+    float fLine;
+    bool bWaitSubtitle;
+    String sMapped;
+    SceneRef rUI;
+    bool bLevelDialog, bTrainingDialog;
+    SceneRef rRuinUI, rExitUI;
+
+    constructor()
+    {
+        bCrawl = 0;
+        bDontFall = 0;
+        bConfession = 0;
+        bKeyHole = 0;
+        bLadder = 0;
+        bOpenDoor = 0;
+        bRuin = 0;
+        bShed = 0;
+        bVittorio = 0;
+        bEscape = 0;
+        bCanExit = 0;
+        bReturnToShed = 0;
+        bToolShed = 0;
+        bToolShedAlt = 0;
+        bGoToScareCrow = 0;
+        bScareCrow = 0;
+        bSneak = 0;
+        bClearText = 0;
+        fDuration = 0.0;
+        bCheckRun = 1;
+        bRunLesson = 0;
+        bCheckMap = 0;
+        rThis = Geom.getSceneRef();
+        rHitman = Scene.getSceneRef("HitmanGround");
+        SetStartState(idle);
+    }
+
+    function ScheduleRunLesson()
+    {
+        Fork(RunDialog);
+    }
+
+    function WaitForText()
+    {
+        while (Bool(Dialog.IsShowingText()))
+        {
+            Sleep(0.01);
+        }
+    }
+
+    function PlayLine(String text)
+    {
+        bWaitLevel = Scene.getSceneBool("LCDialogrunning");
+        while (bWaitLevel)
+        {
+            Sleep(0.5);
+            bWaitLevel = Scene.getSceneBool("LCDialogrunning");
+        }
+        fLine = Dialog.ShowText(text);
+        WaitForText();
+        if (fDuration > 0.0)
+        {
+            Sleep(fDuration);
+            fDuration = 0.0;
+        }
+        Dialog.RemoveText();
+    }
+
+    function WriteSubtitle(String text)
+    {
+        bWaitSubtitle = Scene.getSceneBool("LCDialogrunning");
+        while (bWaitSubtitle)
+        {
+            Sleep(0.5);
+            bWaitSubtitle = Scene.getSceneBool("LCDialogrunning");
+        }
+        sMapped = LevelControl.MapActionStrings(text);
+        rUI = Scene.getSceneRef("CUI");
+        Geom.SendCommand_s(rUI, "MSG_WRITESUBTITLE", sMapped);
+    }
+
+    function int DialogRunning()
+    {
+        bLevelDialog = Scene.getSceneBool("LCDialogrunning");
+        bTrainingDialog = Scene.getSceneBool("TCDialogrunning");
+        // The script reads both flags and tests the level flag twice.
+        if (bLevelDialog || bLevelDialog)
+        {
+            return 1;
+        }
+        return 0;
+    }
+
+    state gotoConfessionTimer()
+    {
+        while (!bVittorio)
+        {
+            Sleep(1.0);
+        }
+        Sleep(240.0);
+        Geom.sendCommand(rThis, "Trigger_GoToConfession");
+        Terminate();
+    }
+
+    state RunDialog()
+    {
+        float fAt;
+        fAt = (Engine.getTime() + 5.0);
+        while ((Engine.getTime() < fAt))
+        {
+            Sleep(1.0);
+        }
+        bRunLesson = 1;
+        Geom.sendScriptCommand(rThis, "Trigger_Run");
+        Terminate();
+    }
+
+    state runFinalTraining()
+    {
+        SceneRef rScreen;
+        float fDeadline;
+        bool bSneaking;
+        Scene.setSceneBool("TCDialogrunning", 1);
+        rScreen = Scene.getSceneRef("CUI");
+        sPrompt = "C0-1/Diana/Hitman/Training_Triggers/Sneak";
+        WriteSubtitle(sPrompt);
+        fDeadline = (Engine.getTime() + 20.0);
+        bSneaking = 0;
+        while (eagerAnd((Engine.getTime() < fDeadline), !bSneaking))
+        {
+            if ((LevelControl.isSneaking(rHitman) > 0.1))
+            {
+                bSneaking = 1;
+            }
+            Sleep(0.1);
+        }
+        Sleep(1.0);
+        Geom.SendCommand_s(rScreen, "MSG_WRITESUBTITLE", String());
+        Sleep(7.0);
+        sPrompt = "C0-1/Diana/Hitman/Training_Triggers/Lie_Down";
+        WriteSubtitle(sPrompt);
+        Sleep(7.0);
+        Geom.SendCommand_s(rScreen, "MSG_WRITESUBTITLE", String());
+        Sleep(7.0);
+        sPrompt = "C0-1/Diana/Hitman/Training_Triggers/Lean_Out";
+        WriteSubtitle(sPrompt);
+        Sleep(7.0);
+        Geom.SendCommand_s(rScreen, "MSG_WRITESUBTITLE", String());
+        Sleep(7.0);
+        sPrompt = "C0-1/Diana/Hitman/Training_Triggers/Side_Step";
+        WriteSubtitle(sPrompt);
+        Sleep(7.0);
+        Geom.SendCommand_s(rScreen, "MSG_WRITESUBTITLE", String());
+        Sleep(2.0);
+        sPrompt = "C0-1/Diana/Hitman/Training_Triggers/Quick_Keys";
+        WriteSubtitle(sPrompt);
+        Sleep(5.0);
+        Geom.SendCommand_s(rScreen, "MSG_WRITESUBTITLE", String());
+        Sleep(2.0);
+        sPrompt = "C0-1/Diana/Hitman/Training_Triggers/Start_Mission";
+        PlayLine(sPrompt);
+        Scene.setSceneBool("TCDialogrunning", 0);
+        SwitchState(idle);
+
+        HandleEvent(InEvent ev)
+        {
+            Trigger_Crawl:
+            {
+            }
+            Trigger_DontFall:
+            {
+            }
+            Trigger_GoToConfession:
+            {
+            }
+            Trigger_KeyHole:
+            {
+            }
+            Trigger_Ladder:
+            {
+            }
+            Trigger_OpenDoor:
+            {
+            }
+            Trigger_The_Ruin:
+            {
+            }
+            Trigger_The_Shed:
+            {
+            }
+            Trigger_Vittorio_Dialog:
+            {
+            }
+            Trigger_Speak_Escape:
+            {
+            }
+            Trigger_Run:
+            {
+            }
+            Trigger_DianaSpeak:
+            {
+            }
+            Trigger_PickLock:
+            {
+            }
+            Trigger_TheToolShed:
+            {
+            }
+            Trigger_GoToScareCrow:
+            {
+            }
+            Trigger_ScareCrow:
+            {
+            }
+            Trigger_Sneak:
+            {
+            }
+            CheckInsideLeave:
+            {
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state runDianaSpeak()
+    {
+        bool bAllowPickLock;
+        SceneRef rScreen;
+        bAllowPickLock = 0;
+        Scene.setSceneBool("TCDialogrunning", 1);
+        rScreen = Scene.getSceneRef("CUI");
+        sPrompt = "C0-1/Diana/Hitman/Return_to_shed/1";
+        fDuration = 2.0;
+        PlayLine(sPrompt);
+        bReturnToShed = 1;
+        Geom.SendCommand_i(rExitIcon, "ShowMapIcon", 1);
+        sPrompt = "C0-1/Diana/Hitman/Training_Triggers/Highly_Recommended";
+        fDuration = 2.0;
+        PlayLine(sPrompt);
+        sPrompt = "C0-1/Diana/Hitman/Training_Triggers/Laptop";
+        fDuration = 2.0;
+        PlayLine(sPrompt);
+        Sleep(3.0);
+        sPrompt = "C0-1/Diana/Hitman/Training_Triggers/Inventory";
+        WriteSubtitle(sPrompt);
+        Sleep(7.0);
+        Geom.SendCommand_s(rScreen, "MSG_WRITESUBTITLE", String());
+        Sleep(2.0);
+        sPrompt = "C0-1/Diana/Hitman/Training_Triggers/Use_Guns";
+        WriteSubtitle(sPrompt);
+        Sleep(7.0);
+        Geom.SendCommand_s(rScreen, "MSG_WRITESUBTITLE", String());
+        Sleep(12.0);
+        sPrompt = "C0-1/Diana/Hitman/Training_Triggers/GoTo_ToolShed";
+        fDuration = 4.0;
+        PlayLine(sPrompt);
+        bAllowPickLock = 1;
+        Sleep(5.0);
+        bReturnToShed = 1;
+        Scene.setSceneBool("TCDialogrunning", 0);
+        SwitchState(idle);
+
+        HandleEvent(InEvent ev)
+        {
+            Trigger_Crawl:
+            {
+            }
+            Trigger_DontFall:
+            {
+            }
+            Trigger_GoToConfession:
+            {
+            }
+            Trigger_KeyHole:
+            {
+            }
+            Trigger_Ladder:
+            {
+            }
+            Trigger_OpenDoor:
+            {
+            }
+            Trigger_The_Ruin:
+            {
+            }
+            Trigger_The_Shed:
+            {
+            }
+            Trigger_Vittorio_Dialog:
+            {
+            }
+            Trigger_Speak_Escape:
+            {
+            }
+            Trigger_Run:
+            {
+            }
+            Trigger_DianaSpeak:
+            {
+            }
+            Trigger_PickLock:
+            {
+                if (bAllowPickLock)
+                {
+                    ParentHandler();
+                }
+            }
+            Trigger_TheToolShed:
+            {
+            }
+            Trigger_GoToScareCrow:
+            {
+            }
+            Trigger_ScareCrow:
+            {
+            }
+            Trigger_Sneak:
+            {
+            }
+            CheckInsideLeave:
+            {
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state showText()
+    {
+        PlayLine(sPrompt);
+        Scene.setSceneBool("TCDialogrunning", 0);
+        Terminate();
+    }
+
+    state runText()
+    {
+        Scene.setSceneBool("TCDialogrunning", 1);
+        Fork(showText);
+        SwitchState(idle);
+    }
+
+    state showTextSpecial()
+    {
+        WriteSubtitle(sPrompt);
+        WaitForCondition(bClearText);
+        Scene.setSceneBool("TCDialogrunning", 0);
+        Terminate();
+    }
+
+    state showTextSpecial2()
+    {
+        float fDeadline;
+        bool bDone;
+        SceneRef rScreen;
+        WriteSubtitle(sPrompt);
+        if (fDuration > 0.0)
+        {
+            fDeadline = (Engine.getTime() + fDuration);
+            bDone = 0;
+            while (eagerAnd((Engine.getTime() < fDeadline), !bDone))
+            {
+                if (eagerAnd((LevelControl.isRunning(rHitman) > 0.1), bCheckRun))
+                {
+                    bDone = 1;
+                }
+                if (eagerAnd(bCheckMap, LevelControl.IsMapMode()))
+                {
+                    bDone = 1;
+                }
+                Sleep(0.1);
+            }
+            fDuration = 0.0;
+        }
+        Sleep(1.0);
+        rScreen = Scene.getSceneRef("CUI");
+        Geom.SendCommand_s(rScreen, "MSG_WRITESUBTITLE", String());
+        Scene.setSceneBool("TCDialogrunning", 0);
+        if (bCheckMap)
+        {
+            bCheckMap = 0;
+            bRunLesson = 0;
+        }
+        if (bCheckRun)
+        {
+            bCheckRun = 0;
+            Geom.sendCommand(rThis, "Trigger_Map");
+        }
+        Terminate();
+    }
+
+    state runTextSpecial()
+    {
+        if (!bRunLesson)
+        {
+            bClearText = 0;
+            Scene.setSceneBool("TCDialogrunning", 1);
+            Fork(showTextSpecial);
+        }
+        SwitchState(idle);
+    }
+
+    state runTextSpecial2()
+    {
+        Scene.setSceneBool("TCDialogrunning", 1);
+        Fork(showTextSpecial2);
+        SwitchState(idle);
+    }
+
+    state idle()
+    {
+        Sleep(100.0);
+    }
+
+    state gotoScareCrow()
+    {
+        sPrompt = "C0-1/Diana/Hitman/Training_Triggers/GoTo_ScareCrow";
+        bClearText = 0;
+        Scene.setSceneBool("TCDialogrunning", 1);
+        WriteSubtitle(sPrompt);
+        Sleep(6.0);
+        Scene.setSceneBool("TCDialogrunning", 0);
+        SwitchState(idle);
+
+        HandleEvent(InEvent ev)
+        {
+            Trigger_PickLock:
+            {
+            }
+            Trigger_TheToolShed:
+            {
+            }
+            CheckInsideLeave:
+            {
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Trigger_Crawl:
+        {
+            if (eagerAnd(!bCrawl, !DialogRunning()))
+            {
+                sPrompt = "C0-1/Diana/Hitman/Training_Triggers/Crawl";
+                SwitchState(runTextSpecial);
+            }
+        }
+        Trigger_DontFall:
+        {
+            if (eagerAnd(!bDontFall, !DialogRunning()))
+            {
+                sPrompt = "C0-1/Diana/Hitman/Training_Triggers/DontFall";
+                SwitchState(runTextSpecial);
+            }
+        }
+        Trigger_GoToConfession:
+        {
+            if (eagerAnd(!bConfession, !DialogRunning()))
+            {
+                bConfession = 1;
+                Geom.SendCommand_i(rConfessionIcon1, "ShowMapIcon", 1);
+                Geom.SendCommand_i(rConfessionIcon2, "ShowMapIcon", 1);
+                ScheduleRunLesson();
+            }
+        }
+        Trigger_KeyHole:
+        {
+            if (eagerAnd(!bKeyHole, !DialogRunning()))
+            {
+                sPrompt = "C0-1/Diana/Hitman/Training_Triggers/KeyHole";
+                SwitchState(runTextSpecial);
+            }
+        }
+        Trigger_Ladder:
+        {
+            if (eagerAnd(!bLadder, !DialogRunning()))
+            {
+                sPrompt = "C0-1/Diana/Hitman/Training_Triggers/ClimbLadder";
+                SwitchState(runTextSpecial);
+            }
+        }
+        Trigger_OpenDoor:
+        {
+            if (eagerAnd(!bOpenDoor, !DialogRunning()))
+            {
+                sPrompt = "C0-1/Diana/Hitman/Training_Triggers/OpenDoor";
+                SwitchState(runTextSpecial);
+            }
+        }
+        Trigger_The_Ruin:
+        {
+            if (eagerAnd(!bRuin, !DialogRunning()))
+            {
+                bClearText = 1;
+                rRuinUI = Scene.getSceneRef("CUI");
+                Geom.SendCommand_s(rRuinUI, "MSG_WRITESUBTITLE", String());
+                Dialog.RemoveText();
+                bRuin = 1;
+                GUI.displayHint("C0-1/Diana/Hitman/Training_Triggers/The_Ruin");
+            }
+        }
+        Trigger_The_Shed:
+        {
+            if (eagerAnd(!bShed, !DialogRunning()))
+            {
+                sPrompt = "C0-1/Diana/Hitman/Training_Triggers/The Garden Shed";
+                SwitchState(runTextSpecial);
+            }
+        }
+        Trigger_Vittorio_Dialog:
+        {
+            if (!bVittorio)
+            {
+                bVittorio = 1;
+            }
+        }
+        Trigger_Speak_Escape:
+        {
+            if (eagerAnd(!bEscape, !DialogRunning()))
+            {
+                bEscape = 1;
+                sPrompt = "C0-1/Diana/Hitman/Training_Triggers/Speak_Escape";
+                SwitchState(runTextSpecial);
+            }
+        }
+        Trigger_Run:
+        {
+            sPrompt = "C0-1/Diana/Hitman/Training_Triggers/Run";
+            fDuration = 20.0;
+            SwitchState(runTextSpecial2);
+        }
+        Trigger_Map:
+        {
+            sPrompt = "C0-1/Diana/Hitman/Training_Triggers/Map";
+            fDuration = 20.0;
+            bCheckMap = 1;
+            SwitchState(runTextSpecial2);
+        }
+        Trigger_DianaSpeak:
+        {
+            bCanExit = 1;
+            fExitTime = (Engine.getTime() + 30.0);
+            SwitchState(runDianaSpeak);
+        }
+        Trigger_PickLock:
+        {
+            if (eagerAnd(bReturnToShed, !DialogRunning()))
+            {
+                bCanExit = 1;
+                sPrompt = "C0-1/Diana/Hitman/Training_Triggers/PickLock";
+                SwitchState(runTextSpecial);
+            }
+        }
+        Trigger_TheToolShed:
+        {
+            if (eagerAnd(bReturnToShed, !DialogRunning()))
+            {
+                fScareCrowTime = (Engine.getTime() + 1.0);
+                bCanExit = 1;
+                bToolShedAlt = 1;
+                bToolShed = 1;
+                sPrompt = "C0-1/Diana/Hitman/Training_Triggers/The_Tool_Shed";
+                SwitchState(runTextSpecial);
+            }
+        }
+        Trigger_GoToScareCrow:
+        {
+            if (eagerAnd(eagerAnd(bReturnToShed, !DialogRunning()), (Engine.getTime() > fScareCrowTime)))
+            {
+                bCanExit = 1;
+                Dialog.RemoveText();
+                bClearText = 1;
+                bGoToScareCrow = 1;
+                SwitchState(gotoScareCrow);
+            }
+        }
+        Trigger_ScareCrow:
+        {
+            if (eagerAnd(bReturnToShed, !DialogRunning()))
+            {
+                bCanExit = 1;
+                bScareCrow = 1;
+                sPrompt = "C0-1/Diana/Hitman/Training_Triggers/Scare Crow";
+                SwitchState(runTextSpecial);
+            }
+        }
+        Trigger_Sneak:
+        {
+            if (eagerAnd(bReturnToShed, !DialogRunning()))
+            {
+                bCanExit = 1;
+                Dialog.RemoveText();
+                bClearText = 1;
+                bSneak = 1;
+                SwitchState(runFinalTraining);
+            }
+        }
+        Trigger_EndLevel:
+        {
+            if (eagerAnd(bCanExit, bReturnToShed))
+            {
+                Geom.sendCommand(LevelController, "TriggerLevelEnd");
+            }
+        }
+        CheckInsideLeave:
+        {
+            if (!bRunLesson)
+            {
+                Dialog.RemoveText();
+                rExitUI = Scene.getSceneRef("CUI");
+                Geom.SendCommand_i(rExitUI, "MSG_WRITESUBTITLE", 0);
+                bClearText = 1;
+            }
+        }
+        UnknownEvent:
+        {
+        }
+    }
+}

@@ -1,0 +1,82 @@
+InEvent CreakyFloorEnter
+{
+    SceneRef rSource;
+}
+
+Script NinjaPatrol1stFloor extends NinjaGuard
+{
+    int aTurnAround;
+    int aPatrol;
+    int aLookUp;
+    SceneRef rCreak;
+
+    constructor()
+    {
+        aTurnAround = TrackLinkObj.getAnimHandle("Patrol_Relaxed_Long_Turn180");
+        aPatrol = TrackLinkObj.getAnimHandle("Patrol_Relaxed");
+        aLookUp = TrackLinkObj.getAnimHandle("Ub_LookUp");
+        SetStartState(Startup);
+    }
+
+    function DispatchGoal(int iGoal, SceneRef iTarget)
+    {
+        switch (iGoal)
+        {
+            case 10: { SwitchState(PatrolFloor); }
+            default: { StartNinjaGoal(iGoal, iTarget); }
+        }
+    }
+
+    state Startup()
+    {
+        PushGoalNow(150, 10, rNoTarget);
+    }
+
+    state PatrolFloor()
+    {
+        WalkToRefLocationWait(GuardPoint);
+        SwitchState(Patrol);
+
+        HandleEvent(InEvent ev)
+        {
+            CreakyFloorEnter:
+            {
+                rCreak = ev.rSource;
+                SwitchState(LookAround);
+            }
+
+            Thread_TurnAround: { MessageHook("Eating Thread_TurnAround"); }
+            UnknownEvent: { ParentHandler(); }
+        }
+
+        state Patrol()
+        {
+            PlayAnimWait(aPatrol);
+            PlayAnimWait(aPatrol);
+            PlayAnimWait(aPatrol);
+            PlayAnimWait(aTurnAround);
+
+            PlayAnimWait(aPatrol);
+            PlayAnimWait(aPatrol);
+            PlayAnimWait(aPatrol);
+            PlayAnimWait(aPatrol);
+            PlayAnimWait(aTurnAround);
+
+            PlayAnimWait(aPatrol);
+            Scene.CopyObjectPosDir(iRefThis, GuardPoint);
+        }
+
+        state LookAround()
+        {
+            TurnToObject(rCreak, 0);
+            PlayAnimLoop(aStandTenseArmed);
+            PlayAnimWait(aLookDown);
+            PlayAnimWait(aLookUp);
+            PlaySoundFromSet("*Hmm*", 0);
+            PlayAnimWait(aLookAround);
+            PlayAnimWait(aScratchHead);
+            PlayAnimWait(aShrugShoulders);
+            SwitchState(PatrolFloor);
+        }
+    }
+}

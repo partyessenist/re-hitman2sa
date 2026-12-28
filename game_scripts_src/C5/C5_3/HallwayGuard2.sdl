@@ -1,0 +1,53 @@
+Script HallwayGuard2 extends HallwayGuard
+{
+    NativeImport
+    {
+        SceneRef rLDoor;
+    }
+
+    int iDoorState;
+
+    constructor()
+    {
+        SetStartState(guard);
+    }
+
+    function int ShouldCheckDoor(SceneRef rDoor)
+    {
+        iDoorState = LevelControl.GetDoorState(rDoor);
+        EnableWhistling();
+        EnableHumming();
+        if (eagerOr(iDoorState == 0, iDoorState == 4))
+            return 1;
+
+        return 0;
+    }
+
+    state guard()
+    {
+        WalkToRefLocationWait(rNextPoint);
+        if (eagerOr(iPoint == 1, iPoint == 3) && ShouldCheckDoor(rLDoor))
+            SwitchState(CheckOnLieutenant);
+
+        iPoint++;
+        if (iPoint >= iPointCount - 1)
+            iPoint = 0;
+
+        rNextPoint = patrolPointList.getRefNr(iPoint);
+        TurnAndPause();
+    }
+
+    state CheckOnLieutenant()
+    {
+        rNextPoint = patrolPointList.getRefNr(4);
+        WalkToRefLocationWait(rNextPoint);
+        TurnAndPause();
+
+        iPoint++;
+        if (iPoint == 4)
+            iPoint = 0;
+
+        rNextPoint = patrolPointList.getRefNr(iPoint);
+        SwitchState(guard);
+    }
+}

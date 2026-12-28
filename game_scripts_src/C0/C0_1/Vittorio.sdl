@@ -1,0 +1,412 @@
+InEvent confessionDone {}
+InEvent GoToChurch {}
+
+Script Vittorio extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef Garden;
+        SceneRef Stairs;
+        SceneRef CourtYard;
+        SceneRef insideChurch;
+        SceneRef rOutSide;
+        SceneRef rLevelControl;
+        SceneRef rTrainingController;
+        List_If KnockDoorSoundList;
+    }
+
+    bool bFirstSight, bChurchRequested, bWalking;
+    int iLeg;
+    bool bConfessionDone;
+    SceneRef rDoor;
+    float fRoll;
+    Position pos;
+    String sDoorName;
+
+    constructor()
+    {
+        bFirstSight = 1;
+        bChurchRequested = 0;
+        bWalking = 0;
+        iLeg = 1;
+        bConfessionDone = 0;
+        SetStartState(KnockOnDoor);
+        TrackLinkObj.AutoAimRemoveAsTarget();
+        PlayAnimLoop(aStandRelaxedMan);
+    }
+
+    function OnPathRequest()
+    {
+        if (bWalking)
+        {
+            switch (iLeg)
+            {
+                case 1:
+                {
+                    WalkToRefLocation(Stairs);
+                    iLeg = 2;
+                }
+                case 2:
+                {
+                    WalkToRefLocation(CourtYard);
+                    iLeg = 3;
+                }
+                case 3:
+                {
+                    WalkToRefLocation(insideChurch);
+                    iLeg = 4;
+                }
+                case 4:
+                {
+                    bWalking = 0;
+                    SwitchState(WaitInConfessionBox);
+                }
+            }
+        }
+    }
+
+    function OnDeathCleanup()
+    {
+        LevelControl.MissionFailed();
+    }
+
+    function OnRunToSafeLocation()
+    {
+    }
+
+    function ApplyDamage(int damage)
+    {
+        m_iHitpoints = (m_iHitpoints - damage);
+        if (m_iHitpoints <= 0)
+        {
+            if (tLastHit.iType == 2)
+            {
+                fRoll = 0.0;
+                if (fRoll < 1.0)
+                {
+                    BeforeUnconscious();
+                    m_iHitpoints = (m_iHitpoints + damage);
+                    fUnconsciousTime = 0.1;
+                    iKnockouts = (iKnockouts + 1);
+                    SwitchAbsDerivedState(Unconscious);
+                    return;
+                }
+            }
+        } else {
+            PlayAnim(TrackLinkObj.getAnimHandle(tLastHit.sAnimation));
+            PlaySoundFromSet("*Pain*", 3);
+        }
+        OnWake();
+    }
+
+    function OnWake()
+    {
+        if (bWalking)
+        {
+            switch (iLeg)
+            {
+                case 1:
+                {
+                    WalkToRefLocation(Stairs);
+                }
+                case 2:
+                {
+                    WalkToRefLocation(CourtYard);
+                }
+                case 3:
+                {
+                    WalkToRefLocation(insideChurch);
+                }
+            }
+            SwitchState(continueToChurch);
+        } else {
+            SwitchState(leaveChurch);
+        }
+    }
+
+    function float DistanceSquared(float x, float y, float z)
+    {
+        pos = Scene.GetObjectPos(iRefHitman);
+        return (((x - pos.fx) * (x - pos.fx) + (y - pos.fy) * (y - pos.fy) + (z - pos.fz) * (z - pos.fz)) / 10000.0);
+    }
+
+    state firstVittorioDialog()
+    {
+        SwitchState(walkToConfessionBox);
+    }
+
+    state walkToConfessionBox()
+    {
+        Geom.sendScriptCommand(rLevelControl, "vittorioDone");
+        Geom.sendScriptCommand(rTrainingController, "Trigger_Speak_Escape");
+        bWalking = 1;
+        WalkToRefLocation(Garden);
+        SwitchState(Idle);
+    }
+
+    state continueToChurch()
+    {
+        Sleep(2.0);
+        SwitchState(Idle);
+    }
+
+    state WaitInConfessionBox()
+    {
+        float fNextHint;
+        Geom.SendCommand_r(rDoor, "DoorForceClose", iRefThis);
+        PlayAnimLoop(aStandRelaxedMan);
+        fNextHint = (Engine.getTime() + 60.0);
+        while (1)
+        {
+            if ((Geom.GetDistanceToObject(insideChurch) > 10.0))
+            {
+                Scene.CopyObjectPosDir(iRefThis, insideChurch);
+            }
+            Sleep(1.0);
+            if ((fNextHint < Engine.getTime()))
+            {
+                GUI.displayHint("C0-1/Diana/Hitman/Training_Triggers/Time_For_Confession");
+                fNextHint = (Engine.getTime() + 60.0);
+            }
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            HM2_ProjectileHit:
+            {
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state leaveChurch()
+    {
+        RunToRefLocation(rOutSide);
+        Sleep(2.0);
+        Actor.Stop();
+        WaitForCondition(iPathResult);
+        Scene.CopyObjectPosDir(iRefThis, rOutSide);
+        Geom.sendScriptCommand(rLevelControl, "VittorioAbduction2");
+        SwitchState(Idle2);
+    }
+
+    state KnockOnDoor()
+    {
+        Position start;
+        start = Scene.GetObjectPos(iRefHitman);
+        Sleep(1.0);
+        KnockDoorSoundList.SendCommandList("MSG_SOUNDSEGMENTSTART");
+        while (!bWalking)
+        {
+            Sleep(10.0);
+            if (DistanceSquared(start.fx, start.fy, start.fz) < 2.0)
+            {
+                KnockDoorSoundList.SendCommandList("MSG_SOUNDSEGMENTSTART");
+            }
+        }
+        SwitchState(Idle);
+    }
+
+    state Idle()
+    {
+        while (bWalking)
+        {
+            Sleep(1.0);
+        }
+        while (1)
+        {
+            PlayAnimWait(aStandRelaxedMan);
+        }
+    }
+
+    state Idle2()
+    {
+        while (1) { Sleep(1000.0); }
+
+        HandleEvent(InEvent ev)
+        {
+            LNKANIMEND:
+            {
+                ParentHandler();
+            }
+            CutSequence_End:
+            {
+                PlayAnim(aStandRelaxedMan);
+            }
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    state Unconscious()
+    {
+        float fInterval;
+        int iDelay;
+        float fChance;
+        bool bOnBack;
+        OnUnconscious();
+        Actor.Stop();
+        if (tLastHit.iType == 2)
+        {
+            TrackLinkObj.lockUbAnim(0);
+            PlayAnimWait(aHitHeadFrontBig);
+        }
+        TrackLinkObj.ActivateRagdoll();
+        TrackLinkObj.EnableDrag();
+        TrackLinkObj.EnablePickupClothes();
+        TrackLinkObj.lockUbAnim(1);
+        bHitmanVisible = 0;
+        fInterval = 1.0;
+        iDelay = 0;
+        if (fUnconsciousTime > 0.2)
+        {
+            fInterval = 2.0;
+        }
+        while (fUnconsciousTime > 0.0)
+        {
+            fUnconsciousTime = (fUnconsciousTime - 0.01);
+            Sleep(fInterval);
+            fChance = Engine.random();
+            iDelay--;
+            if (eagerAnd((fChance > 0.7), (iDelay < 0)))
+            {
+                iDelay = 10;
+                PlaySoundFromSet("*unconscious*", 0);
+            }
+        }
+        fUnconsciousTime = 0.0;
+        TrackLinkObj.DisablePickupClothes();
+        TrackLinkObj.DisableDrag();
+        Sleep(4.0);
+        TrackLinkObj.DeactivateRagdoll();
+        TrackLinkObj.ShootIntoGroundForced();
+        bOnBack = (TrackLinkObj.isOnBack() == 1);
+        if (bOnBack)
+        {
+            PlayAnimWait(aRiseFromBack);
+        } else {
+            PlayAnimWait(aRiseFromStomach);
+        }
+        OnWake();
+        SwitchAbsDerivedState(Neutral2.normal);
+
+        HandleEvent(InEvent ev)
+        {
+            LNKANIMEND:
+            {
+                ParentHandler();
+            }
+            HM2_ProjectileHit:
+            {
+            }
+            Msg_InstantDeath:
+            {
+                ParentHandler();
+            }
+            ObjectVisible:
+            {
+            }
+            ObjectNotVisible:
+            {
+            }
+            Msg_Sound_Shot:
+            {
+            }
+            Msg_Sound_Empty:
+            {
+            }
+            Msg_Sound_Pain:
+            {
+            }
+            Msg_Sound_FootStep:
+            {
+            }
+            Msg_Sound_Impact:
+            {
+            }
+            Msg_Sound_Die:
+            {
+            }
+            Msg_Sound_Strangulated:
+            {
+            }
+            Msg_Sound_SilentShot:
+            {
+            }
+            Msg_StartAnimation:
+            {
+            }
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        PATHOPENDOOR:
+        {
+            sDoorName = Scene.NameForObject(ev.Door);
+            rDoor = ev.Door;
+        }
+        GoToChurch:
+        {
+            if (!bChurchRequested)
+            {
+                bWalking = 1;
+                bChurchRequested = 1;
+                SwitchState(walkToConfessionBox);
+            }
+        }
+        confessionDone:
+        {
+            bConfessionDone = 1;
+            SwitchState(leaveChurch);
+        }
+        Thread_TurnAround:
+        {
+        }
+        HM2_ProjectileHit:
+        {
+        }
+        ObjectVisible:
+        {
+            if (bFirstSight)
+            {
+                bFirstSight = 0;
+                SwitchState(Idle);
+            }
+        }
+        Msg_Sound_FootStep:
+        {
+        }
+        Msg_Sound_Shot:
+        {
+        }
+        Msg_Sound_Pain:
+        {
+        }
+        Msg_Sound_Impact:
+        {
+        }
+        Msg_Sound_Empty:
+        {
+        }
+        CutSequence_End:
+        {
+            bWalking = 1;
+            SwitchState(walkToConfessionBox);
+        }
+        Msg_Sound_SilentShot:
+        {
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

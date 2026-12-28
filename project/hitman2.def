@@ -1,0 +1,680 @@
+NAME hitman2.exe
+EXPORTS
+    ??0ConstrainedParticleSystem@@QAE@ABV0@@Z
+    ??0ConstrainedParticleSystem@@QAE@HH@Z
+    ??0ConstrainedParticleSystem@@QAE@HH_N@Z
+    ??0ConstrainedParticleSystem@@QAE@XZ
+    ??0ParticleSystem@@QAE@ABV0@@Z
+    ??0ParticleSystem@@QAE@XZ
+    ??0ZEngineDataBase@@QAE@ABV0@@Z
+    ??0ZEngineDataBase@@QAE@PBD@Z
+    ??0ZLoadGame@@QAE@ABV0@@Z
+    ??0ZLoadGame@@QAE@PADI@Z
+    ??0ZSaveGame@@QAE@ABV0@@Z
+    ??0ZSaveGame@@QAE@PADI@Z
+    ??1ConstrainedParticleSystem@@UAE@XZ
+    ??1ParticleSystem@@UAE@XZ
+    ??1ZEngineDataBase@@QAE@XZ
+    ??1ZLoadGame@@UAE@XZ
+    ??1ZSaveGame@@UAE@XZ
+    ??4ConstrainedParticleSystem@@QAEAAV0@ABV0@@Z
+    ??4ParticleSystem@@QAEAAV0@ABV0@@Z
+    ??4ZEngineDataBase@@QAEAAV0@ABV0@@Z
+    ??4ZLoadGame@@QAEAAV0@ABV0@@Z
+    ??4ZSaveGame@@QAEAAV0@ABV0@@Z
+    ??5ZLoadGame@@QAEAAV0@AAF@Z
+    ??5ZLoadGame@@QAEAAV0@AAG@Z
+    ??5ZLoadGame@@QAEAAV0@AAH@Z
+    ??5ZLoadGame@@QAEAAV0@AAI@Z
+    ??5ZLoadGame@@QAEAAV0@AAM@Z
+    ??5ZLoadGame@@QAEAAV0@AAN@Z
+    ??5ZLoadGame@@QAEAAV0@AAPAVZGEOM@@@Z
+    ??5ZLoadGame@@QAEAAV0@AAPAVZGROUP@@@Z
+    ??5ZLoadGame@@QAEAAV0@AAPAVZSTDOBJ@@@Z
+    ??5ZLoadGame@@QAEAAV0@AAVLINKREFTAB@@@Z
+    ??5ZLoadGame@@QAEAAV0@AAVLINKSORTREFTAB@@@Z
+    ??5ZLoadGame@@QAEAAV0@AAVLINKSORTTIMEPRIOREFTAB@@@Z
+    ??5ZLoadGame@@QAEAAV0@AAVREFTAB@@@Z
+    ??5ZLoadGame@@QAEAAV0@AAVTIMETYPE@@@Z
+    ??5ZLoadGame@@QAEAAV0@AAY02M@Z
+    ??5ZLoadGame@@QAEAAV0@AAY08M@Z
+    ??5ZLoadGame@@QAEAAV0@AA_J@Z
+    ??5ZLoadGame@@QAEAAV0@AA_N@Z
+    ??5ZLoadGame@@QAEAAV0@PAD@Z
+    ??5ZLoadGame@@QAEAAV0@PAPAD@Z
+    ??6ZSaveGame@@QAEAAV0@AAVLINKREFTAB@@@Z
+    ??6ZSaveGame@@QAEAAV0@AAVLINKSORTREFTAB@@@Z
+    ??6ZSaveGame@@QAEAAV0@AAVLINKSORTTIMEPRIOREFTAB@@@Z
+    ??6ZSaveGame@@QAEAAV0@AAVREFTAB@@@Z
+    ??6ZSaveGame@@QAEAAV0@AAY02M@Z
+    ??6ZSaveGame@@QAEAAV0@AAY08M@Z
+    ??6ZSaveGame@@QAEAAV0@F@Z
+    ??6ZSaveGame@@QAEAAV0@G@Z
+    ??6ZSaveGame@@QAEAAV0@H@Z
+    ??6ZSaveGame@@QAEAAV0@I@Z
+    ??6ZSaveGame@@QAEAAV0@M@Z
+    ??6ZSaveGame@@QAEAAV0@N@Z
+    ??6ZSaveGame@@QAEAAV0@PAVZGEOM@@@Z
+    ??6ZSaveGame@@QAEAAV0@PBD@Z
+    ??6ZSaveGame@@QAEAAV0@VTIMETYPE@@@Z
+    ??6ZSaveGame@@QAEAAV0@_J@Z
+    ??6ZSaveGame@@QAEAAV0@_N@Z
+    ??_7ConstrainedParticleSystem@@6B@ DATA
+    ??_7ParticleSystem@@6B@ DATA
+    ??_7ZLoadGame@@6B@ DATA
+    ??_7ZSaveGame@@6B@ DATA
+    ?Add@ZSaveGame@@UAEXI@Z
+    ?Add@ZSaveGame@@UAEXPBXI@Z
+    ?AddDebugCommands@ZEngineDataBase@@QAEXXZ
+    ?AddDlc@ZEngineDataBase@@QAEXPBD@Z
+    ?AddEventToUpdateLists@ZEngineDataBase@@QAEXPAVZEventBase@@I@Z
+    ?AddGeomResource@ZEngineDataBase@@QAEGPBDI@Z
+    ?AddNoSizeCheck@ZSaveGame@@IAEXPBXI@Z
+    ?AddRefTabRaw@ZSaveGame@@UAEXPAVLINKREFTAB@@@Z
+    ?AddRefTabRaw@ZSaveGame@@UAEXPAVLINKSORTREFTAB@@@Z
+    ?AddRefTabRaw@ZSaveGame@@UAEXPAVLINKSORTTIMEPRIOREFTAB@@@Z
+    ?AddRefTabRaw@ZSaveGame@@UAEXPAVREFTAB@@@Z
+    ?AddSafePointer@ZSaveGame@@UAEXPAX@Z
+    ?AddSaveInfo@ZSaveGame@@UAEXPAVZCLASSINFO@@I@Z
+    ?Alloc@ZSaveGame@@QAEPADI@Z
+    ?AllocGeomCallEvent@ZEngineDataBase@@QAEPAVZEventBase@@PAVZGEOM@@@Z
+    ?AllocRootGroup@ZEngineDataBase@@QAEPAVZROOM@@XZ
+    ?AllocRout@ZEngineDataBase@@QAEPAVZBaseConRout@@PBDPAVZGEOM@@PAVZROUTCLASSINFO@@@Z
+    ?AllocSequence@ZEngineDataBase@@QAEXPAVCHUNKFILE@@@Z
+    ?BlowBomb@ConstrainedParticleSystem@@QAEXPBMM@Z
+    ?BlowDirBomb@ConstrainedParticleSystem@@QAEXPBMM0@Z
+    ?CGfxHandlerHitman2_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?CHM2ButtonCustom_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?CHM2Button_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?CHM2MapRasterScaler_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?CHM2Slider_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?CMapIconDraw_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?CalcAllMinMax@ZEngineDataBase@@QAEXPAVREFTAB@@@Z
+    ?CalcAllMinMax@ZEngineDataBase@@QAEXXZ
+    ?CalcCacheFileName@ZEngineDataBase@@IAE?AVMYSTR@@PBD@Z
+    ?CallBack@ZEngineDataBase@@QAE_NHHH@Z
+    ?CheckAndInitRefs@ZEngineDataBase@@QAEXXZ
+    ?CheckAndMakeStaticContainer@ZEngineDataBase@@IAEXXZ
+    ?CheckAndRemoveRefs@ZEngineDataBase@@QAEXXZ
+    ?CheckBaseGeomPtr@ZEngineDataBase@@QAE_NPAX@Z
+    ?CheckCollision3@ConstrainedParticleSystem@@AAE_NXZ
+    ?CheckGRefActive@ZEngineDataBase@@QAE_NI@Z
+    ?CheckInAnimBuffer@ZEngineDataBase@@QAE_NPBX@Z
+    ?CheckInPackBuffer@ZEngineDataBase@@QAE_NPBX@Z
+    ?CheckMark@ZLoadGame@@UAE_NI@Z
+    ?CleanUp@ConstrainedParticleSystem@@QAEXXZ
+    ?ClearSaveLoadFlags@ZEngineDataBase@@QAEXXZ
+    ?CloseDown@ZEngineDataBase@@QAEXXZ
+    ?CloseSimpleMalloc@ZEngineDataBase@@QAEXXZ
+    ?CollideLineBetweenParticles3@ConstrainedParticleSystem@@AAEXXZ
+    ?ComputeDistances@ConstrainedParticleSystem@@QAEXXZ
+    ?ConnectGates@ZEngineDataBase@@QAEXXZ
+    ?ControlSceneChange@ZEngineDataBase@@QAEXXZ
+    ?CopyFrom@ConstrainedParticleSystem@@QAEXPAV1@@Z
+    ?CorrectEditorDestGroup@ZEngineDataBase@@IAEPAVZGROUP@@PAUSCompiledGeom@@PAV2@@Z
+    ?CountNrGeoms@ZEngineDataBase@@QAEXAAI0PAUSGeomTypeCount@@I@Z
+    ?CreateBoundTrees@ZEngineDataBase@@QAEXXZ
+    ?CreateConsoleCommand@ConstrainedParticleSystem@@SIXXZ
+    ?CreateDefaultCam@ZEngineDataBase@@IAEPAVZCAMERA@@PAV2@@Z
+    ?CreateGeomClassInfoData@ZEngineDataBase@@QAEXXZ
+    ?CreateGeoms@ZEngineDataBase@@QAEXPAVREFTAB@@PAV?$ZStackArray@$0DOI@USMakeGeomDynamic@@@@PBD20@Z
+    ?CreateRoomTrees@ZEngineDataBase@@QAEXXZ
+    ?CreateSoundGraph@ZEngineDataBase@@QAEXXZ
+    ?DecreaseBloodAmount@@3P6IMPAVZSTDOBJ@@M@ZA DATA
+    ?DeleteAllGeoms@ZEngineDataBase@@QAEXXZ
+    ?DeleteBoundTrees@ZEngineDataBase@@QAEXXZ
+    ?DeleteCheck@ZEngineDataBase@@QAEXPAX@Z
+    ?DeleteConsoleCommand@ConstrainedParticleSystem@@SIXXZ
+    ?DeleteEvent@ZEngineDataBase@@QAEXPAVZGEOM@@PAVZEventBase@@@Z
+    ?DeleteEventClass@ZEngineDataBase@@QAEXPAVZEventBase@@@Z
+    ?DeleteSaveGame@ZEngineDataBase@@QAE_NI@Z
+    ?DeleteSceneChunk@ZEngineDataBase@@QAEXPAVCHUNKFILE@@@Z
+    ?DisableResources@ZEngineDataBase@@QAEXXZ
+    ?DumpUsedResources@ZEngineDataBase@@IAEXXZ
+    ?EnableResources@ZEngineDataBase@@QAEXXZ
+    ?EndAllocSequencePercent@ZEngineDataBase@@QAEXPAVCHUNKFILE@@@Z
+    ?EventCreationLocked@ZEngineDataBase@@QAE_NXZ
+    ?FindFaces@ConstrainedParticleSystem@@QAEXXZ
+    ?FindWaterBox@ConstrainedParticleSystem@@AAEXXZ
+    ?ForceBufferNr@ZLoadGame@@IAEXI@Z
+    ?ForceBufferNr@ZSaveGame@@IAEXI@Z
+    ?ForceExtraGeom@ZEngineDataBase@@QAE_NXZ
+    ?FrameUpdate@ZEngineDataBase@@QAEXXZ
+    ?Free@ZSaveGame@@QAEXPAX@Z
+    ?FreeAll@ZLoadGame@@QAEXXZ
+    ?FreeAll@ZSaveGame@@QAEXXZ
+    ?FreeDlcFiles@ZEngineDataBase@@QAEXXZ
+    ?FreeLightTable@ZEngineDataBase@@QAEXXZ
+    ?FreeMsgValues@ZEngineDataBase@@IAEXXZ
+    ?FreeRoutsLists@ZEngineDataBase@@IAEXXZ
+    ?FreeSceneMemory@ZEngineDataBase@@IAEXXZ
+    ?GeomPtrToRef@ZEngineDataBase@@QAEIPAVZBaseGeom@@@Z
+    ?GeomPtrToRef@ZEngineDataBase@@QAEIPAVZGEOM@@@Z
+    ?GeomRefToBasePtr@ZEngineDataBase@@QAEPAVZBaseGeom@@I@Z
+    ?GeomRefToPtr@ZEngineDataBase@@QAEPAVZGEOM@@I@Z
+    ?Get@ZLoadGame@@UAEXPAI@Z
+    ?Get@ZLoadGame@@UAEXPAXI@Z
+    ?GetAnimBuffer@ZEngineDataBase@@QAEPADXZ
+    ?GetAnimsData@ZEngineDataBase@@IAEXPAXI@Z
+    ?GetAnimsSize@ZEngineDataBase@@IAEIXZ
+    ?GetClassInfo@ZEngineDataBase@@QAEPAVZCLASSINFO@@PBDH@Z
+    ?GetClassInfo@ZEngineDataBase@@QAEPAVZGEOMCLASSINFO@@I@Z
+    ?GetCurOffset@ZLoadGame@@UAEIXZ
+    ?GetCurOffset@ZSaveGame@@UAEIXZ
+    ?GetDLCFiles@ZEngineDataBase@@QAEXPAVCHUNKFILE@@@Z
+    ?GetDefaultDLCFiles@ZEngineDataBase@@QAEXPAVSTRREFTAB@@@Z
+    ?GetDistance@ConstrainedParticleSystem@@AAEMHH@Z
+    ?GetEngineGeomControl@ZEngineDataBase@@QAEPAVZEngineGeomControl@@XZ
+    ?GetGeomFilesData@ZEngineDataBase@@IAEXPAXI@Z
+    ?GetGeomFilesSize@ZEngineDataBase@@IAEIXZ
+    ?GetGeomsData@ZEngineDataBase@@IAEXPAXI@Z
+    ?GetGeomsSize@ZEngineDataBase@@IAEIXZ
+    ?GetGlobalCom@ZEngineDataBase@@QAEPAVCGlobalCom@@XZ
+    ?GetListUser@ZEngineDataBase@@QAEPAVCListUser@@XZ
+    ?GetMaterialDesc@ZEngineDataBase@@QAEPAVZMaterialDesc@@I@Z
+    ?GetMaterialDescTab@ZEngineDataBase@@QAEPAVREFTAB@@XZ
+    ?GetNextAnimId@ZEngineDataBase@@QAEIXZ
+    ?GetNumParticles@ConstrainedParticleSystem@@QAEHXZ
+    ?GetNumTris@ConstrainedParticleSystem@@QAEHXZ
+    ?GetOnlyEventUpdate@ZEngineDataBase@@QAEPAVZEventBase@@XZ
+    ?GetPackTime@ZEngineDataBase@@QAE_NXZ
+    ?GetParticlePos2@ConstrainedParticleSystem@@QAEXHPAM@Z
+    ?GetParticlePos@ConstrainedParticleSystem@@QAEXHPAM@Z
+    ?GetParticlePtr@ConstrainedParticleSystem@@QAEPAVParticle@@XZ
+    ?GetParticleValues@ConstrainedParticleSystem@@QAEXHPAM0AAM0@Z
+    ?GetParticleValues@ConstrainedParticleSystem@@QAEXHPAM0AAM@Z
+    ?GetPrimsData@ZEngineDataBase@@IAEXPAXI@Z
+    ?GetPrimsSize@ZEngineDataBase@@IAEIXZ
+    ?GetPtrAndSkip@ZLoadGame@@UAEXPAPAXI@Z
+    ?GetRefTabRaw@ZLoadGame@@UAEXPAVLINKREFTAB@@@Z
+    ?GetRefTabRaw@ZLoadGame@@UAEXPAVLINKSORTREFTAB@@@Z
+    ?GetRefTabRaw@ZLoadGame@@UAEXPAVLINKSORTTIMEPRIOREFTAB@@@Z
+    ?GetRefTabRaw@ZLoadGame@@UAEXPAVREFTAB@@@Z
+    ?GetRoomColiTreeData@ZEngineDataBase@@IAEXPAXI@Z
+    ?GetRoomColiTreeSize@ZEngineDataBase@@IAEIXZ
+    ?GetRoomInsideTreeData@ZEngineDataBase@@IAEXPAXI@Z
+    ?GetRoomInsideTreeSize@ZEngineDataBase@@IAEIXZ
+    ?GetSafePointer@ZLoadGame@@UAEPAXXZ
+    ?GetSceneCom@ZEngineDataBase@@QAEPAVCCom@@XZ
+    ?GetSceneDepth@ZEngineDataBase@@QBEHXZ
+    ?GetSceneName@ZEngineDataBase@@QAEPBDXZ
+    ?GetSoundData@ZEngineDataBase@@IAEXPAXI@Z
+    ?GetSoundDataSize@ZEngineDataBase@@IAEIXZ
+    ?GetSoundGraphData@ZEngineDataBase@@IAEXPAXI@Z
+    ?GetSoundGraphSize@ZEngineDataBase@@IAEIXZ
+    ?GetStaticBuffer@ZEngineDataBase@@QAEPADXZ
+    ?GetStaticData@ZEngineDataBase@@IAEXPAXI@Z
+    ?GetStaticSize@ZEngineDataBase@@IAEIXZ
+    ?GetTextureData@ZEngineDataBase@@IAEXPAXI@Z
+    ?GetTextureSize@ZEngineDataBase@@IAEIXZ
+    ?GetTreesData@ZEngineDataBase@@IAEXPAXI@Z
+    ?GetTreesSize@ZEngineDataBase@@IAEIXZ
+    ?GetTrisPtr@ConstrainedParticleSystem@@QAEPAHXZ
+    ?GetWaveData@ZEngineDataBase@@IAEXPAXI@Z
+    ?GetWaveDataSize@ZEngineDataBase@@IAEIXZ
+    ?GetWaveHeaderData@ZEngineDataBase@@IAEXPAXI@Z
+    ?GetWaveHeaderDataSize@ZEngineDataBase@@IAEIXZ
+    ?GetZDefines@ZEngineDataBase@@QAEXPBDPBX@Z
+    ?GetZMsgName@ZEngineDataBase@@QAEPBDG@Z
+    ?GlobalEngineVersion@@3HA DATA
+    ?HandleLoadGameFailure@ZEngineDataBase@@QAEXXZ
+    ?Init@ConstrainedParticleSystem@@UAEXXZ
+    ?InitAllocSequencePercent@ZEngineDataBase@@QAEXPAVCHUNKFILE@@_N@Z
+    ?InitConstraint@ConstrainedParticleSystem@@QAEXHHH@Z
+    ?InitOkX@ConstrainedParticleSystem@@UAEXXZ
+    ?InitParticle@ConstrainedParticleSystem@@QAEXHPAM0M@Z
+    ?InitSpecialConstraint@ConstrainedParticleSystem@@QAEXHHH@Z
+    ?InitSpecialConstraintLower@ConstrainedParticleSystem@@QAEXHHH@Z
+    ?InitializeGeoms@ZEngineDataBase@@QAEXPAVREFTAB@@@Z
+    ?InitializeSimpleMalloc@ZEngineDataBase@@QAEXXZ
+    ?IntersectTriangleAndSphere@ConstrainedParticleSystem@@AAE_NPAM00000000AAMM_N@Z
+    ?IsDerivedFrom@ZEngineDataBase@@QAE_NII@Z
+    ?IsLoading@ZEngineDataBase@@QAE_NXZ
+    ?IsPaused@ZEngineDataBase@@QAE_NXZ
+    ?IsPureWorldFile@ZEngineDataBase@@QAE_NXZ
+    ?Load@ConstrainedParticleSystem@@QAE_NPAVZLoadGame@@@Z
+    ?Load@ZLoadGame@@UAEXII@Z
+    ?LoadBoundTrees@ZEngineDataBase@@QAEXXZ
+    ?LoadComVals@ZEngineDataBase@@QAEXPAVZLoadGame@@@Z
+    ?LoadGame1@ZEngineDataBase@@QAEXXZ
+    ?LoadGame2@ZEngineDataBase@@QAEXXZ
+    ?LoadGame@ZEngineDataBase@@QAE_NI@Z
+    ?LoadMsgs@ZEngineDataBase@@QAEXPAVZLoadGame@@@Z
+    ?LoadPositions@ConstrainedParticleSystem@@QAE_NPAVZLoadGame@@@Z
+    ?LoadRoomTrees@ZEngineDataBase@@QAEXXZ
+    ?LoadSoundGraph@ZEngineDataBase@@QAEXXZ
+    ?LoadZShotActivateList@@YIXAAVZLoadGame@@@Z
+    ?LockEventCreation@ZEngineDataBase@@QAEXXZ
+    ?LockMinMax@ZEngineDataBase@@QAEXXZ
+    ?MainLoop@ZEngineDataBase@@QAEX_N@Z
+    ?MakeAutoAssignGeomsAutoAssign@ZEngineDataBase@@QAEXPAV?$ZStackArray@$0DOI@USMakeGeomDynamic@@@@@Z
+    ?MakeDynamicGeomsDynamic@ZEngineDataBase@@QAEXPAV?$ZStackArray@$0DOI@USMakeGeomDynamic@@@@@Z
+    ?MarkNonRunTime@ZEngineDataBase@@QAEXXZ
+    ?MarkRunTime@ZEngineDataBase@@QAEXXZ
+    ?MinMaxLocked@ZEngineDataBase@@QAE_NXZ
+    ?Move@ConstrainedParticleSystem@@QAEMM@Z
+    ?MoveQBody2@ConstrainedParticleSystem@@QAEXM@Z
+    ?NewEventClass@ZEngineDataBase@@QAEXPAVZEventBase@@@Z
+    ?PauseScene@ZEngineDataBase@@QAEX_N@Z
+    ?PopAllScenes@ZEngineDataBase@@QAEXXZ
+    ?PopScene@ZEngineDataBase@@QAEXXZ
+    ?PopValues@ZEngineDataBase@@IAEXPAUNewScene@@@Z
+    ?PrintSaveInfo@ZSaveGame@@QAEXXZ
+    ?ProjectConstraints2@ConstrainedParticleSystem@@QAEXXZ
+    ?ProjectSphereOutFromPlane@ConstrainedParticleSystem@@AAEXPAMPBM000M@Z
+    ?PushScene@ZEngineDataBase@@QAEPAUNewScene@@PBD@Z
+    ?PushValues@ZEngineDataBase@@IAEXPAUNewScene@@@Z
+    ?RegisterZDefine@ZEngineDataBase@@QAEXPBDPADH@Z
+    ?RegisterZMsg@ZEngineDataBase@@QAEGPBDIPADH@Z
+    ?RemapCreatedDataBlock@ZEngineDataBase@@QAEXPAVDBLK@@PBII1@Z
+    ?RemoveDebugCommands@ZEngineDataBase@@QAEXXZ
+    ?RemoveEventFromUpdateLists@ZEngineDataBase@@QAEXPAVZEventBase@@I@Z
+    ?ResourcesDisabled@ZEngineDataBase@@QAE_NXZ
+    ?RunTime@ZEngineDataBase@@QAE_NXZ
+    ?SPtrToRef@ZEngineDataBase@@QAEIPAVZSoundObject@@@Z
+    ?SRefToPtr@ZEngineDataBase@@QAEPAVZSoundObject@@I@Z
+    ?Save@ConstrainedParticleSystem@@QAE_NPAVZSaveGame@@@Z
+    ?Save@ZSaveGame@@UAE_NII@Z
+    ?SaveComVals@ZEngineDataBase@@QAEXPAVZSaveGame@@@Z
+    ?SaveGame@ZEngineDataBase@@QAE_NI@Z
+    ?SaveMsgs@ZEngineDataBase@@QAEXPAVZSaveGame@@@Z
+    ?SavePositions@ConstrainedParticleSystem@@QAE_NPAVZSaveGame@@@Z
+    ?SaveZShotActivateList@@YIXAAVZSaveGame@@@Z
+    ?SceneChangeUpdate@ZEngineDataBase@@QBE_NXZ
+    ?ScratchedDisk@ZEngineDataBase@@SIXXZ
+    ?SendPushPopCommand@ZEngineDataBase@@IAEX_N@Z
+    ?SetAllocSequencePercent@ZEngineDataBase@@QAEMW4ALLOCSEQUENCESTATUS@@PBDM@Z
+    ?SetBufferNr@ZLoadGame@@UAEXI@Z
+    ?SetBufferNr@ZSaveGame@@UAEXI@Z
+    ?SetBufferRange@ZLoadGame@@UAEXII@Z
+    ?SetBufferRange@ZSaveGame@@UAEXII@Z
+    ?SetCurOffset@ZLoadGame@@UAEXI@Z
+    ?SetCurOffset@ZSaveGame@@UAEXI@Z
+    ?SetMark@ZSaveGame@@UAEXI@Z
+    ?SetNumConstraints@ConstrainedParticleSystem@@QAEXH@Z
+    ?SetNumParticles@ConstrainedParticleSystem@@QAEXH_N@Z
+    ?SetNumSpecConstraints@ConstrainedParticleSystem@@QAEXH@Z
+    ?SetNumTensionConstraints@ConstrainedParticleSystem@@QAEXH@Z
+    ?SetNumTris@ConstrainedParticleSystem@@QAEXH@Z
+    ?SetOnlyEventUpdate@ZEngineDataBase@@QAEXPAVZEventBase@@@Z
+    ?SetPackTime@ZEngineDataBase@@QAEX_N@Z
+    ?SetParticleMass@ConstrainedParticleSystem@@QAEXHM@Z
+    ?SetParticleOldPos@ConstrainedParticleSystem@@QAEXHPAM@Z
+    ?SetParticlePos2@ConstrainedParticleSystem@@QAEXHPAM@Z
+    ?SetParticlePos@ConstrainedParticleSystem@@QAEXHPAM@Z
+    ?SetParticleValues@ConstrainedParticleSystem@@QAEXHPAM0@Z
+    ?SetParticleValues@ConstrainedParticleSystem@@QAEXHPAM0M00@Z
+    ?SetParticleValues@ConstrainedParticleSystem@@QAEXHPAM0M0@Z
+    ?SetParticleValues@ConstrainedParticleSystem@@QAEXHPAM0M@Z
+    ?SetParticleVel@ConstrainedParticleSystem@@QAEXHPAM@Z
+    ?SetSaveObject@ZEngineDataBase@@QAEXPAVZSaveClass@@@Z
+    ?SetTriInfo@ConstrainedParticleSystem@@QAEXHPAH@Z
+    ?SetTrisPtr@ConstrainedParticleSystem@@QAEXPAH@Z
+    ?StartUp@ZEngineDataBase@@QAEXXZ
+    ?TimerUpdate@ZEngineDataBase@@QAEXXZ
+    ?TranslateAllPosAndOld@ConstrainedParticleSystem@@QAEXPAM@Z
+    ?TranslateParticlePosAndOld@ConstrainedParticleSystem@@QAEXHPAM@Z
+    ?UnlockEventCreation@ZEngineDataBase@@QAEXXZ
+    ?UnlockMinMax@ZEngineDataBase@@QAEXXZ
+    ?UpdateListUserInfoEditor@ZEngineDataBase@@QAEXPAVREFTAB@@@Z
+    ?Z2DOBJ_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZActionArbiter_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZActor_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZAllocMany_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZBOUND_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZBOXGATEGROUP_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZBOXSTDOBJ_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZBUTTON_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZBloodSplatters_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZBloodSpray_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZBloodStains_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZBoid_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZBoxPrimitive_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZBoxPrimitive_DisableFrmUpdBox_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LaserAlarm32b_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl01_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl02_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl11_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl21_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl22_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl23_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl24_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl31_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl32_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl32a_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl32b_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl33_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl41_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl42_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl43_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl51_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl52_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl53_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl61_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl62_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl63_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl71_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBoxPrimitive_LevelControl81_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZBreath_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZBulletMarks_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZCAMERA_BaseCamera_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZCAMERA_BlankScreenCamera_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZCAMERA_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZCAMERA_HM2Camera1stp_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZCAMERA_HM2LookAroundCamera_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZCAMERA_HM2StickCamera_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZCAMERA_MainCameraControl_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZCAMERA_MouseConCam_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZCAMERA_NewDialogCamera_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZCAMERA_PreviewCamera_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZCAMERA_ViewNotify_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZCAMERA_ZHM2ScopeCamera_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZCHAROBJ_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZCONTROL_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZCTRLIKLNKOBJ_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZCameraOverlay_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZCar_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZCloth_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZConditionList_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZCoverBlock_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZCubeGridParticles_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZCubeGrid_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZDebugGeom_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZENVIRONMENT_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZEditorGroup_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZExplosive_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZExtCharObj_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZFONT_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZFRAME_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZGATE_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZGEOM_Action_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_ActivateBinoculars_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_AnimSequence_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_AttachGeomToBone_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_BlinkingLights_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_BoundDeactivateRegister_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_BoundDeactivator_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_Button_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_CheckBorderCrossX_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_CheckInside2_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_CheckInsideMulti_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_CheckInside_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_CheckItem_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_CheckSide_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_ChkObjInObj_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZGEOM_ClothBundle_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_CreateInstance_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_CutSeqBlood_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_CutSeqDeleteObject_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_CutSequenceMove_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_DefaultAcusticEnv_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_DiscoMove_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_ElevatorButton_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_ElevatorHouse_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_ElevatorIndicator_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_ElevatorPanel_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_ElevatorTarget_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_EventRelay_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_FollowGeom_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_FollowShape_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_GeomParticle_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_GeomSound_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_GeomSpawn_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_GeometryToggle_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_HelpRequestControl_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_Inventory_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_ItemStateCartridge_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_ItemStateProjectile_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_ItemState_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_JeepEngine_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_KeyConTimed_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_KeyMove2_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_KeyPressRelay_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_LaundryChute_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_LightOnOff_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_Lightswitch_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_MapObject_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_MatPosAnim_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_MetalDetector_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_MoveToPlayer_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_MsgForwardToActors_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_MsgForward_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_MusicSegment_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_Music_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_ParamAnim_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_ParticleEmitterDebug_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_ParticleEmitter_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_PhoneMobile_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_PointerOption_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_ProjectileHitMsgPos_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_ProjectileHit_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_PushSceneOnKeyStart_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_QRigidBody_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_RandomSoundController_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_RegisterSceneValName_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_RegisterSceneVal_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_RelayMessageList_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_RelayMessage_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_RequireMatPosSpeed_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_RubberDuck_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_SingleDoor_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_SniperAim_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_SniperScope_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_SoundClock_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_Spin_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_TargetList_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_TimeOutDelete_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_TrespassBox_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_Waves_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_WaypointFollow_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_WeaponsAllowed_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_WindControl_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGEOM_WindowNormal_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGROUP_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZGROUP_ClothBundleControl_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGROUP_CutSequenceProxy_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGROUP_HideGroupObjects_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGROUP_MapGroup_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGROUP_MarkTextureObjGroup_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGROUP_MultiDoor_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGROUP_MusicControl_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGROUP_NumberDisplay_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGROUP_RootGroup_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGROUP_SigteCon_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGROUP_SoundAnimation_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZGateLightMaster_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZGateLightOmni_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZGateLightSpotMaster_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZGateLightSpot_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZGateLightSquareSpotMaster_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZGateLightSquareSpot_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZHELPER_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZHITMAN2_CheckVisibleZPlayerSnooper_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZHITMAN2_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZHM2BinocularCamera_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZHM2CameraClass_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZHM2ItemTemplateWeapon_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZHM2ItemWeapon_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZHM2NightvisionCamera_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZHM2OverlayCamera_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZHM2SniperCamera_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZIKLNKOBJ_CharacterSound_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZIKLNKOBJ_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZIKLNKOBJ_TestRagdoll_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZInstance_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZItemAmmo_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZItemButton_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZItemContainer_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZItemTemplateAmmo_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZItemTemplateContainer_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZItemTemplateWeapon_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZItemTemplate_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZItemWeapon_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZItem_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZLIGHT_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZLINEOBJ_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZLIST_ActionController_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_ActorCollision_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_AddActorsFromGlobalActorList_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_AddActorsFromGroupRecursive_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_CheckVisible_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZLIST_CutSequenceCharacterSound_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_CutSequenceCommand_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_CutSequenceInfo_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_CutSequenceList_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_CutSequenceObject_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_CutSequenceObjects_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_CutSequenceShowHide_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_CutSequenceSoundEnvironment_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_CutSequenceSoundFXAttenuation_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_CutSequenceSoundInRoot_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_CutSequenceSoundStartStop_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_CutSequenceSound_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_CutSequence_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_IKBomb_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_RangeNotify_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_SelectNotify_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_SortCameraControls_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_SoundPitchList_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_SoundVolumeList_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLIST_TeleportList_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLNKOBJ_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZLNKOBJ_StartAnim_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZLNKWHANDS_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZLanguageVersion_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZLightOverlay_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZMaterialDesc_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZMotionBlur_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZMoveOnSpline_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZOMNILIGHT_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZOnScreenDisplay_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZPANEL_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZPATHGROUP_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZPICOBJ_CameraFog_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZPICOBJ_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZParticleBox_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZParticleController_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZParticleTemplate_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZParticleTemplate_ParticleTemplateColorScale_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZPathfinder3_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZPianoWirePart_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZPlayer_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZPlayer_ToggleStart_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZROOM_AdoptVisibility_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZROOM_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZSHAPE_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZSHAPE_T1GuideControler_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZSHOTOBJ_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZSNDOBJ_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZSNDOBJ_SoundAmbient_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZSNDOBJ_SoundExtend_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZSNDOBJ_SoundLimiter_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZSNDOBJ_SoundRandomVolume_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZSNDOBJ_SoundSegmentPitch_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZSNDOBJ_SoundSegmentVolume_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZSNDOBJ_SoundSegment_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZSNDOBJ_SoundSpline_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZSNDOBJ_SoundVolume2D_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZSNDOBJ_SoundVolumetricSource_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZSPOTLIGHTSQUARE_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZSPOTLIGHT_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZSTDOBJ_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZSTDOBJ_Guide_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZSTDOBJ_Penetrate_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZSTDOBJ_ScrollTexture_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZSTDOBJ_ShotActivate_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZSTDOBJ_TextureAnim_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZSTDOBJ_VertAnim_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZSTDOBJ_ViewNotifyCheckBox_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZSTDOBJ_WindElement_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZScrollArea_AutoScroller_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZScrollArea_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZScrollbar_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZSlider_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZTRACKLNKHM2_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZTTFONT_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZTemplate_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZTreeGroup_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZUSERLIGHT_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZVehicle_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZWINDOWS_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZWINDOW_AdjustScreenMenu_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_BriefingMenu_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_ButtonMenu_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZWINDOW_ConfirmationDialog_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_ControlsMenu_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_CreditsMenu_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_DeleteMenu_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_DifficultyMenu_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_DiskErrorDialog_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_EndCredits_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_ExtrasMenu_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_GraphicsMenu_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_IngameMap_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_IngameMenu_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_InventoryMenuControls_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_LoadDifficultyMenu_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_LoadMenu_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_MainMenuWindow_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_MapMenu_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_MenuWindow_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_MissingControllerDialog_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_NewGameMenu_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_OptionsMenu_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_SaveErrorDialog_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_SaveMenu_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_SoundMenu_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_SplashSCreen_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_StatisticsLevel_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINDOW_StatisticsOverall_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINGROUP_AutoLayout_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINGROUP_Bar_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINGROUP_CUI_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINGROUP_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZWINGROUP_InfoDisplay_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINGROUP_InventoryMenu_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINGROUP_LevelMenu_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINGROUP_LoadScreen_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINGROUP_MainMenu_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINGROUP_MouseGroup_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINGROUP_SelectListDraw_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINGROUP_SelectList_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINGROUP_Stressmeter_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINGROUP_WeaponAmmo_ClassInfo@@3VZROUTCLASSINFO@@A DATA
+    ?ZWINOBJSPRITEHOLDER_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZWINOBJ_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZWINPIC_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZWaypointAlarm_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZWaypointBeacon_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZWaypointCover_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZWaypointHelp_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZWinGfxHandler_ClassInfo@@3VZGEOMCLASSINFO@@A DATA
+    ?ZeroOut@ConstrainedParticleSystem@@QAIXH@Z
+    ?g_lNewTopBaseGeomsCount@@3IA DATA
+    ?g_lNrNewTopBaseGeoms@@3IA DATA
+    ?g_pClassFirst@@3PAVZCLASSINFO@@A DATA
+    ?g_pClassLast@@3PAVZCLASSINFO@@A DATA
+    ?g_pGeomResourceFirst@@3PAVZCLASSINFO@@A DATA
+    ?g_pGeomResourceLast@@3PAVZCLASSINFO@@A DATA
+    ?g_pGlobalCom@@3PAXA DATA
+    ?g_pInt3Handler@@3P6IXXZA DATA
+    ?g_pNewTopBaseGeoms@@3PAIA DATA
+    ?g_pScriptDll@@3PAVZDllBase@@A DATA
+    ?g_pScriptIfDll@@3PAVZDllBase@@A DATA
+    ?g_pSysCom@@3PAVZSysCom@@A DATA
+    ?g_pSysFile@@3PAVZSysFile@@A DATA
+    ?g_pSysInput@@3PAVZSysInput@@A DATA
+    ?g_pSysInterface@@3PAVZSysInterface@@A DATA
+    ?g_pSysMem@@3PAVZSysMem@@A DATA
+    ?isInWater@ConstrainedParticleSystem@@QAE_NXZ
+    ?s_CmdRefCnt@ConstrainedParticleSystem@@2HA DATA
+    ?s_fBonesOn@ConstrainedParticleSystem@@2MA DATA
+    ?s_fGravity@ConstrainedParticleSystem@@2MA DATA
+    ?s_pBonesOnCmd@ConstrainedParticleSystem@@2PAVCConsoleCommandVar@@A DATA
+    ?s_pGravityCmd@ConstrainedParticleSystem@@2PAVCConsoleCommandVar@@A DATA
+    Create
+    EditPrint
+    NotifyDestroy

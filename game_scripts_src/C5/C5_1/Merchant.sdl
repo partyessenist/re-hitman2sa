@@ -1,0 +1,97 @@
+InEvent Greetings { SceneRef rColonel; }
+InEvent Goodbye {}
+InEvent WaitForHitman {}
+InEvent SaySomething {}
+
+Script Merchant extends Neutral2
+{
+    int aMerchantTense;
+    SceneRef rColonel, rStandPoint;
+    String sShooter;
+
+    constructor()
+    {
+        aMerchantTense = TrackLinkObj.getAnimHandle("Stand_Tense");
+        if (rStandPoint == rNoTarget)
+            rStandPoint = Actor.GetInitialRefPos();
+        PushGoal(1, 101, rNoTarget);
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 101: { SwitchState(SellStuff); }
+            case 102:
+            {
+                rColonel = target;
+                SwitchState(TalkToColonel);
+            }
+            default: { HandleNeutralGoal(goal, target); }
+        }
+    }
+
+    state SellStuff()
+    {
+        if (Geom.GetDistanceToObject(rStandPoint) > 50.0)
+            WalkToRefLocationWait(rStandPoint);
+        PlayAnimWait(aStandRelaxedMan);
+        Sleep(2.0);
+    }
+
+    state TalkToColonel()
+    {
+        bool bMyTurn;
+        int iLine;
+        String sLine;
+        int iSound;
+
+        Geom.sendScriptCommand(rColonel, "Greetings");
+        LookAt(rColonel);
+        bMyTurn = 0;
+        while (1)
+        {
+            while (!bMyTurn)
+                Sleep(0.1);
+            bMyTurn = 0;
+            iLine = Int(Engine.random() * 5.0 + 1.0);
+            sLine = "C5-1/Lieutenant/Alarmed/" # iLine;
+            iSound = Dialog.OneLiner(sLine, iRefThis, 100.0, 1.5);
+            switchDist (Engine.random())
+            {
+                upto 0.2: { PlayAnim(aTalking01); }
+                upto 0.5: { PlayAnim(aTalking02); }
+                upto 0.8: { PlayAnim(aTalking03); }
+                upto 1.0: { PlayAnim(aTalking04); }
+            }
+            WaitForSound(iSound);
+            TrackLinkObj.SendScriptCommand_i(rColonel, "SaySomething", 0);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            SaySomething: { bMyTurn = 1; }
+            Goodbye:
+            {
+                LookAt(rNoTarget);
+                FinishGoal();
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Greetings: { PushGoalNow(75, 102, ev.rColonel); }
+        HM2_ProjectileHit:
+        {
+            sShooter = Scene.NameForParentObject(ev.Source);
+            if (Bool(sShooter.contains("BodyGuard")))
+            {
+            }
+            else
+                InheritedHandler();
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

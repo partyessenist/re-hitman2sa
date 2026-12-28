@@ -1,0 +1,324 @@
+InEvent ExitBoxEntered;
+InEvent LimoArrivedAtMeeting;
+InEvent LimoEscaped;
+InEvent BossAttacked;
+InEvent BossStartedMeeting;
+InEvent BossLeavingMeeting;
+InEvent BossInLimo;
+InEvent HMOnChurch;
+InEvent HMLeftChurch;
+InEvent HMOnRadio;
+InEvent HMLeftRadio;
+InEvent HMInPark;
+InEvent CutSequence_LastFrame;
+InEvent BossDead { SceneRef rObject; }
+InEvent CarBombAttached { SceneRef rObject; }
+InEvent AttackSniper { SceneRef rObject; }
+InEvent AlarmRaised { SceneRef rObject; }
+InEvent LimoBombed { SceneRef rObject; }
+
+Script LevelControl2_2 extends LevelControlBase
+{
+    NativeImport
+    {
+        SceneRef rArrivalCutSqBoat;
+        SceneRef rArrivalCutSqList;
+        SceneRef rEscapeCutSqBoat;
+        SceneRef rEscapeCutSqList;
+        SceneRef rMafiaLimo;
+        SceneRef rKGBLimo;
+        GuardArbiter_if rKGBGuards;
+        GuardArbiter_if rMafiaGuards;
+    }
+
+    SceneRef rSender, rController, rHitmanGround;
+    float fStartTime, fKGBDelay, fMafiaDelay;
+    bool bKGBStarted, bMafiaStarted;
+    int iBossesDead, iBombsAttached, iArrivals, iMeetingStarts, iMeetingEnds;
+    int iAmbientStops, iMusicDelay;
+    String sZone;
+    SceneRef rBombedObject;
+    String sBombedObject;
+
+    constructor()
+    {
+        rController = Geom.GetSceneRef();
+        rHitmanGround = Scene.GetSceneRef("HitmanGround");
+        fStartTime = Engine.getTime();
+        fKGBDelay = 0.0;
+        fMafiaDelay = fKGBDelay + 70.0;
+        bKGBStarted = 0;
+        bMafiaStarted = 0;
+        iBossesDead = 0;
+        iBombsAttached = 0;
+        iArrivals = 0;
+        iMeetingStarts = 0;
+        iMeetingEnds = 0;
+        iAmbientStops = 0;
+        iMusicDelay = 0;
+        SetLocaleFolder("C2-2");
+        SetObjective(2, "C2-2/Laptop/2");
+        SetObjective(3, "C2-2/Laptop/3");
+        ChangeMode(iAmbientMode);
+        Scene.makeInactive(rEscapeCutSqBoat);
+        SetStartState(PlayArrivalMovieCut);
+    }
+
+    function int BothBossesDead()
+    {
+        return iBossesDead == 2;
+    }
+
+    function int StartKGBNow()
+    {
+        return eagerAnd(!bKGBStarted, Engine.getTime() - fStartTime > fKGBDelay);
+    }
+
+    function int StartMafiaNow()
+    {
+        return eagerAnd(!bMafiaStarted, Engine.getTime() - fStartTime > fMafiaDelay);
+    }
+
+    function NotifyGuards(String command)
+    {
+        rKGBGuards.BroadcastMessage(rSender, command);
+        rMafiaGuards.BroadcastMessage(rSender, command);
+    }
+
+    function NotifyGuardsRef(String command, SceneRef target)
+    {
+        rKGBGuards.BroadcastMessageRef(rSender, command, target);
+        rMafiaGuards.BroadcastMessageRef(rSender, command, target);
+    }
+
+    function RestoreMusic()
+    {
+        ResetEntry();
+        bPlaying = 0;
+        iCurrentWave = 0;
+        bAllowFade = 1;
+        ChangeMode(iPreviousMode);
+    }
+
+    function StartMusicDelay()
+    {
+        Fork(WaitForMusicStart);
+    }
+
+    state PlayArrivalMovieCut()
+    {
+        Geom.sendCommand_r(rArrivalCutSqList, "Cutsequence_start", rController);
+        WaitForEvent(CutSequence_End);
+        Scene.makeActive(rEscapeCutSqBoat);
+        SwitchState(RunLevel);
+    }
+
+    state PlayEscapeMovieCut()
+    {
+        Geom.sendCommand_r(rEscapeCutSqList, "Cutsequence_start", rController);
+        WaitForEvent(CutSequence_LastFrame);
+        LevelControl.MissionCompleted();
+        SwitchState(RunLevel);
+    }
+
+    state RunLevel()
+    {
+        while (!eagerAnd(bKGBStarted, bMafiaStarted))
+        {
+            if (StartKGBNow())
+            {
+                Geom.sendCommand(rKGBLimo, "DriveToMeeting");
+                bKGBStarted = 1;
+            }
+            if (StartMafiaNow())
+            {
+                Geom.sendCommand(rMafiaLimo, "DriveToMeeting");
+                bMafiaStarted = 1;
+            }
+            Sleep(1.0);
+        }
+        Sleep(10.0);
+        NotifyGuards("LimosStarted");
+        while (iBombsAttached < 2)
+        {
+            Sleep(20.0 + 20.0 * Engine.random());
+        }
+        if (iBombsAttached == 2)
+        {
+            Geom.sendCommand(rMafiaLimo, "FinishMeeting");
+            Geom.sendCommand(rKGBLimo, "FinishMeeting");
+            iBombsAttached++;
+        }
+        while (1)
+            Sleep(10000.0);
+    }
+
+    state MissionFailed()
+    {
+        GUI.DisplayInfo("C2-2/Info/TargetEscaped");
+        Sleep(2.0);
+        LevelControl.MissionFailed();
+        while (1)
+            Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    state WaitForMusicStart()
+    {
+        while (iMusicDelay < 48)
+        {
+            if (iMode != iAmbientMode)
+            {
+                iMusicDelay = 0;
+                Terminate();
+            }
+            iMusicDelay++;
+            Sleep(5.0);
+        }
+        iMusicDelay = 0;
+        if (eagerAnd(eagerAnd(eagerAnd(eagerAnd(iMode == iAmbientMode,
+            iCurrentWave != iAmbient1), iCurrentWave != iAmbient2),
+            (iCurrentWave != iCurrentWave) != iRussiaSlow), iCurrentWave != iRussiaAction))
+        {
+            RefreshMode();
+        }
+        Terminate();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckInsideEnter:
+        {
+            sZone = ev.Name;
+            if (Bool(sZone.contains("park")))
+                Scene.SetSceneInt("g_IsHitmanInParkCount", Scene.getSceneInt("g_IsHitmanInParkCount") + 1);
+            if (Bool(sZone.contains("radio")))
+                Scene.SetSceneInt("g_IsHitmanInRadioTowerCount", Scene.getSceneInt("g_IsHitmanInRadioTowerCount") + 1);
+        }
+        CheckInsideLeave:
+        {
+            sZone = ev.Name;
+            if (Bool(sZone.contains("park")))
+                Scene.SetSceneInt("g_IsHitmanInParkCount", Scene.getSceneInt("g_IsHitmanInParkCount") - 1);
+            if (Bool(sZone.contains("radio")))
+                Scene.SetSceneInt("g_IsHitmanInRadioTowerCount", Scene.getSceneInt("g_IsHitmanInRadioTowerCount") - 1);
+        }
+        HMOnChurch: { Scene.SetSceneInt("g_HMLocation", 1); }
+        HMLeftChurch: { Scene.SetSceneInt("g_HMLocation", 0); }
+        HMOnRadio: { Scene.SetSceneInt("g_HMLocation", 2); }
+        HMLeftRadio: { Scene.SetSceneInt("g_HMLocation", 0); }
+        ExitBoxEntered:
+        {
+            if (BothBossesDead())
+            {
+                QueueStop();
+                SwitchState(PlayEscapeMovieCut);
+            }
+        }
+        BossDead:
+        {
+            iBossesDead++;
+            if (ev.rObject == rKGBLimo)
+                CompleteObjective(2);
+            else if (ev.rObject == rMafiaLimo)
+            {
+                Engine.print("Mafia boss dead");
+                CompleteObjective(3);
+            }
+        }
+        BossAttacked:
+        {
+            ChangeMode(iPreActionMode);
+        }
+        AttackSniper:
+        {
+            Geom.sendCommand_r(rMafiaLimo, "AttackSniper", ev.rObject);
+            Geom.sendCommand_r(rKGBLimo, "AttackSniper", ev.rObject);
+            NotifyGuardsRef("AttackSniper", ev.rObject);
+        }
+        AlarmRaised:
+        {
+            Geom.sendCommand_r(rMafiaLimo, "AlarmRaised", ev.rObject);
+            Geom.sendCommand_r(rKGBLimo, "AlarmRaised", ev.rObject);
+            NotifyGuardsRef("AlarmRaised", ev.rObject);
+        }
+        CarBombAttached:
+        {
+            ChangeMode(iPreActionMode);
+            rBombedObject = ev.rObject;
+            sBombedObject = Scene.NameForObject(rBombedObject);
+            iBombsAttached++;
+            if (iBombsAttached == 2)
+            {
+            }
+        }
+        LimoArrivedAtMeeting:
+        {
+            iArrivals++;
+            if (iArrivals == 2)
+                GUI.DisplayInfo("C2-2/Info/TargetsArrived");
+        }
+        LimoEscaped:
+        {
+            SwitchState(MissionFailed);
+        }
+        BossStartedMeeting:
+        {
+            iMeetingStarts++;
+            if (iMeetingStarts == 2)
+                GUI.DisplayInfo("C2-2/Info/MeetingTakingPlace");
+        }
+        BossLeavingMeeting:
+        {
+            iMeetingEnds++;
+            if (iMeetingEnds == 2)
+                GUI.DisplayInfo("C2-2/Info/MeetingEnding");
+        }
+        BossInLimo:
+        {
+            GUI.DisplayInfo("C2-2/Info/TargetLeaving");
+        }
+        LimoBombed:
+        {
+            Geom.sendCommand_r(rMafiaLimo, "LimoBombed", ev.rObject);
+            Geom.sendCommand_r(rKGBLimo, "LimoBombed", ev.rObject);
+            NotifyGuardsRef("LimoBombed", ev.rObject);
+        }
+        MSG_SOUNDNOTIFYSTOPPED:
+        {
+            if (eagerAnd(iMode == iPreActionMode, eagerOr(ev.Sound == iAmbient1, ev.Sound == iRussiaAction)))
+            {
+                if (eagerAnd(ev.Sound == iAmbient1, iCurrentWave != iRussiaAction))
+                {
+                    iAmbientStops++;
+                    if (iAmbientStops == 2)
+                    {
+                        iAmbientStops = 0;
+                        RestoreMusic();
+                    }
+                    else
+                        InheritedHandler();
+                }
+                else if (ev.Sound == iRussiaAction)
+                    RestoreMusic();
+                else
+                    InheritedHandler();
+            }
+            else if (eagerAnd(ev.Sound == iRussiaSlow, iMode == iAmbientMode))
+            {
+                bAllowFade = 0;
+                ResetEntry();
+                bPlaying = 0;
+                iCurrentWave = 0;
+                StartMusicDelay();
+            }
+            else
+                InheritedHandler();
+        }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

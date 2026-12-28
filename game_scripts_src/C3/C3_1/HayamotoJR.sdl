@@ -1,0 +1,134 @@
+Script HayamotoJR extends Negotiator
+{
+    NativeImport
+    {
+        SceneRef DiningRoom;
+        SceneRef PoisonPiece;
+        SceneRef AppetizerItem;
+        SceneRef MainCourseItem;
+    }
+
+    int aEat, aDie;
+    bool bAteTransmitter;
+    SceneRef rTransmitter, rDish, rContents, rPoison;
+
+    constructor()
+    {
+        aEat = TrackLinkObj.getAnimHandle("Sit_Eat_Sushi");
+        aDie = TrackLinkObj.getAnimHandle("Sit_Eat_Sushi_Die");
+        bAteTransmitter = 0;
+        m_iHitpoints = 40;
+        GuardPoint = DiningRoom;
+        sRole = "haya";
+        PushGoal(75, 100, rNoTarget);
+        rTransmitter = Item.GetRef(iRefHitman, "GpsTransmitterMicro");
+        Geom.SendCommand(iRefThis, "ActionHide");
+        PushGoal(1, 1, rNoTarget);
+        iDNACode = 0;
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTargetRef)
+    {
+        switch (iGoal) {
+            case 2: {
+                SwitchState(Dying);
+            }
+            case 100: {
+                SwitchState(WalkFromHelicopter);
+            }
+            default: {
+                StartNegotiationGoal(iGoal, rTargetRef);
+            }
+        }
+    }
+
+    function OnDeathCleanup()
+    {
+        Dialog.RemoveText();
+        Geom.SendCommand(iRefThis, "ActionShow");
+    }
+
+    function EatFish()
+    {
+        PlayAnimWait(aEat);
+        rContents = Item.GetOwner(rTransmitter);
+        if (eagerAnd((rContents == rDish), !(bAteTransmitter))) {
+            Item.setOwner(iRefThis, rTransmitter);
+            Item.AttachRHand(iRefThis, rTransmitter);
+            LevelControl.SendCommand("HayamotoAteTransmitter");
+            bAteTransmitter = 1;
+        }
+        rContents = Scene.FindGeomInGroup("FishFuguPoisonPiece", rDish);
+        if (rContents) {
+            Item.setOwner(iRefThis, PoisonPiece);
+            Item.AttachRHand(iRefThis, PoisonPiece);
+            rPoison = Item.GetRef(iRefHitman, "FishFuguPoisonPiece");
+            Geom.SendCommand(rPoison, "ActionHide");
+            PushGoalNow(2500, 2, rNoTarget);
+        }
+    }
+
+    state Wait()
+    {
+        if (bFoodDialog) {
+            PlayAnimLoop(aEat);
+        }
+        while (1) {
+            Sleep(10.0);
+        }
+    }
+
+    state Dying()
+    {
+        Fork(TellMafiaBossInAMinute);
+        PlayAnimWait(aDie);
+        SetMute(1);
+        ProcessDeath();
+        SwitchState(Dead);
+
+        HandleEvent(InEvent ev)
+        {
+            LNKANIMEND:
+            {
+                ParentHandler();
+            }
+            UnknownEvent: {}
+        }
+    }
+
+    state TellMafiaBossInAMinute()
+    {
+        String sVoice;
+        int iVoiceLine;
+        Sleep(2.5);
+        sVoice = "C3-1/Hayamoto_Eat_Fugu/1haya";
+        iVoiceLine = Dialog.OneLiner(sVoice, iRefThis, 100.0, 2.5);
+        WaitForSound(iVoiceLine);
+        TrackLinkObj.sendScriptCommand(Opponent, "HayamotoJRDies");
+        sVoice = "C3-1/Hayamoto_Eat_Fugu/3haya";
+        iVoiceLine = Dialog.OneLiner(sVoice, iRefThis, 100.0, 2.5);
+        WaitForSound(iVoiceLine);
+        Terminate();
+    }
+
+    state WalkFromHelicopter()
+    {
+        WalkToRefLocationWait(DiningRoom);
+        SendGreetings();
+        PopGoal();
+        SwitchState(Wait);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        DinnerIsReady:
+        {
+            rDish = ev.rDish;
+            InheritedHandler();
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

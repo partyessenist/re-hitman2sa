@@ -1,0 +1,400 @@
+InEvent talk { int iMode; }
+InEvent dialogIn { int iLine; }
+InEvent LightsOn {}
+InEvent LightsOff {}
+InEvent Alarm {}
+InEvent SafeAlarm {}
+InEvent AlarmEnd {}
+InEvent levelEnd {}
+InEvent HitmanInPenthouse {}
+InEvent HitmanLeftPenthouse {}
+
+Script PatrolingGuard extends PatrolGuard
+{
+    NativeImport
+    {
+        SceneRef rFriend;
+    }
+
+    int aLookLeftRight;
+    int iReply;
+    float fLastTalk;
+    bool bEnableTalk;
+    float fStart;
+    bool bOutsidePenthouse, bSpoke;
+    float fTalkTime, fListenTime;
+    String sObservedSuit;
+
+    constructor()
+    {
+        aLookLeftRight = TrackLinkObj.getAnimHandle("UB_look_left_right");
+        iReply = 0;
+        bEnableTalk = 0;
+        fStart = Engine.getTime();
+        bOutsidePenthouse = 1;
+        fLastTalk = Engine.getTime();
+    }
+
+    function StartSmallTalk()
+    {
+        switchDist (Engine.random() * 3.0)
+        {
+            upto 1.0:
+            {
+                Dialog.OneLiner("/C4-3/Girlsquad/Smalltalk1", iRefThis, 100.0, 1.5);
+                Geom.sendScriptCommand_i(rFriend, "dialogIn", 1);
+            }
+            upto 2.0:
+            {
+                Dialog.OneLiner("/C4-3/Girlsquad/Smalltalk3", iRefThis, 100.0, 1.5);
+                Geom.sendScriptCommand_i(rFriend, "dialogIn", 2);
+            }
+            upto 3.0:
+            {
+                Dialog.OneLiner("/C4-3/Girlsquad/Smalltalk7", iRefThis, 100.0, 1.5);
+                Geom.sendScriptCommand_i(rFriend, "dialogIn", 3);
+            }
+        }
+    }
+
+    function ReplyToFriend(int iLine)
+    {
+        switch (iLine)
+        {
+            case 1: { Dialog.OneLiner("/C4-3/Girlsquad/Smalltalk2", iRefThis, 100.0, 1.5); }
+            case 2: { Dialog.OneLiner("/C4-3/Girlsquad/Smalltalk4", iRefThis, 100.0, 1.5); }
+            case 2: { Dialog.OneLiner("/C4-3/Girlsquad/Smalltalk8", iRefThis, 100.0, 1.5); }
+        }
+    }
+
+    function TalkGesture()
+    {
+        bSpoke = 0;
+        if (eagerAnd(iReply != 0, bEnableTalk))
+        {
+            ReplyToFriend(iReply);
+            iReply = 0;
+            bSpoke = 1;
+        }
+        fTalkTime = Engine.random();
+        switchDist (fTalkTime)
+        {
+            upto 0.25:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking01);
+                fTalkTime = Engine.random() * 2.0;
+                Sleep(fTalkTime);
+            }
+            upto 0.5:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking02);
+                fTalkTime = Engine.random() * 2.0;
+                Sleep(fTalkTime);
+            }
+            upto 0.75:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking03);
+                fTalkTime = Engine.random() * 2.0;
+                Sleep(fTalkTime);
+            }
+            upto 1.0:
+            {
+                if (!bSpoke)
+                {
+                    if (eagerAnd(Engine.getTime() - fLastTalk > 30.0, bEnableTalk))
+                    {
+                        StartSmallTalk();
+                        bSpoke = 1;
+                    }
+                }
+                TrackLinkObj.PlayAnimLoop(aTalking04);
+                fTalkTime = 2.0 + Engine.random() * 2.0;
+                Sleep(fTalkTime);
+            }
+        }
+        if (bSpoke)
+        {
+            fLastTalk = Engine.getTime();
+            Dialog.RemoveText();
+        }
+    }
+
+    function ListenGesture()
+    {
+        fListenTime = Engine.random();
+        switchDist (fListenTime)
+        {
+            upto 0.33:
+            {
+                TrackLinkObj.PlayAnimLoop(aListening01);
+                fListenTime = Engine.random() * 10.0;
+                Sleep(fListenTime);
+            }
+            upto 0.66:
+            {
+                TrackLinkObj.PlayAnimLoop(aListening02);
+                fListenTime = Engine.random() * 10.0;
+                Sleep(fListenTime);
+            }
+            upto 1.0:
+            {
+                TrackLinkObj.PlayAnimLoop(aListening04);
+                fListenTime = Engine.random() * 10.0;
+                Sleep(fListenTime);
+            }
+        }
+    }
+
+    function ScaleVis(float fScale)
+    {
+        fAlertVisRange *= fScale;
+        fRelaxedVisRange *= fScale;
+        fAlertVisSpeed *= fScale;
+        fRelaxedVisSpeed *= fScale;
+    }
+
+    function WaitGesture()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.3: { PlayAnimLoop(aStandRelaxedMan); }
+            upto 0.6: { PlayAnimLoop(aGrumble); }
+            upto 0.9: { PlayAnimLoop(aYawn); }
+            upto 1.0:
+            {
+                if (Bool(!TrackLinkObj.PlayAnimLoop(aStandTenseArmed)))
+                    PlayAnimLoop(aLookLeftRight);
+            }
+        }
+        Sleep(Engine.random() * 5.0 + 2.0);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit == "GuardsSidjan_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue450);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function int IsSuspicious(SceneRef rObject)
+    {
+        sObservedSuit = LevelControl.getSuitName(rObject);
+        if (!AcceptSuit(sObservedSuit))
+            return 1;
+        if (eagerOrFloat(fuzzy(eagerOrFloat(fuzzy(eagerOr(IsTarget(rObject), LevelControl.IsKilling(rObject))),
+                                           LevelControl.IsDraggingBody(rObject))),
+                         LevelControl.IsChangingClothes(rObject)))
+            return 1;
+        return 0;
+    }
+
+    state ExamineHelpRequest()
+    {
+        bool bCheckSuit;
+        SceneRef rCaller, rReportedTarget;
+
+        bCheckSuit = 0;
+        iAlertMode = 2;
+        rCaller = tHelpRequest.Source;
+        TurnToObject(rCaller, 1);
+        TrackLinkObj.SendCommand_r(tHelpRequest.Source, "HelpRequestAccepted", iRefThis);
+        if (!bHitmanVisible)
+        {
+            PlayAnimWait(aGuardListening04);
+        }
+        rReportedTarget = tHelpRequest.Target;
+        if (tHelpRequest.Type == 0)
+        {
+            iAlertMode = 2;
+            NewTarget(rReportedTarget);
+            sTargetSuit = tHelpRequest.Name;
+            if (sTargetSuit != String())
+            {
+                m_Arbiter.BroadCastTargetMsg(iRefThis, rTarget, sTargetSuit,
+                                            "AllLevels/Info/SuspectBehaviour/" # sTargetSuit);
+            }
+            else
+            {
+                m_Arbiter.BroadCastTargetMsg(iRefThis, rTarget, sTargetSuit, String());
+            }
+            if (bHitmanVisible)
+            {
+                SwitchAbsDerivedState(AttackTarget);
+            }
+            LockAim(rNoTarget);
+            if (!bDroppedWeapon)
+            {
+                DrawWeapon();
+            }
+            StartPath();
+            Actor.setStopDistance(3.0);
+            if (eagerAnd(eagerAnd(tHelpRequest.Type == 0,
+                                  PositionInSentryRange(tHelpRequest.PosX, tHelpRequest.PosY, tHelpRequest.PosZ)), !bBusy))
+            {
+                RunToAbsLocationWait(tHelpRequest.PosX, tHelpRequest.PosY, tHelpRequest.PosZ);
+            }
+            else
+            {
+                WalkToAbsLocationWait(tHelpRequest.PosX, tHelpRequest.PosY, tHelpRequest.PosZ);
+            }
+            SwitchAbsDerivedState(Guard2.Alert.StandDown);
+        }
+        if (tHelpRequest.Type == 1)
+        {
+            rDeadBody = tHelpRequest.Target;
+            if (Bool(!IsRecordedBody(rDeadBody)))
+            {
+                TrackLinkObj.setStopDistance(1.0);
+                RunToAbsLocationWait(tHelpRequest.PosX, tHelpRequest.PosY, tHelpRequest.PosZ);
+                PlayAnim(aDefaultRelaxed);
+                LookAt(rDeadBody);
+                PlayUnlockedAnimWait(aLookDown);
+                ExamineBody(rDeadBody);
+            }
+            ProcessGoal();
+        }
+        if (tHelpRequest.Type == 2)
+        {
+            iAlertMode = 2;
+            bCheckSuit = 1;
+            GUI.DisplayWarning("AllLevels/Info/CivilianHasWarnedGuards");
+            if (eagerAnd(bHitmanVisible,
+                         Scene.getDistBetweenObjectAndPos(iRefHitman, tHelpRequest.PosX, tHelpRequest.PosY, tHelpRequest.PosZ) < 1000.0))
+            {
+                SwitchState(FriskSearchHitman);
+            }
+            LockAim(rNoTarget);
+            if (!bDroppedWeapon)
+            {
+                DrawWeapon();
+            }
+            StartPath();
+            Actor.setStopDistance(3.0);
+            if (tHelpRequest.Type == 0)
+            {
+                RunToAbsLocationWait(tHelpRequest.PosX, tHelpRequest.PosY, tHelpRequest.PosZ);
+            }
+            else
+            {
+                WalkToAbsLocationWait(tHelpRequest.PosX, tHelpRequest.PosY, tHelpRequest.PosZ);
+            }
+            SwitchAbsDerivedState(Guard2.Alert.StandDown);
+        }
+        SwitchAbsDerivedState(Guard2.Alert.StandDown);
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                if (eagerAnd(ev.rObject == iRefHitman, bCheckSuit) && !LevelControl.IsCharacterArmed(iRefHitman))
+                {
+                    if (Scene.getDistBetweenObjectAndPos(iRefHitman, tHelpRequest.PosX,
+                                                        tHelpRequest.PosY, tHelpRequest.PosZ) < 1000.0)
+                    {
+                        SwitchState(FriskSearchHitman);
+                    }
+                    else
+                    {
+                        ParentHandler();
+                    }
+                }
+                else
+                {
+                    ParentHandler();
+                }
+            }
+
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+
+    state waitForFriend()
+    {
+        FaceObject(rFriend);
+        WaitGesture();
+    }
+
+    state talkToFriend()
+    {
+        FaceObject(rFriend);
+        TalkGesture();
+        switchDist (Engine.random())
+        {
+            upto 0.8:
+            {
+                TrackLinkObj.sendScriptCommand_i(rFriend, "talk", 1);
+                SwitchState(listenToFriend);
+            }
+            upto 1.0:
+            {
+                TrackLinkObj.sendScriptCommand_i(rFriend, "talk", 2);
+                SwitchState(endTalk);
+            }
+        }
+    }
+
+    state listenToFriend()
+    {
+        FaceObject(rFriend);
+        ListenGesture();
+    }
+
+    state endTalk()
+    {
+        PlayAnimWait(aStandRelaxedMan);
+        SwitchState(Patrol);
+    }
+
+    state doNothing()
+    {
+        if (eagerAnd(!bEnableTalk, Engine.getTime() - fStart > 50.0))
+            bEnableTalk = 1;
+        Sleep(1.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        levelEnd: { SwitchState(doNothing); }
+        LightsOff: { ScaleVis(0.1); }
+        LightsOn: { ScaleVis(10.0); }
+        talk:
+        {
+            switch (ev.iMode)
+            {
+                case 0:
+                {
+                    StopPath();
+                    SwitchState(waitForFriend);
+                }
+                case 1: { SwitchState(talkToFriend); }
+                case 2: { SwitchState(endTalk); }
+            }
+        }
+        SafeAlarm: { SwitchState(GuardAlert); }
+        Alarm: { SwitchState(GuardAlert); }
+        AlarmEnd:
+        {
+            if (iAlertMode != 1)
+                SwitchState(Alert.StandDown);
+        }
+        dialogIn: { iReply = ev.iLine; }
+        HelpRequest: { InheritedHandler(); }
+        HitmanInPenthouse: { bOutsidePenthouse = !bOutsidePenthouse; }
+        HitmanLeftPenthouse: { bOutsidePenthouse = 1; }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

@@ -1,0 +1,193 @@
+InEvent FixFuse;
+InEvent levelEnd;
+InEvent technicianAlert;
+InEvent ElevatorAtPenthouse;
+InEvent ElevatorNotAtPenthouse;
+
+Script Technician extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef rFixPos;
+        SceneRef rFuseBox;
+        SceneRef rLight;
+        SceneRef rElevatorPos;
+        SceneRef rElevatorWaitPos;
+        SceneRef rElevator;
+        SceneRef rLevelControl;
+    }
+
+    int aTechnicianTense, aLookLeftRight, aScared;
+    bool bElevatorHere;
+    StateRef stResume;
+
+    constructor()
+    {
+        aTechnicianTense = TrackLinkObj.getAnimHandle("Stand_Tense");
+        aLookLeftRight = TrackLinkObj.getAnimHandle("UB_look_left_right");
+        aScared = TrackLinkObj.getAnimHandle("Stand_Scared");
+        bElevatorHere = 0;
+        stResume = StateRef(idle);
+    }
+
+    function ChooseIdleAnim()
+    {
+        SwitchDist(Engine.random())
+        {
+            Upto 0.3: { PlayAnimLoop(aStandRelaxedMan); }
+            Upto 0.6: { PlayAnimLoop(aGrumble); }
+            Upto 0.9: { PlayAnimLoop(aYawn); }
+            Upto 1.0:
+            {
+                if (Bool(!TrackLinkObj.PlayAnimLoop(aTechnicianTense)))
+                    PlayAnimLoop(aLookLeftRight);
+            }
+        }
+    }
+
+    function OnDeathCleanup()
+    {
+        Dialog.RemoveText();
+        Geom.sendScriptCommand(rLevelControl, "technicianDead");
+    }
+
+    function OnRunToHelpLocation()
+    {
+        PopGoal();
+        GUI.DisplayWarning("AllLevels/Info/TechnicianAlert");
+        SwitchState(leavePentHousePanic);
+    }
+
+    function OnRunToSafeLocation()
+    {
+        PopGoal();
+        GUI.DisplayWarning("AllLevels/Info/TechnicianAlert");
+        SwitchState(leavePentHousePanic);
+    }
+
+    state normal()
+    {
+        SwitchVarState(stResume);
+    }
+
+    state idle()
+    {
+        SceneRef rParent;
+        stResume = CurrentState();
+        rParent = Scene.GetParent(iRefThis);
+        TrackLinkObj.SendCommand_i(rParent, "ShowMapIcon", 0);
+        TrackLinkObj.PlayAnim(aStandRelaxedMan);
+        ChooseIdleAnim();
+
+        HandleEvent(InEvent ev)
+        {
+            LNKANIMEND: { ParentHandler(); }
+            levelEnd: { ParentHandler(); }
+            ElevatorAtPenthouse: { ParentHandler(); }
+            ElevatorNotAtPenthouse: { ParentHandler(); }
+            FixFuse: { ParentHandler(); }
+            UnknownEvent: {}
+        }
+    }
+
+    state showDialog()
+    {
+        Sleep(2.0);
+        Dialog.ShowText3D("/C4-3/Technician/Monologue", iRefThis, 80.0, 1.5);
+        WaitUntilTextHidden();
+        Dialog.RemoveText();
+        Terminate();
+    }
+
+    state fixFuse()
+    {
+        SceneRef rParent;
+        stResume = CurrentState();
+        rParent = Scene.GetParent(iRefThis);
+        TrackLinkObj.SendCommand_i(rParent, "ShowMapIcon", 1);
+        TrackLinkObj.setStopDistance(1.0);
+        WalkToRefLocationWait(rFuseBox);
+        Fork(showDialog);
+        Sleep(5.0);
+        TrackLinkObj.sendCommand(rLight, "ActivateLight");
+        Geom.SendCommand_i(rLevelControl, "FuseEvent", 0);
+        Geom.sendCommand(rFuseBox, "ActionShow");
+        SwitchState(leavePentHouseNormal);
+    }
+
+    state leavePentHouseNormal()
+    {
+        stResume = CurrentState();
+        if (bElevatorHere)
+        {
+            WalkToRefLocation(rElevatorPos);
+            WaitForCondition(iPathResult || !bElevatorHere);
+            if (!bElevatorHere)
+            {
+                RunToRefLocationWait(rElevatorWaitPos);
+                SwitchState(panicAtElevator);
+            }
+            PlayAnimWait(aStandRelaxedMan);
+            SwitchState(idle);
+        }
+        else
+        {
+            RunToRefLocationWait(rElevatorWaitPos);
+            SwitchState(panicAtElevator);
+        }
+    }
+
+    state leavePentHousePanic()
+    {
+        stResume = CurrentState();
+        if (bElevatorHere)
+        {
+            Geom.sendScriptCommand(rElevator, "technicianAlert");
+            RunToRefLocation(rElevatorPos);
+            WaitForCondition(iPathResult || !bElevatorHere);
+            if (!bElevatorHere)
+            {
+                RunToRefLocationWait(rElevatorWaitPos);
+                SwitchState(panicAtElevator);
+            }
+            PlayAnimWait(aHideCrouch);
+            PlayAnimWait(aPanic);
+            SwitchState(idle);
+        }
+        else
+        {
+            RunToRefLocationWait(rElevatorWaitPos);
+            SwitchState(panicAtElevator);
+        }
+    }
+
+    state panicAtElevator()
+    {
+        stResume = CurrentState();
+        PlayAnimLoop(aScared);
+        Sleep(Engine.random() * 5.0);
+        if (bElevatorHere)
+            SwitchState(leavePentHousePanic);
+    }
+
+    state doNothing()
+    {
+        stResume = CurrentState();
+        Sleep(10000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        levelEnd: { SwitchState(doNothing); }
+        Thread_TurnAround: {}
+        FixFuse: { SwitchState(fixFuse); }
+        ElevatorAtPenthouse: { bElevatorHere = 1; }
+        ElevatorNotAtPenthouse: { bElevatorHere = 0; }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

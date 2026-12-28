@@ -1,0 +1,217 @@
+InEvent Greetings;
+
+Script PostMan extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef Flowers;
+        SceneRef DoorGuard;
+        SceneRef Maid;
+        SceneRef PissPoint;
+        SceneRef OutInTheBlue;
+        SceneRef SmokePoint;
+        SceneRef LobbyPoint;
+    }
+
+    int aPiss, aPissStop, aRun;
+    int iGreetings, iRepeats;
+    SceneRef rStart;
+    int iNextGoal;
+
+    constructor()
+    {
+        aPiss = TrackLinkObj.getAnimHandle("Piss");
+        aPissStop = TrackLinkObj.getAnimHandle("Piss_Stop");
+        aRun = TrackLinkObj.getAnimHandle("Run");
+        iGreetings = 0;
+        iRepeats = 6;
+        rStart = Actor.GetInitialRefPos();
+        Item.SetOwner(iRefThis, Flowers);
+        Item.AttachRHand(iRefThis, Flowers);
+        PushGoal(29, 402, PissPoint);
+        PushGoal(28, 6, rNoTarget);
+        PushGoal(27, 402, SmokePoint);
+        PushGoal(26, 1, rNoTarget);
+        PushGoal(25, 2, rNoTarget);
+        PushGoal(24, 3, rNoTarget);
+        PushGoal(5, 4, rNoTarget);
+        PushGoal(1, 5, rNoTarget);
+        fRunAnnoyance = 1.0;
+        fSneakAnnoyance = 1.0;
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 1:
+            {
+                SwitchState(Smoke);
+            }
+            case 2:
+            {
+                SwitchState(Walk);
+            }
+            case 3:
+            {
+                SwitchState(AskPermission);
+            }
+            case 4:
+            {
+                SwitchState(GoBackToGate);
+            }
+            case 5:
+            {
+                SwitchState(GetLost);
+            }
+            case 6:
+            {
+                SwitchState(Piss);
+            }
+            case 10:
+            {
+                SwitchState(WalkToMaid);
+            }
+            case 11:
+            {
+                SwitchState(DeliverRoses);
+            }
+            default:
+            {
+                HandleNeutralGoal(iGoal, rTarget);
+            }
+        }
+    }
+
+    function OnDeathCleanup()
+    {
+        TrackLinkObj.SlipRightHandItem();
+    }
+
+    state Walk()
+    {
+        TrackLinkObj.setStopDistance(2.0);
+        WalkToRefLocationWait(DoorGuard);
+        PlayAnimLoop(aStandRelaxedMan);
+        FinishGoal();
+    }
+
+    state Smoke()
+    {
+        int iCount;
+        iCount = 0;
+        while (iCount < 5)
+        {
+            SmokeOnce();
+            iCount++;
+        }
+        FinishGoal();
+    }
+
+    state Piss()
+    {
+        WalkToRefLocationWait(PissPoint);
+        while (iRepeats >= 0)
+        {
+            PlayAnimWait(aPiss);
+            iRepeats--;
+        }
+        PopGoal();
+        PlayAnimWait(aPissStop);
+        LookAt(rNoTarget);
+        ProcessGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TooClose:
+            {
+                SwitchState(PissTurn);
+            }
+
+            Thread_TurnAround:
+            {
+                SwitchState(PissTurn);
+            }
+
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+
+        state PissTurn()
+        {
+            fAccumulatedAnger += 0.2;
+            LookAt(iRefHitman);
+            PlayAnimLoop(aStandRelaxedMan);
+            PlayAnimWait(aLookBackLeft);
+            iRepeats++;
+            SwitchState(Piss);
+        }
+    }
+
+    state AskPermission()
+    {
+        LookAt(DoorGuard);
+        PopGoal();
+        PlayAnimLoop(aStandRelaxedMan);
+        PlayAnimWait(aTalking01);
+        TrackLinkObj.sendScriptCommand(DoorGuard, "Greetings");
+        Sleep(20.0);
+        ProcessGoal();
+    }
+
+    state WalkToMaid()
+    {
+        int iAttempts;
+        WalkToRefLocationWait(LobbyPoint);
+        PlayAnimLoop(aStandRelaxedMan);
+        PopGoal();
+        iAttempts = 0;
+        while (eagerAnd(Geom.GetDistanceToObject(Maid) < 1000.0, iAttempts < 6))
+        {
+            TrackLinkObj.sendScriptCommand(Maid, "Greetings");
+            Sleep(10.0);
+            iAttempts++;
+        }
+        Sleep(5.0);
+        ProcessGoal();
+    }
+
+    state GoBackToGate()
+    {
+        Sleep(5.0);
+        TrackLinkObj.setStopDistance(2.0);
+        PopGoal();
+        WalkToRefLocationWait(DoorGuard);
+        PlayAnimLoop(aStandRelaxedMan);
+        FinishGoal();
+    }
+
+    state GetLost()
+    {
+        WalkToRefLocationWait(rStart);
+        WalkToRefLocationWait(OutInTheBlue);
+        FinishGoal();
+    }
+
+    state DeliverRoses()
+    {
+        FinishGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Greetings:
+        {
+            iNextGoal = 10 + iGreetings;
+            PushGoalNow(100, iNextGoal, rNoTarget);
+            iGreetings++;
+        }
+
+        UnknownEvent:
+        {
+            ParentHandler();
+        }
+    }
+}

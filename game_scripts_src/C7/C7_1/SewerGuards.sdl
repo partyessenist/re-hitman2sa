@@ -1,0 +1,16 @@
+Script SewerGuards extends BodyGuards
+{
+    constructor()
+    {
+        fAccumulatedAnger = 1.0;
+        fTrespassAnnoyance = 1.0;
+        SetSightRanges(10000.0, 7000.0);
+        SetStartState(Dorment);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        fXenophobia = 1.0;
+        return 0;
+    }
+}

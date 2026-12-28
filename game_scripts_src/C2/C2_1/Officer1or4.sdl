@@ -1,0 +1,85 @@
+Script Officer1Or4 extends Officer
+{
+    constructor() {}
+
+    state Meeting()
+    {
+        MeetingIdle();
+
+        HandleEvent(InEvent ev)
+        {
+            TalkToMe:
+            {
+                if (ev.rSpeaker == rAcross)
+                    SwitchAbsDerivedState(talkAcross);
+                else
+                    SwitchAbsDerivedState(talkSide);
+            }
+            Msg_Sound_Shot:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_Impact:
+            {
+                tCurrentPos = Scene.GetObjectPos(iRefThis);
+                if (tCurrentPos.fY - ev.PosY > 200.0)
+                {
+                }
+                else
+                    ParentHandler();
+            }
+            Msg_Sound_Pain:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_Die:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_SilentShot:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_Strangulated:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_CutThroat:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Thread_TurnAround: {}
+            Msg_Sound_FootStep: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+
+        state talkSide()
+        {
+            StartSide();
+            TalkToSide(0.0);
+            WaitForEvent(IgnoreMe);
+            EndSide();
+            SwitchState(Meeting);
+        }
+
+        state talkAcross()
+        {
+            StartAcross();
+            TalkAcrossTable(0.0);
+            WaitForEvent(IgnoreMe);
+            EndAcross();
+            SwitchState(Meeting);
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

@@ -1,0 +1,185 @@
+InEvent Thread_GoPiss;
+InEvent Thread_GoToKitchen;
+
+Script GarageGuard extends BaseGuard_C11
+{
+    NativeImport
+    {
+        SceneRef PissPoint;
+        SceneRef KitchenGuard;
+        int WaitTime;
+    }
+
+    int aLookWatch, aPiss, aPissStop;
+    int iRepeats;
+
+    constructor()
+    {
+        aLookWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        aPiss = TrackLinkObj.getAnimHandle("Piss");
+        aPissStop = TrackLinkObj.getAnimHandle("Piss_Stop");
+        EnableWhistling();
+        Fork(WaitToWalkPiss);
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 101:
+            {
+                SwitchState(WalkPiss);
+            }
+            case 102:
+            {
+                SwitchState(Piss);
+            }
+            case 110:
+            {
+                SwitchState(WalkKitchen);
+            }
+        }
+    }
+
+    state WaitToWalkPiss()
+    {
+        Sleep(Float(WaitTime));
+        Geom.sendScriptCommand(iRefThis, "Thread_GoPiss");
+        Sleep(Float(WaitTime));
+        Sleep(100.0);
+        Geom.sendScriptCommand(iRefThis, "Thread_GoToKitchen");
+        Terminate();
+    }
+
+    state WalkKitchen()
+    {
+        TrackLinkObj.setStopDistance(3.5);
+        WalkToRefLocationWait(KitchenGuard);
+        PlayAnimWait(aDefaultRelaxed);
+        PlayAnimWait(aLookWatch);
+        PlayAnimWait(aLookAround);
+        Fork(WaitToWalkPiss);
+        FinishGoal();
+    }
+
+    state WalkPiss()
+    {
+        WalkToRefLocationWait(PissPoint);
+        iRepeats = 8;
+        FinishGoal();
+    }
+
+    state Piss()
+    {
+        Bool bRunningInGarage;
+        if (Geom.GetDistanceToObject(PissPoint) > 50.0)
+        {
+            WalkToRefLocationWait(PissPoint);
+        }
+        while (iRepeats >= 0)
+        {
+            PlayAnimWait(aPiss);
+            iRepeats--;
+        }
+        PlayAnimWait(aPissStop);
+        LookAt(rNoTarget);
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TooClose:
+            {
+                SwitchState(PissTurn);
+            }
+
+            Thread_TurnAround:
+            {
+                SwitchState(PissTurn);
+            }
+
+            Msg_Sound_FootStep:
+            {
+                if (eagerAnd(ev.rSource == iRefHitman, LevelControl.isSneaking(ev.rSource) < 1.0))
+                {
+                    if (!bHitmanVisible)
+                    {
+                        bRunningInGarage = Bool(LevelControl.isRunning(ev.rSource));
+                        if (eagerAnd(iAlertMode == 0, eagerOr(bRunningInGarage, ev.fDistance < Float(iDifficulty * 10))))
+                        {
+                            SwitchState(PissTurn);
+                            ParentHandler(HANDLED);
+                        }
+                    }
+                }
+                ParentHandler();
+            }
+
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+
+        state PissTurn()
+        {
+            Bool bTurnRunning;
+            fAccumulatedAnger += 0.2;
+            LookAt(iRefHitman);
+            PlayAnimWait(aLookBackLeft);
+            iRepeats++;
+            SwitchState(Piss);
+
+            HandleEvent(InEvent ev)
+            {
+                Thread_TooClose:
+                {
+                }
+
+                Thread_TurnAround:
+                {
+                }
+
+                Msg_Sound_FootStep:
+                {
+                    if (eagerAnd(ev.rSource == iRefHitman, LevelControl.isSneaking(ev.rSource) < 1.0))
+                    {
+                        if (!bHitmanVisible)
+                        {
+                            bTurnRunning = Bool(LevelControl.isRunning(ev.rSource));
+                            if (eagerAnd(iAlertMode == 0, eagerOr(bTurnRunning, ev.fDistance < Float(iDifficulty * 10))))
+                            {
+                                SwitchState(PissTurn);
+                                ParentHandler(HANDLED);
+                            }
+                        }
+                    }
+                    ParentHandler();
+                }
+
+                UnknownEvent:
+                {
+                    ParentHandler();
+                }
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Thread_GoPiss:
+        {
+            PushGoal(12, 101, rNoTarget);
+            PushGoalNow(10, 102, rNoTarget);
+        }
+
+        Thread_GoToKitchen:
+        {
+            PushGoalNow(11, 110, rNoTarget);
+        }
+
+        UnknownEvent:
+        {
+            ParentHandler();
+        }
+    }
+}

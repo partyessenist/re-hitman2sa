@@ -1,0 +1,376 @@
+Script pig extends Being2
+{
+    NativeImport
+    {
+        SceneRef rSti;
+        SceneRef rFeeding;
+        ConditionList_If pigList;
+    }
+
+    int aStand, aLeft135, aRight135, aTurnQuick, aTurnSlow;
+    int aLeft45, aQuickLeft45, aQuickRight45, aRight45, aLeft90, aRight90, aDie;
+    int iCount, iSelf;
+    float fPanicEnd;
+    bool bMoved, bSoundEnabled, bPlaying;
+    int iSound;
+    SceneRef rCandidate;
+    int iOther;
+    SceneRef rOther;
+    float fChance;
+
+    constructor()
+    {
+        aStand = TrackLinkObj.getAnimHandle("Stand_Relaxed");
+        aLeft135 = TrackLinkObj.getAnimHandle("Turn_135_Left");
+        aRight135 = TrackLinkObj.getAnimHandle("Turn_135_Right");
+        aTurnQuick = TrackLinkObj.getAnimHandle("Turn_180_Quick");
+        aTurnSlow = TrackLinkObj.getAnimHandle("Turn_180_Slow");
+        aLeft45 = TrackLinkObj.getAnimHandle("Turn_45_Left");
+        aQuickLeft45 = TrackLinkObj.getAnimHandle("Turn_45_Quick_Left");
+        aQuickRight45 = TrackLinkObj.getAnimHandle("Turn_45_Quick_Right");
+        aRight45 = TrackLinkObj.getAnimHandle("Turn_45_Right");
+        aLeft90 = TrackLinkObj.getAnimHandle("Turn_90_Left");
+        aRight90 = TrackLinkObj.getAnimHandle("Turn_90_Right");
+        aDie = TrackLinkObj.getAnimHandle("Die");
+        bMoved = 0;
+        bSoundEnabled = 1;
+        bPlaying = 0;
+        TrackLinkObj.SetBloodAmount(7.0);
+        iCount = pigList.getCount();
+        iSelf = 0;
+        rCandidate = pigList.getRefNr(iSelf);
+        while (eagerOr((rCandidate != iRefThis), (iSelf > iCount)))
+        {
+            iSelf = (iSelf + 1);
+            rCandidate = pigList.getRefNr(iSelf);
+        }
+        Link.SetFootWear("*Paw*");
+        SetStartState(inSti);
+    }
+
+    function InitAnimHandles()
+    {
+    }
+
+    function RunToAnotherPig()
+    {
+        iOther = Int((Engine.random() * Float(iCount)));
+        while (iOther == iSelf)
+        {
+            iOther = Int((Engine.random() * Float(iCount)));
+        }
+        rOther = pigList.getRefNr(iOther);
+        Actor.setStopDistance(2.0);
+        RunToRefLocation(rOther);
+        Sleep(1.0);
+    }
+
+    function MoveInPen()
+    {
+        switchDist ((Engine.random() * 4.0))
+        {
+            upto 1.0:
+            {
+                WalkToRefLocationWait(rSti);
+                bMoved = 1;
+            }
+            upto 2.0:
+            {
+                RunToRefLocation(rSti);
+                Sleep(1.0);
+                bMoved = 1;
+            }
+            upto 3.0:
+            {
+                RunToAnotherPig();
+                bMoved = 1;
+            }
+            upto 4.0:
+            {
+                if (!bMoved)
+                {
+                    switchDist ((Engine.random() * 11.0))
+                    {
+                        upto 1.0:
+                        {
+                            PlayAnimWait(aStand);
+                        }
+                        upto 2.0:
+                        {
+                            PlayAnimWait(aLeft135);
+                        }
+                        upto 3.0:
+                        {
+                            PlayAnimWait(aRight135);
+                        }
+                        upto 4.0:
+                        {
+                            PlayAnimWait(aTurnQuick);
+                        }
+                        upto 5.0:
+                        {
+                            PlayAnimWait(aTurnSlow);
+                        }
+                        upto 6.0:
+                        {
+                            PlayAnimWait(aLeft45);
+                        }
+                        upto 7.0:
+                        {
+                            PlayAnimWait(aQuickLeft45);
+                        }
+                        upto 8.0:
+                        {
+                            PlayAnimWait(aQuickRight45);
+                        }
+                        upto 9.0:
+                        {
+                            PlayAnimWait(aRight45);
+                        }
+                        upto 10.0:
+                        {
+                            PlayAnimWait(aLeft90);
+                        }
+                        upto 11.0:
+                        {
+                            PlayAnimWait(aRight90);
+                        }
+                    }
+                    bMoved = 1;
+                }
+            }
+        }
+    }
+
+    function MoveToFood()
+    {
+        switchDist ((Engine.random() * 2.0))
+        {
+            upto 1.0:
+            {
+                WalkToRefLocationWait(rFeeding);
+            }
+            upto 2.0:
+            {
+                RunToRefLocation(rFeeding);
+                Sleep(1.0);
+            }
+        }
+        LookAt(iRefHitman);
+    }
+
+    function Flee()
+    {
+        switchDist ((Engine.random() * 2.0))
+        {
+            upto 1.0:
+            {
+                RunToRefLocationWait(rSti);
+            }
+            upto 2.0:
+            {
+                RunToRefLocation(rFeeding);
+                Sleep(1.0);
+            }
+        }
+    }
+
+    function MuteCalls()
+    {
+        if (bPlaying)
+        {
+            StopCall();
+        }
+        bSoundEnabled = 0;
+        SetMute(1);
+    }
+
+    function Call(String pattern, int mode)
+    {
+        if (bSoundEnabled)
+        {
+            if (bPlaying)
+            {
+                StopCall();
+            }
+            iSound = PlaySoundFromSet(pattern, mode);
+            bPlaying = 1;
+        }
+    }
+
+    function TryCall(String pattern, int mode)
+    {
+        if (bSoundEnabled)
+        {
+            if (bPlaying)
+            {
+                StopCall();
+            }
+            fChance = Engine.random();
+            if (fChance > 0.7)
+            {
+                iSound = PlaySoundFromSet(pattern, mode);
+                bPlaying = 1;
+            }
+        }
+    }
+
+    function StopCall()
+    {
+        Sound.StopSound(iSound);
+        bPlaying = 0;
+    }
+
+    function ApplyDamage(int damage)
+    {
+        SwitchState(dead);
+    }
+
+    function OnDeathCleanup()
+    {
+        Call("*Die*", 0);
+        PlayAnimWait(aDie);
+        LookAt(rNoTarget);
+    }
+
+    state dead()
+    {
+        OnDeathCleanup();
+        TrackLinkObj.SetActorDead();
+        TrackLinkObj.CreateBloodStain();
+        while (1)
+        {
+            Sleep(10000.0);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            PATHERROR:
+            {
+                bRunning = 0;
+                iPathResult = -1;
+            }
+            PATHFINISHED:
+            {
+                bRunning = 0;
+                iPathResult = 1;
+            }
+            PATHCANCELED:
+            {
+                bRunning = 0;
+                iPathResult = 2;
+            }
+            LNKANIMEND:
+            {
+                ParentHandler();
+            }
+            PATHREQUEST:
+            {
+                OnPathRequest();
+            }
+            PATHOPENDOOR:
+            {
+            }
+            PATHCANCELEDLOCKEDDOOR:
+            {
+            }
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    state inSti()
+    {
+        TryCall("*Idle*", 0);
+        MoveInPen();
+    }
+
+    state feeding()
+    {
+        TryCall("*Idle*", 0);
+        MoveToFood();
+        if ((Geom.GetDistanceToObject(iRefHitman) > 800.0))
+        {
+            SwitchState(inSti);
+        }
+    }
+
+    state Panic()
+    {
+        while ((Engine.getTime() < fPanicEnd))
+        {
+            Call("*Panic*", 0);
+            Flee();
+        }
+        SwitchState(inSti);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Thread_TurnAround:
+        {
+        }
+        ObjectVisible:
+        {
+            if ((Geom.GetDistanceToObject(iRefHitman) < 800.0))
+            {
+                SwitchState(feeding);
+            }
+        }
+        ObjectNotVisible:
+        {
+            SwitchState(inSti);
+        }
+        Msg_Sound_Shot:
+        {
+            fPanicEnd = (Engine.getTime() + 15.0);
+            SwitchState(Panic);
+        }
+        Msg_Sound_Impact:
+        {
+            fPanicEnd = (Engine.getTime() + 15.0);
+            SwitchState(Panic);
+        }
+        Msg_Sound_Pain:
+        {
+            fPanicEnd = (Engine.getTime() + 15.0);
+            SwitchState(Panic);
+        }
+        HM2_ProjectileHit:
+        {
+            fBreathInterval = 1.0;
+            tLastHit.fPosX = ev.PosX;
+            tLastHit.fPosY = ev.PosY;
+            tLastHit.fPosZ = ev.PosZ;
+            tLastHit.fDirX = ev.DirX;
+            tLastHit.fDirY = ev.DirY;
+            tLastHit.fDirZ = ev.DirZ;
+            tLastHit.iDamage = ev.Damage;
+            tLastHit.sAnimation = ev.Animation;
+            tLastHit.iAmmoType = ev.AmmoType;
+            tLastHit.iBone = ev.Bone;
+            tLastHit.iRefSource = ev.Source;
+            tLastHit.iType = ev.Type;
+            tLastHit.iBig = ev.Big;
+            if (eagerAnd(eagerAnd(tLastHit.iType != 3, tLastHit.iType != 4), tLastHit.iType != 6))
+            {
+                ApplyDamage(tLastHit.iDamage);
+            }
+            Handler
+            {
+                if (eagerAnd((m_iHitpoints > 0), (fUnconsciousTime == 0.0)))
+                {
+                    OnSurvivingHit();
+                }
+            }
+        }
+        Msg_StartAnimation:
+        {
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

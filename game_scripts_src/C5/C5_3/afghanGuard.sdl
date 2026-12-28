@@ -1,0 +1,192 @@
+Script afghanGuard extends Guard2
+{
+    NativeImport
+    {
+        SceneRef rTortureVictim;
+    }
+
+    bool bTargetingVictim;
+    String sCheckedSuit;
+    float fGuardTextDuration;
+
+    constructor()
+    {
+        bTargetingVictim = 0;
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit == "ArmySheikLieutenant_HMas")
+        {
+            fRecognitionRadius = Float(iValue600);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        else if (sSuit == "ArmySheikSoldier_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue450);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        if (sSuit == "RegularAfghanmales_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue320);
+            fSuitFamiliarity = 1.0;
+            return 0;
+        }
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function int IsSuspicious(SceneRef rPerson)
+    {
+        sCheckedSuit = LevelControl.getSuitName(rPerson);
+        if (!AcceptSuit(sCheckedSuit))
+            return 1;
+        if (eagerOrFloat(fuzzy(eagerOrFloat(fuzzy(LevelControl.IsKilling(rPerson)),
+                                           LevelControl.IsDraggingBody(rPerson))),
+                         LevelControl.IsChangingClothes(rPerson)))
+            return 1;
+        return 0;
+    }
+
+    function ShowTextAndWait(String sText)
+    {
+        fGuardTextDuration = Dialog.ShowText(sText);
+        WaitUntilTextHidden();
+        Dialog.RemoveText();
+    }
+
+    function PlayAttackLine()
+    {
+        switchDist (Engine.random() * 20.0)
+        {
+            upto 1.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/1", iRefThis, 100.0, 1.5); }
+            upto 2.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/2", iRefThis, 100.0, 1.5); }
+            upto 3.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/3", iRefThis, 100.0, 1.5); }
+            upto 4.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/4", iRefThis, 100.0, 1.5); }
+            upto 5.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/5", iRefThis, 100.0, 1.5); }
+            upto 6.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/6", iRefThis, 100.0, 1.5); }
+            upto 7.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/7", iRefThis, 100.0, 1.5); }
+            upto 8.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/8", iRefThis, 100.0, 1.5); }
+            upto 9.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/9", iRefThis, 100.0, 1.5); }
+            upto 10.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/10", iRefThis, 100.0, 1.5); }
+            upto 11.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/11", iRefThis, 100.0, 1.5); }
+            upto 12.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/12", iRefThis, 100.0, 1.5); }
+            upto 13.0: { Dialog.OneLiner("/C5-2/Guards/Aggressive/13", iRefThis, 100.0, 1.5); }
+            upto 20.0: {}
+        }
+    }
+
+    function OnAttackTarget()
+    {
+        Fork(attackdialog);
+    }
+
+    state Guard()
+    {
+        if (bTargetingVictim)
+        {
+            LookAt(rNoTarget);
+            LockAim(rNoTarget);
+            LockFacing(rNoTarget);
+            rTarget = rNoTarget;
+            bTargetingVictim = 0;
+        }
+        PlayAnimLoop(aGuardRelaxed);
+        ReturnToGuardPoint();
+        iAlertMode = 0;
+        HolsterWeapon();
+        fGuardStart = Engine.getTime();
+        Sleep(5.0);
+        if (tFuzzyOut.fAlert > 0.2)
+            AlertLookout();
+        else
+            RelaxedLookout();
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state attackdialog()
+    {
+        PlayAttackLine();
+        Terminate();
+    }
+
+    state killTortureVictim()
+    {
+        int iRetries;
+        bTargetingVictim = 1;
+        Sleep(Engine.random() + 1.0);
+        DrawWeapon();
+        LookAt(rTortureVictim);
+        LockAim(rTortureVictim);
+        LockFacing(rTortureVictim);
+        rTarget = rTortureVictim;
+        ChooseGunPose();
+
+        iRetries = 5;
+        while (!TrackLinkObj.CheckFireTarget() && iRetries)
+        {
+            if (!bBusy)
+                TryWalkLeftOrRight();
+            iRetries--;
+            Sleep(1.5);
+        }
+        StandardGuardAttack();
+        if (LevelControl.isDeadBody(rTortureVictim))
+        {
+            TrackLinkObj.IsBodyReported(rTortureVictim);
+            LookAt(rNoTarget);
+            LockAim(rNoTarget);
+            LockFacing(rNoTarget);
+            rTarget = rNoTarget;
+        }
+        else
+        {
+            Actor.setStopDistance(3.5);
+            RunToRefLocation(rTortureVictim);
+            SwitchState(killTortureVictim);
+        }
+        LookAt(rNoTarget);
+        LockAim(rNoTarget);
+        LockFacing(rNoTarget);
+        rTarget = rNoTarget;
+        SwitchState(Alert.StandDown);
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_Impact: {}
+            Msg_Sound_Die: {}
+            Msg_Sound_Pain: {}
+            Msg_Sound_Shot: {}
+            Msg_Sound_SilentShot: {}
+            Msg_Sound_Empty: {}
+            Thread_TurnAround: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ObjectVisible:
+        {
+            if (!bHitmanVisible)
+            {
+                if (eagerAnd(ev.rObject == rTortureVictim, !LevelControl.isDeadBody(ev.rObject)))
+                    SwitchState(killTortureVictim);
+            }
+            if (ev.rObject == rTortureVictim)
+            {
+                RecordDeadBody(ev.rObject);
+                TrackLinkObj.IsBodyReported(ev.rObject);
+            }
+            else
+                InheritedHandler();
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

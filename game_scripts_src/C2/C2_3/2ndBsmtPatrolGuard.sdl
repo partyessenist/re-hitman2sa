@@ -1,0 +1,54 @@
+InEvent CIACutStarted {}
+InEvent CIACutEnded {}
+
+Script _2ndBsmtPatrolGuard extends PatrolGuard
+{
+    // One four-byte cell is present, with no reads or writes in this script.
+    int iUnused;
+
+    constructor()
+    {
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        SetStartState(Patrol);
+    }
+
+    // The numbers follow the argument order of EvaluateFuzzy in Man2.
+    function int AcceptSuit(String sSuit)
+    {
+        if (Bool(sSuit.contains("Officer")))
+        {
+            fRecognitionRadius = Float(iValue320);
+            fXenophobia = 0.0;
+            fTrespassAnnoyance = 0.0;
+            fSuitFamiliarity = 1.0;
+            fRunAnnoyance = 0.5;
+            fProximityAnnoyance = 0.5;
+            return 1;
+        }
+
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    state PauseWhileCut()
+    {
+        Scene.CopyObjectPosDir(iRefThis, GuardPoint);
+        Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            CIACutEnded: { SwitchState(Patrol); }
+            UnknownEvent: {}
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CIACutStarted: { SwitchState(PauseWhileCut); }
+        CIACutEnded: { SwitchState(Patrol); }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

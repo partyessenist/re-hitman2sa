@@ -1,0 +1,448 @@
+InEvent ShotTheHeart {}
+InEvent AllDead {}
+InEvent SergeiFreaks {}
+InEvent ForceStandDown {}
+
+Script sergei extends Guard2
+{
+    NativeImport
+    {
+        SceneRef rVittorio;
+        ConditionList_If WPListRight;
+        ConditionList_If WPListLeft;
+    }
+
+    SceneRef rPriest;
+    int iWaypoints;
+    bool bRight;
+    int iWaypoint;
+    SceneRef rNext, rCurrent;
+    int iCover;
+    bool bAllDead;
+    int iTaunt;
+    bool bShot;
+    SceneRef rStart;
+    float fEntered;
+    bool bUnused6A0, bInside, bSkipTaunt;
+    int iEntries;
+    bool bTalking, bStandDownTimer;
+    String sPoint, sSuffix, sTaunt;
+
+    constructor()
+    {
+        rPriest = rVittorio;
+        bRight = 0;
+        iWaypoint = 0;
+        iCover = 0;
+        bAllDead = 0;
+        iTaunt = 1;
+        bShot = 0;
+        bUnused6A0 = 1;
+        bInside = 0;
+        bSkipTaunt = 0;
+        iEntries = 0;
+        bTalking = 0;
+        bStandDownTimer = 0;
+        iWaypoint = 0;
+        if ((Engine.random() > 0.5))
+        {
+            bRight = 1;
+            iWaypoints = WPListRight.GetCount();
+            rNext = WPListRight.getRefNr(iWaypoint);
+        } else {
+            bRight = 0;
+            iWaypoints = WPListLeft.GetCount();
+            rNext = WPListLeft.getRefNr(iWaypoint);
+        }
+        rCurrent = rNext;
+        rStart = Actor.GetInitialRefPos();
+        iDNACode = 0;
+        SetStartState(Startup);
+    }
+
+    function OnPathRequest()
+    {
+        AdvanceRoute();
+    }
+
+    function OnHitLocation21(int damage)
+    {
+    }
+
+    function OnAttackTarget()
+    {
+        if (!bStandDownTimer)
+        {
+            Fork(ForceStandDownTimer);
+        }
+    }
+
+    function int AcceptSuit(String suit)
+    {
+        return 0;
+    }
+
+    function AdvanceRoute()
+    {
+        iWaypoint++;
+        if (iWaypoint == iWaypoints)
+        {
+            iWaypoint = 0;
+        }
+        if (bRight)
+        {
+            rNext = WPListRight.getRefNr(iWaypoint);
+        } else {
+            rNext = WPListLeft.getRefNr(iWaypoint);
+        }
+        sPoint = Scene.NameForObject(rCurrent);
+        if (Bool(sPoint.contains("crouch")))
+        {
+            iCover = 1;
+        } else {
+            if (Bool(sPoint.contains("continue")))
+            {
+                iCover = 2;
+            } else {
+                if (Bool(sPoint.contains("final")))
+                {
+                    iCover = 3;
+                } else {
+                    iCover = 0;
+                }
+            }
+        }
+    }
+
+    function String NextTaunt()
+    {
+        switch (iTaunt)
+        {
+            case 1:
+            {
+                sSuffix = "1";
+            }
+            case 2:
+            {
+                sSuffix = "4";
+            }
+            case 3:
+            {
+                sSuffix = "9";
+            }
+            case 4:
+            {
+                sSuffix = "9c";
+            }
+            case 5:
+            {
+                sSuffix = "9e";
+            }
+        }
+        iTaunt++;
+        if (iTaunt > 5)
+        {
+            iTaunt = 1;
+        }
+        sTaunt = "/C8-1/Sergei/Taunting_HM/After_Confession_Booth/" # sSuffix;
+        return sTaunt;
+    }
+
+    function LookAround()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.3:
+            {
+                PlayAnimWait(aLookAround);
+            }
+            upto 0.5:
+            {
+                PlayAnimWait(aLookBackLeft);
+            }
+            upto 1.0:
+            {
+                PlayAnimWait(aLookBackRight);
+            }
+        }
+        PlayAnimWait(aStandTenseArmed);
+    }
+
+    function HandleSergeiGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 1:
+            {
+                SwitchState(WaitForAllDead);
+            }
+            case 2:
+            {
+                SwitchState(WaitForHM);
+            }
+            case 3:
+            {
+                SwitchState(WaitForFreaks);
+            }
+            case 4:
+            {
+                SwitchState(FleeHM);
+            }
+            case 5:
+            {
+                SwitchState(TakeCover);
+            }
+            default:
+            {
+                HandleGuardGoal(goal, target);
+            }
+        }
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        HandleSergeiGoal(goal, target);
+    }
+
+    state Startup()
+    {
+        bool bDone;
+        bDone = 0;
+        WaitForCondition(bDone);
+        Scene.CopyObjectPosDir(iRefThis, rStart);
+        PushGoalNow((iValue1000 + 20), 1, rNoTarget);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_End:
+            {
+                bDone = 1;
+            }
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    state TalkPause()
+    {
+        Sleep(10.0);
+        bTalking = 0;
+        Terminate();
+    }
+
+    state Normal()
+    {
+        PushGoalNow((iValue1000 + 2), 4, rNoTarget);
+    }
+
+    state ForceStandDownTimer()
+    {
+        bStandDownTimer = 1;
+        Sleep((5.0 + (Engine.random() * 10.0)));
+        Geom.sendScriptCommand(iRefThis, "ForceStandDown");
+        bStandDownTimer = 0;
+        Terminate();
+    }
+
+    state WaitForAllDead()
+    {
+        PlayAnimWait(aStandRelaxedMan);
+        Scene.CopyObjectPosDir(iRefThis, rStart);
+
+        HandleEvent(InEvent ev)
+        {
+            AllDead:
+            {
+                bAllDead = 1;
+                Actor.sendScriptCommand(rVittorio, "AllDead");
+                PopGoal();
+                PushGoalNow((iValue1000 + 15), 2, rNoTarget);
+            }
+            LNKANIMEND:
+            {
+                ParentHandler();
+            }
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    state WaitForHM()
+    {
+        if (eagerOr(eagerAnd(bInside, ((Engine.getTime() - fEntered) > 15.0)), (iEntries > 4)))
+        {
+            LevelControl.SendCommand("SergeiLoosesIt");
+            PushGoalNow((iValue1000 + 10), 3, rNoTarget);
+            FinishGoal();
+        }
+        PlayAnimWait(aStandRelaxedMan);
+        Scene.CopyObjectPosDir(iRefThis, rStart);
+
+        HandleEvent(InEvent ev)
+        {
+            ShotTheHeart:
+            {
+                if (eagerAnd(!bShot, bAllDead))
+                {
+                    bShot = 1;
+                    m_iHitpoints -= 10;
+                    LevelControl.SendCommand("ShotTheHeart");
+                    PopGoal();
+                    PushGoalNow((iValue1000 + 10), 3, rNoTarget);
+                }
+            }
+            CheckInsideEnter:
+            {
+                ParentHandler();
+            }
+            CheckInsideLeave:
+            {
+                ParentHandler();
+            }
+            LNKANIMEND:
+            {
+                ParentHandler();
+            }
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    state WaitForFreaks()
+    {
+        Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            SergeiFreaks:
+            {
+                Actor.sendScriptCommand(rVittorio, "SergeiFreaks");
+                PopGoal();
+                PushGoalNow((iValue1000 - 50), 4, rNoTarget);
+                ProcessGoal();
+            }
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    state FleeHM()
+    {
+        String sLine;
+        LookAt(rNoTarget);
+        LockAim(rNoTarget);
+        LockFacing(rNoTarget);
+        if (eagerAnd(!bSkipTaunt, !bTalking))
+        {
+            sLine = NextTaunt();
+            bTalking = 1;
+            Fork(TalkPause);
+            Dialog.OneLiner(sLine, iRefThis, 100.0, 2.5);
+        } else {
+            bSkipTaunt = 0;
+        }
+        RunToRefLocationWait(rCurrent);
+        rCurrent = rNext;
+        if (iCover == 1)
+        {
+            PlayAnimLoop(aGunKneeling);
+            PushGoalNow((iValue1000 - 40), 5, rNoTarget);
+        } else {
+            if (iCover != 2)
+            {
+                PlayAnimLoop(aGun02);
+                PushGoalNow((iValue1000 - 40), 5, rNoTarget);
+            }
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround:
+            {
+            }
+            Thread_TooClose:
+            {
+            }
+            Msg_Sound_FootStep:
+            {
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state TakeCover()
+    {
+        int iUnused;
+        iUnused = 0;
+        while ((Geom.GetDistanceToObject(iRefHitman) > 300.0))
+        {
+            LookAround();
+        }
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround:
+            {
+            }
+            Thread_TooClose:
+            {
+            }
+            ObjectVisible:
+            {
+                if (ev.rObject == iRefHitman)
+                {
+                    PopGoal();
+                    NewTarget(iRefHitman);
+                    SwitchState(Guard2.AttackTarget);
+                }
+                ParentHandler();
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckInsideEnter:
+        {
+            if (bAllDead)
+            {
+                bInside = 1;
+                fEntered = Engine.getTime();
+                iEntries++;
+            }
+        }
+        CheckInsideLeave:
+        {
+            if (bAllDead)
+            {
+                bInside = 0;
+            }
+        }
+        ForceStandDown:
+        {
+            TrackLinkObj.EraseGoal(4);
+            TrackLinkObj.EraseGoal(5);
+            TrackLinkObj.EraseGoal(502);
+            PushGoalNow((iValue1000 - 50), 4, rNoTarget);
+        }
+        Thread_TurnAround:
+        {
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

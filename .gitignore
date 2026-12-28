@@ -1,0 +1,7 @@
+/build/
+/local.json
+/reference/
+*.ico
+__pycache__/
+*.py[cod]
+/.vs/

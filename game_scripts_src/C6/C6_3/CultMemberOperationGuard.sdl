@@ -1,0 +1,157 @@
+InEvent SetGuardPos { SceneRef rPoint; }
+InEvent LightsOn {}
+InEvent LightsOff {}
+InEvent CultLeaderDied {}
+
+Script CultMemberOperationGuard extends CultMemberBase
+{
+    int aRise, aWalkAlt, aWalkTurn;
+    bool bLightsOn;
+    SceneRef rFoundItem, rOperationHand;
+    String sOperationHandItem;
+
+    constructor()
+    {
+        aRise = TrackLinkObj.getAnimHandle("Crouch_Rise");
+        aWalkAlt = TrackLinkObj.getAnimHandle("Walk_Alt01");
+        aWalkTurn = TrackLinkObj.getAnimHandle("Walk_Turn180");
+        bLightsOn = 1;
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 100: { SwitchState(AlarmMode); }
+            default: { DispatchCultGoal(iGoal, rTarget); }
+        }
+    }
+
+    function int HasItem(SceneRef rOwner, String sItem)
+    {
+        rFoundItem = Item.GetRef(rOwner, sItem);
+        if (rFoundItem)
+            return 1;
+        else
+            return 0;
+    }
+
+    function int HasUnexpectedItem()
+    {
+        rOperationHand = Item.GetRHandItem(iRefHitman);
+        if (rOperationHand == rNoTarget)
+            return 0;
+        sOperationHandItem = Item.GetName(rOperationHand);
+        if (sOperationHandItem == "CloseCombatScalpel")
+            return 0;
+        return 1;
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (!bLightsOn)
+        {
+            fRecognitionRadius = 1.0;
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        if (sSuit == "Patient_HMas")
+        {
+            fRecognitionRadius = Float(iValue450);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        else if (sSuit == "BodyguardIndia_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue450);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        else if (sSuit == "CultMemberMale_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue450);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        else if (sSuit == "Doctor_01_HMas")
+        {
+            if (!HasUnexpectedItem())
+            {
+                fRecognitionRadius = Float(iValue250) - 100.0;
+                fSuitFamiliarity = 1.0;
+                return 1;
+            }
+            else
+            {
+                fRecognitionRadius = Float(iValue600);
+                fSuitFamiliarity = 0.0;
+                return 0;
+            }
+        }
+        fRecognitionRadius = Float(iValue600);
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    state Blind()
+    {
+        SetVisibilityMultiplier(0.01);
+        while (!bLightsOn)
+        {
+            switchDist (Engine.random())
+            {
+                upto 0.1:
+                {
+                    PlayAnimWait(aHideCrouch);
+                    PlayAnimWait(aRise);
+                }
+                upto 0.2: { PlayAnimWait(aTurn180Slow); }
+                upto 0.4: { CheckPlayAnimWait(aTurn135Right); }
+                upto 0.55: { CheckPlayAnimWait(aTurn135Left); }
+                upto 0.8: { CheckPlayAnimWait(aWalkAlt); }
+                upto 1.0: { CheckPlayAnimWait(aWalkTurn); }
+            }
+        }
+        SetVisibilityMultiplier(1.0);
+        FinishGoal();
+        Sleep(10000000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            LightsOn:
+            {
+                SetVisibilityMultiplier(1.0);
+                bLightsOn = 1;
+            }
+            ObjectVisible: { ParentHandler(HANDLED); }
+            Thread_Angry: {}
+            HM2_ProjectileHit:
+            {
+                SetVisibilityMultiplier(1.0);
+                ParentHandler();
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state HitmanKillingLeader()
+    {
+        if (eagerAnd(iAlertMode == 0, bHitmanVisible))
+            SpeakLine("/C6-3/Basement/Doctor/StopsHitman", 100.0, 1.5);
+        Sleep(15.0);
+        NewTarget(iRefHitman);
+        SwitchState(AttackTarget);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        SetGuardPos: { GuardPoint = ev.rPoint; }
+        LightsOff:
+        {
+            bLightsOn = 0;
+            PushGoalNow(1000, 100, rNoTarget);
+        }
+        CultLeaderDied: { SwitchState(HitmanKillingLeader); }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

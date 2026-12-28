@@ -1,0 +1,199 @@
+InEvent AlarmActivated { SceneRef rGuardPoint; }
+InEvent ElevatorAlarm {}
+InEvent LightsAreOut {}
+InEvent LightsAreOn {}
+InEvent turnOnGenerator {}
+
+Script InsideGuard extends afghanGuard
+{
+    NativeImport
+    {
+        ConditionList_If alarmSwitches;
+        SceneRef rLevelControl;
+        SceneRef rGeneratorSwitch;
+        SceneRef CheckElevatorPos;
+    }
+
+    int aOpenDoor, aAimGun, aAimRifle, aLookUp;
+    SceneRef rAlarmSwitch;
+    int iAlarmCount;
+    bool bAlarmActivated, bUnused;
+    Vector tAlarmPosition;
+    String sUnused;
+    bool bStartingGenerator;
+    int iAlarmIndex;
+    float fNearestDistance, fAlarmDistance;
+    SceneRef rCandidateSwitch;
+
+    constructor()
+    {
+        aOpenDoor = TrackLinkObj.getAnimHandle("UB_Open_door");
+        aAimGun = TrackLinkObj.getAnimHandle("ub_Aim_Gun");
+        aAimRifle = TrackLinkObj.getAnimHandle("ub_Aim_Rifle");
+        aLookUp = TrackLinkObj.getAnimHandle("Ub_LookUp");
+        bStartingGenerator = 0;
+        bAlarmActivated = 0;
+        bUnused = 1;
+        iAlarmCount = alarmSwitches.getCount();
+        SetStartState(Guard);
+    }
+
+    function ScaleVisibility(float fScale)
+    {
+        fAlertVisRange *= fScale;
+        fRelaxedVisRange *= fScale;
+        fAlertVisSpeed *= fScale;
+        fRelaxedVisSpeed *= fScale;
+    }
+
+    function FindNearestSwitch()
+    {
+        iAlarmIndex = 0;
+        rAlarmSwitch = alarmSwitches.getRefNr(0);
+        fNearestDistance = TrackLinkObj.GetDistanceToObject(rAlarmSwitch);
+        iAlarmIndex++;
+        while (iAlarmIndex < iAlarmCount)
+        {
+            rCandidateSwitch = alarmSwitches.getRefNr(iAlarmIndex);
+            fAlarmDistance = TrackLinkObj.GetDistanceToObject(rCandidateSwitch);
+            if (fAlarmDistance < fNearestDistance)
+            {
+                rAlarmSwitch = rCandidateSwitch;
+                fNearestDistance = fAlarmDistance;
+            }
+            iAlarmIndex++;
+        }
+    }
+
+    function UnknownHook18B2()
+    {
+        Fork(attackdialog);
+        NewTarget(iRefHitman);
+        tAlarmPosition = TrackLinkObj.getPosition();
+        if (iAlertMode != 1)
+        {
+            if (!bAlarmActivated)
+                SwitchAbsDerivedState(triggerAlarm);
+        }
+    }
+
+    function ReturnToGuardPoint()
+    {
+        if (bStartingGenerator)
+            SwitchState(startGenerator);
+    }
+
+    function OnDeathCleanup()
+    {
+        OnDeathExtra();
+        if (bStartingGenerator)
+        {
+            bStartingGenerator = 0;
+            TrackLinkObj.sendScriptCommand(rGeneratorSwitch, "KilledInAction");
+        }
+        StopPath();
+        LockAim(rNoTarget);
+        LockFacing(rNoTarget);
+        TrackLinkObj.SlipLeftHandItem();
+        TrackLinkObj.SlipRightHandItem();
+    }
+
+    state triggerAlarm()
+    {
+        if (Bool(!Mute)) {}
+        if (!bAlarmActivated)
+        {
+            FindNearestSwitch();
+            RunToRefLocationWait(rAlarmSwitch);
+            PlayAnimWait(aOpenDoor);
+            DrawWeapon();
+            if (iWeaponType == 1)
+                PlayAnimLoop(aAimGun);
+            else if (eagerOr(iWeaponType == 2, iWeaponType == 3))
+                PlayAnimLoop(aAimRifle);
+
+            bAlarmActivated = 1;
+            TrackLinkObj.sendScriptCommand_r(rLevelControl, "AlarmActivated", GuardPoint);
+        }
+        if (bHitmanVisible)
+            SwitchAbsDerivedState(AttackTarget);
+        RunToPosAndAttack(tAlarmPosition.fX, tAlarmPosition.fY, tAlarmPosition.fZ);
+        SwitchAbsDerivedState(AttackTarget);
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state startGenerator()
+    {
+        TrackLinkObj.setStopDistance(1.0);
+        RunToRefLocationWait(rGeneratorSwitch);
+        PlayAnimWait(aOpenDoor);
+        bStartingGenerator = 0;
+        TrackLinkObj.sendCommand(rGeneratorSwitch, "ActivateLight");
+        SwitchAbsDerivedState(returnToGuardPoint);
+
+        HandleEvent(InEvent ev)
+        {
+            LightsAreOn: { SwitchState(returnToGuardPoint); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state returnToGuardPoint()
+    {
+        RunToRefLocationWait(GuardPoint);
+        SwitchAbsDerivedState(Guard);
+    }
+
+    state runAndCheckElevator()
+    {
+        bAlarmActivated = 1;
+        LookAt(iRefHitman);
+        RunAndAttack(CheckElevatorPos);
+        PlayAnim(aLookUp);
+        PlayAnimWait(aStandTenseArmed);
+        bAlarmActivated = 1;
+        SwitchState(returnToGuardPoint);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ObjectVisible:
+        {
+            if (iAlertMode != 1)
+            {
+                if (ValidateAttack(ev.rObject))
+                {
+                    iAlertMode = 1;
+                    tAlarmPosition = TrackLinkObj.getPosition();
+                    NewTarget(iRefHitman);
+                    SwitchAbsDerivedState(triggerAlarm);
+                }
+            }
+            InheritedHandler(HANDLED);
+        }
+        Msg_Sound_Shot:
+        {
+            if (ev.PosY < -200.0)
+                InheritedHandler();
+        }
+        AlarmActivated: { bAlarmActivated = 1; }
+        ElevatorAlarm:
+        {
+            if (CheckElevatorPos != rNoTarget)
+                SwitchState(runAndCheckElevator);
+        }
+        LightsAreOut: { ScaleVisibility(0.1); }
+        LightsAreOn: { ScaleVisibility(10.0); }
+        turnOnGenerator:
+        {
+            bStartingGenerator = 1;
+            SwitchState(startGenerator);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

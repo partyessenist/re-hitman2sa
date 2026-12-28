@@ -1,0 +1,231 @@
+InEvent LightsOn;
+InEvent LightsOff;
+InEvent Alarm;
+InEvent AlarmEnd;
+InEvent SafeAlarm;
+InEvent levelEnd;
+
+Script SidjanBodyGuard extends Guard2
+{
+    bool bAlarmReported;
+    float fGuardDialogDuration;
+    String sObservedSuit;
+
+    constructor()
+    {
+        bAlarmReported = 0;
+    }
+
+    function PlayDialog(String line)
+    {
+        fGuardDialogDuration = Dialog.ShowText(line);
+        WaitUntilTextHidden();
+        Dialog.RemoveText();
+    }
+
+    function DarknessLine()
+    {
+        SwitchDist(Engine.random() * 4.0)
+        {
+            Upto 1.0: { Dialog.OneLiner("/C4-3/Girlsquad/ActionMode1", iRefThis, 100.0, 1.5); }
+            Upto 2.0: { Dialog.OneLiner("/C4-3/Girlsquad/ActionMode2", iRefThis, 100.0, 1.5); }
+            Upto 3.0: { Dialog.OneLiner("/C4-3/Girlsquad/ActionMode3", iRefThis, 100.0, 1.5); }
+            Upto 4.0: { Dialog.OneLiner("/C4-3/Girlsquad/ActionMode4", iRefThis, 100.0, 1.5); }
+        }
+    }
+
+    function AlarmLine()
+    {
+        SwitchDist(Engine.random() * 4.0)
+        {
+            Upto 1.0: { Dialog.OneLiner("/C4-3/Girlsquad/ActionMode5", iRefThis, 100.0, 1.5); }
+            Upto 2.0: { Dialog.OneLiner("/C4-3/Girlsquad/ActionMode6", iRefThis, 100.0, 1.5); }
+            Upto 3.0: { Dialog.OneLiner("/C4-3/Girlsquad/ActionMode7", iRefThis, 100.0, 1.5); }
+            Upto 4.0: { Dialog.OneLiner("/C4-3/Girlsquad/ActionMode8", iRefThis, 100.0, 1.5); }
+        }
+    }
+
+    function ScaleVisibility(float scale)
+    {
+        fAlertVisRange = scale * fAlertVisRange;
+        fRelaxedVisRange = scale * fRelaxedVisRange;
+        fAlertVisSpeed = scale * fAlertVisSpeed;
+        fRelaxedVisSpeed = scale * fRelaxedVisSpeed;
+    }
+
+    function int AcceptSuit(String suit)
+    {
+        if (suit == "GuardsSidjan_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue450);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function int IsSuspicious(SceneRef rObject)
+    {
+        sObservedSuit = LevelControl.getSuitName(rObject);
+        if (!AcceptSuit(sObservedSuit))
+            return 1;
+        if (eagerOrFloat(fuzzy(eagerOrFloat(fuzzy(eagerOr(IsTarget(rObject), LevelControl.IsKilling(rObject))),
+                                          LevelControl.IsDraggingBody(rObject))),
+                         LevelControl.IsChangingClothes(rObject)))
+            return 1;
+        return 0;
+    }
+
+    state ExamineHelpRequest()
+    {
+        bool bCheckSuit;
+        SceneRef rCaller, rReportedTarget;
+
+        bCheckSuit = 0;
+        iAlertMode = 2;
+        rCaller = tHelpRequest.Source;
+        TurnToObject(rCaller, 1);
+        TrackLinkObj.SendCommand_r(tHelpRequest.Source, "HelpRequestAccepted", iRefThis);
+        if (!bHitmanVisible)
+            PlayAnimWait(aGuardListening04);
+        rReportedTarget = tHelpRequest.Target;
+        if (tHelpRequest.Type == 0)
+        {
+            iAlertMode = 2;
+            NewTarget(rReportedTarget);
+            sTargetSuit = tHelpRequest.Name;
+            if (sTargetSuit != String())
+                m_Arbiter.BroadCastTargetMsg(iRefThis, rTarget, sTargetSuit,
+                    "AllLevels/Info/SuspectBehaviour/" # sTargetSuit);
+            else
+                m_Arbiter.BroadCastTargetMsg(iRefThis, rTarget, sTargetSuit, String());
+
+            if (bHitmanVisible)
+                SwitchAbsDerivedState(Guard2.AttackTarget);
+            LockAim(rNoTarget);
+            if (!bDroppedWeapon)
+                drawWeapon();
+            StartPath();
+            Actor.setStopDistance(3.0);
+            if (eagerAnd(eagerAnd(tHelpRequest.Type == 0,
+                PositionInSentryRange(tHelpRequest.PosX, tHelpRequest.PosY, tHelpRequest.PosZ)), !bBusy))
+                RunToAbsLocationWait(tHelpRequest.PosX, tHelpRequest.PosY, tHelpRequest.PosZ);
+            else
+                WalkToAbsLocationWait(tHelpRequest.PosX, tHelpRequest.PosY, tHelpRequest.PosZ);
+            SwitchAbsDerivedState(Guard2.Alert.StandDown);
+        }
+        if (tHelpRequest.Type == 1)
+        {
+            rDeadBody = tHelpRequest.Target;
+            if (Bool(!IsRecordedBody(rDeadBody)))
+            {
+                TrackLinkObj.setStopDistance(1.0);
+                RunToAbsLocationWait(tHelpRequest.PosX, tHelpRequest.PosY, tHelpRequest.PosZ);
+                PlayAnim(aDefaultRelaxed);
+                LookAt(rDeadBody);
+                PlayUnlockedAnimWait(aLookDown);
+                ExamineBody(rDeadBody);
+            }
+            ProcessGoal();
+        }
+        if (tHelpRequest.Type == 2)
+        {
+            iAlertMode = 2;
+            bCheckSuit = 1;
+            GUI.DisplayWarning("AllLevels/Info/CivilianHasWarnedGuards");
+            if (eagerAnd(bHitmanVisible,
+                Scene.getDistBetweenObjectAndPos(iRefHitman, tHelpRequest.PosX,
+                    tHelpRequest.PosY, tHelpRequest.PosZ) < 1000.0))
+                SwitchState(Guard2.FriskSearchHitman);
+            LockAim(rNoTarget);
+            if (!bDroppedWeapon)
+                drawWeapon();
+            StartPath();
+            Actor.setStopDistance(3.0);
+            if (tHelpRequest.Type == 0)
+                RunToAbsLocationWait(tHelpRequest.PosX, tHelpRequest.PosY, tHelpRequest.PosZ);
+            else
+                WalkToAbsLocationWait(tHelpRequest.PosX, tHelpRequest.PosY, tHelpRequest.PosZ);
+            SwitchAbsDerivedState(Guard2.Alert.StandDown);
+        }
+        SwitchAbsDerivedState(Guard2.Alert.StandDown);
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                if (eagerAnd(ev.rObject == iRefHitman, bCheckSuit) && !LevelControl.IsCharacterArmed(iRefHitman))
+                {
+                    if (Scene.getDistBetweenObjectAndPos(iRefHitman, tHelpRequest.PosX,
+                        tHelpRequest.PosY, tHelpRequest.PosZ) < 1000.0)
+                        SwitchState(Guard2.FriskSearchHitman);
+                    else
+                        ParentHandler();
+                }
+                else
+                    ParentHandler();
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state lightsOff()
+    {
+        SwitchDist(Engine.random() * 10.0)
+        {
+            Upto 2.0: { DarknessLine(); }
+            Upto 10.0: {}
+        }
+        SwitchState(Guard2.GuardAlert);
+    }
+
+    state alarmOn()
+    {
+        if (!bAlarmReported)
+        {
+            SwitchDist(Engine.random() * 10.0)
+            {
+                Upto 3.0: { AlarmLine(); }
+                Upto 10.0: {}
+            }
+            bAlarmReported = 1;
+        }
+        SwitchState(Guard2.GuardAlert);
+    }
+
+    state doNothing()
+    {
+        Sleep(10000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Thread_TurnAround: {}
+        levelEnd: { SwitchState(doNothing); }
+        LightsOff:
+        {
+            ScaleVisibility(0.1);
+            SwitchState(lightsOff);
+        }
+        LightsOn:
+        {
+            ScaleVisibility(10.0);
+            SwitchState(Guard2.Alert.StandDown);
+        }
+        Alarm: { SwitchState(alarmOn); }
+        SafeAlarm: { SwitchState(alarmOn); }
+        AlarmEnd:
+        {
+            bAlarmReported = 0;
+            if (iAlertMode != 1)
+                SwitchState(Guard2.Alert.StandDown);
+        }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

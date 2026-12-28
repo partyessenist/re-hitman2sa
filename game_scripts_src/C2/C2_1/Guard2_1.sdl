@@ -1,0 +1,97 @@
+InEvent DenyAccess {}
+
+Script Guard2_1 extends Guard2
+{
+    constructor()
+    {
+        EnableBreathing(1);
+        fVisRange = 5000.0;
+        TrackLinkObj.SetVisRangeSpeed(fVisRange, fVisSpeed);
+    }
+
+    function DenyGesture()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.5:  { PlayAnim(aDenyAccess); }
+            upto 0.75: { PlayAnim(aDenyAccess02); }
+            upto 1.0:  { PlayAnim(aDenyAccess03); }
+        }
+    }
+
+    function SmallTalk()
+    {
+        if (Engine.random() < 0.5)
+        {
+            switchDist (Engine.random() * 9.0)
+            {
+                upto 1.0: { Dialog.OneLiner("C2-1/GuardstoHM/1smalltalk", iRefThis, 70.0, 1.5); }
+                upto 2.0: { Dialog.OneLiner("C2-1/GuardstoHM/2smalltalk", iRefThis, 70.0, 1.5); }
+                upto 3.0: { Dialog.OneLiner("C2-1/GuardstoHM/3smalltalk", iRefThis, 70.0, 1.5); }
+                upto 4.0: { Dialog.OneLiner("C2-1/GuardstoHM/9smalltalk", iRefThis, 70.0, 1.5); }
+                upto 5.0: { Dialog.OneLiner("C2-1/GuardstoHM/5smalltalk", iRefThis, 70.0, 1.5); }
+                upto 6.0: { Dialog.OneLiner("C2-1/GuardstoHM/6smalltalk", iRefThis, 70.0, 1.5); }
+                upto 7.0: { Dialog.OneLiner("C2-1/GuardstoHM/7smalltalk", iRefThis, 70.0, 1.5); }
+                upto 8.0: { Dialog.OneLiner("C2-1/GuardstoHM/4smalltalk", iRefThis, 70.0, 1.5); }
+                upto 9.0: { Dialog.OneLiner("C2-1/GuardstoHM/11smalltalk", iRefThis, 70.0, 1.5); }
+            }
+        }
+    }
+
+    function RelaxedLookout_Var()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.5:
+            {
+                PlayAnimWait(aDefaultRelaxed);
+                SmallTalk();
+            }
+            upto 0.85:
+            {
+                if (bLookAtObject)
+                    TrackLinkObj.LookAt(rNoTarget);
+                PlayAnimWait(aLookAround);
+                if (bLookAtObject)
+                    TrackLinkObj.LookAt(iRefLookObject);
+            }
+            upto 0.9:
+            {
+                if (tFuzzyOut.fOutput1 < 0.1)
+                    PlayAnimWait(aYawn);
+            }
+            upto 0.95: { PlayAnimWait(aHeadset); }
+            upto 1.0:
+            {
+                PlayLocationUBAnim();
+                SmallTalk();
+            }
+        }
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (Bool(sSuit.contains("SoldierRussian")))
+        {
+            fRecognitionRadius = Float(iValue320);
+            fTrespassAnnoyance = 0.0;
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        if (Bool(sSuit.contains("BodyguardMafiaRussian")))
+        {
+            fRecognitionRadius = Float(iValue320);
+            fTrespassAnnoyance = 0.0;
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent: { InheritedHandler(); }
+        DenyAccess: { DenyGesture(); }
+    }
+}

@@ -1,0 +1,177 @@
+InEvent DoorProtectOpen {}
+InEvent timeisup {}
+
+Script Sergei extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef StartPoint, MeetingRoomDoor, SecondMeetingPoint, rLevelControl, rBuildingBox;
+    }
+
+    int aDrum, aPlaceFists, aFists, aHammer, aRise, aBeard, aLook;
+    SceneRef rBodyguard;
+    Position tCurrentPos;
+    bool bInside, bSecondMeeting;
+
+    constructor()
+    {
+        aDrum = TrackLinkObj.getAnimHandle("1_Drumming_Fingers");
+        aPlaceFists = TrackLinkObj.getAnimHandle("2_Places_Fists_On_Table");
+        aFists = TrackLinkObj.getAnimHandle("3_Fists_On_Table");
+        aHammer = TrackLinkObj.getAnimHandle("4_Hammers_On_Table");
+        aRise = TrackLinkObj.getAnimHandle("5_Raise_From_Table");
+        aBeard = TrackLinkObj.getAnimHandle("6_Strokes_Beard");
+        aLook = TrackLinkObj.getAnimHandle("7_Look_Around");
+        bInside = 0;
+        bSecondMeeting = 0;
+        Scene.CopyObjectPosDir(iRefThis, StartPoint);
+        rBodyguard = LevelControl.FindActor("BodyguardMafiaRussian_Leader");
+        ProtectDoor(MeetingRoomDoor);
+    }
+
+    function ProtectDoor(SceneRef rDoor)
+    {
+        TrackLinkObj.SendCommand_r(rDoor, "DoorProtect", iRefThis);
+    }
+
+    function ReleaseDoor(SceneRef rDoor)
+    {
+        TrackLinkObj.SendCommand_r(rDoor, "DoorUnProtect", iRefThis);
+    }
+
+    function AlertBodyguard()
+    {
+        Geom.SendCommand_r(rBodyguard, "SergeiUnderAttack", iRefHitman);
+    }
+
+    function OnRunToHelpLocation()
+    {
+        if (!bSecondMeeting)
+            LevelControl.SendCommand("SergeiUnderAttack");
+        bSecondMeeting = 1;
+    }
+
+    function OnRunToSafeLocation()
+    {
+        if (!bSecondMeeting)
+            LevelControl.SendCommand("SergeiUnderAttack");
+        bSecondMeeting = 1;
+    }
+
+    state normal()
+    {
+        if (!bSecondMeeting)
+        {
+            WalkToRefLocationWait(StartPoint);
+            Scene.CopyObjectPosDir(iRefThis, StartPoint);
+            SwitchAbsDerivedState(meeting);
+        }
+        else
+            SwitchAbsDerivedState(WalkToSecondMeeting);
+    }
+
+    state WalkToSecondMeeting()
+    {
+        bSecondMeeting = 1;
+        WalkToRefLocationWait(SecondMeetingPoint);
+        SwitchState(meeting);
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround: {}
+            Msg_Sound_FootStep: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state meeting()
+    {
+        PlayAnimWait(aDrum);
+        PlayAnimWait(aPlaceFists);
+        PlayAnimWait(aFists);
+        PlayAnimWait(aHammer);
+        PlayAnimWait(aRise);
+        PlayAnimWait(aBeard);
+        PlayAnimWait(aLook);
+        if (!bSecondMeeting)
+            Scene.CopyObjectPosDir(iRefThis, StartPoint);
+        else
+            Scene.CopyObjectPosDir(iRefThis, SecondMeetingPoint);
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_Shot:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_Impact:
+            {
+                tCurrentPos = Scene.GetObjectPos(iRefThis);
+                if (tCurrentPos.fY - ev.PosY > 200.0)
+                {
+                }
+                else
+                    ParentHandler();
+            }
+            Msg_Sound_Pain:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_Die:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_SilentShot:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_Strangulated:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_CutThroat:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Thread_TurnAround: {}
+            Msg_Sound_FootStep: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        timeisup:
+        {
+            ReleaseDoor(MeetingRoomDoor);
+            SwitchState(WalkToSecondMeeting);
+        }
+        DoorProtectOpen:
+        {
+            if (DistanceToHitman() < 500.0)
+            {
+                LevelControl.SendCommand("StartRadio");
+                ReleaseDoor(MeetingRoomDoor);
+                AlertBodyguard();
+            }
+        }
+        CheckInsideEnter: { bInside = 1; }
+        CheckInsideLeave: { bInside = 0; }
+        ObjectVisible:
+        {
+            if (eagerAnd(ev.rObject == iRefHitman, bInside))
+            {
+                RememberHitman();
+                ActivateRunToSafeLocation();
+            }
+            InheritedHandler();
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

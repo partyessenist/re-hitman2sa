@@ -1,0 +1,114 @@
+InEvent LeaveCar {}
+
+Script Sheik extends Being2
+{
+    NativeImport
+    {
+        SceneRef rLevelControl;
+        SceneRef rCarGroup;
+        SceneRef rcarPos;
+        SceneRef leaderCar;
+    }
+
+    int aSitCar, aLookAroundCar, aDieCar, aPanicCar;
+    SceneRef rGroup, rSeat;
+    int bSuppressDeathNotice, iUnused;
+    float fDeadline, fDelayedDuration;
+
+    constructor()
+    {
+        aSitCar = TrackLinkObj.getAnimHandle("sit_car");
+        aLookAroundCar = TrackLinkObj.getAnimHandle("UB_Look_Left_Right");
+        aDieCar = TrackLinkObj.getAnimHandle("Sheik_die");
+        aPanicCar = TrackLinkObj.getAnimHandle("Panic_car");
+        bSuppressDeathNotice = 0;
+        iUnused = 0;
+        rSeat = Scene.GetParent(iRefThis);
+        rGroup = Scene.GetParent(rSeat);
+        iDNACode = 0;
+        SetStartState(SitInCar);
+    }
+
+    function OnDeathCleanup()
+    {
+        Dialog.RemoveText();
+        if (!bSuppressDeathNotice)
+        {
+            Geom.sendScriptCommand(leaderCar, "carInFrontStopped");
+            Geom.sendScriptCommand(rLevelControl, "SheikEliminated");
+            LevelControl.CharacterKilled(iRefThis, iDNACode);
+        }
+    }
+
+    function ShowDelayedText(String sText, float fDelay)
+    {
+        Sleep(fDelay);
+        fDelayedDuration = Dialog.ShowText(sText);
+        WaitUntilTextHidden();
+        Dialog.RemoveText();
+    }
+
+    function SayDesperateLine()
+    {
+        switchDist (Engine.random() * 8.0)
+        {
+            upto 1.0: { Dialog.OneLiner("/C5-2/Khan/Desperate/1", iRefThis, 100.0, 1.5); }
+            upto 2.0: { Dialog.OneLiner("/C5-2/Khan/Desperate/2", iRefThis, 100.0, 1.5); }
+            upto 3.0: { Dialog.OneLiner("/C5-2/Khan/Desperate/3", iRefThis, 100.0, 1.5); }
+            upto 4.0: { Dialog.OneLiner("/C5-2/Khan/Desperate/4", iRefThis, 100.0, 1.5); }
+            upto 8.0: {}
+        }
+    }
+
+    state Dead()
+    {
+        OnDeathCleanup();
+        PlayAnimWait(aDieCar);
+        while (1)
+            Sleep(10000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            LNKANIMEND: { ParentHandler(); }
+            UnknownEvent: {}
+        }
+    }
+
+    state SitInCar()
+    {
+        PlayAnimWait(aSitCar);
+        rGroup = Actor.PlaceInMovingGroup(rCarGroup, rcarPos, 1);
+        SwitchState(idle);
+    }
+
+    state panicInCar()
+    {
+        while (fDeadline > Engine.getTime())
+        {
+            switchDist (Engine.random())
+            {
+                upto 0.5: { PlayAnimWait(aLookAroundCar); }
+                upto 1.0: { PlayAnimWait(aPanicCar); }
+            }
+        }
+        LevelControl.missionFailed();
+        while (1)
+            Sleep(1.0);
+    }
+
+    state idle()
+    {
+        Sleep(10.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        LeaveCar:
+        {
+            fDeadline = Engine.getTime() + 90.0;
+            SwitchState(panicInCar);
+        }
+        HM2_ProjectileHit: { SwitchAbsDerivedState(Dead); }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

@@ -1,0 +1,123 @@
+InEvent elevatorArrived {}
+
+Script ElevatorGuard extends PatrolGuard
+{
+    NativeImport
+    {
+        SceneRef rElevator, LeavePos, guardPos1, guardPos2;
+    }
+
+    int aLookLeftRight;
+    String sObservedSuit;
+    SceneRef rParent;
+
+    constructor()
+    {
+        aLookLeftRight = TrackLinkObj.getAnimHandle("UB_look_left_right");
+        SetStartState(RegisterWithElevator);
+    }
+
+    function ScaleVis(float fScale)
+    {
+        fAlertVisRange *= fScale;
+        fRelaxedVisRange *= fScale;
+        fAlertVisSpeed *= fScale;
+        fRelaxedVisSpeed *= fScale;
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit == "GuardsSidjan_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue450);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function int IsSuspicious(SceneRef rObject)
+    {
+        sObservedSuit = LevelControl.getSuitName(rObject);
+        if (!AcceptSuit(sObservedSuit))
+            return 1;
+        if (eagerOrFloat(fuzzy(eagerOrFloat(fuzzy(eagerOr(IsTarget(rObject), LevelControl.IsKilling(rObject))),
+                                           LevelControl.IsDraggingBody(rObject))),
+                         LevelControl.IsChangingClothes(rObject)))
+            return 1;
+        return 0;
+    }
+
+    state RegisterWithElevator()
+    {
+        switch (Delay)
+        {
+            case 0: { Sleep(2.0); }
+            case 1: { Sleep(3.0); }
+            case 2: { Sleep(0.0); }
+            case 3: { Sleep(1.0); }
+            case 4: { Sleep(4.0); }
+        }
+        Geom.sendScriptCommand_r(rElevator, "guardRegister", iRefThis);
+        SwitchState(idle);
+    }
+
+    state idle()
+    {
+        SceneRef rIdleParent;
+        PlayAnimWait(aStandRelaxedMan);
+
+        HandleEvent(InEvent ev)
+        {
+            LNKANIMEND: { ParentHandler(); }
+            elevatorArrived:
+            {
+                rIdleParent = Scene.GetParent(iRefThis);
+                TrackLinkObj.SendCommand_i(rIdleParent, "ShowMapIcon", 1);
+                SwitchState(startPatrol);
+            }
+            UnknownEvent: {}
+        }
+    }
+
+    state startPatrol()
+    {
+        Sleep(Float(Delay) + 1.0);
+        TrackLinkObj.setStopDistance(0.5);
+        WalkToRefLocationWait(LeavePos);
+        if (eagerAnd(Delay != 1, Delay != 4))
+            SwitchState(Patrol);
+        else
+        {
+            if (Delay == 1)
+            {
+                WalkToRefLocationWait(guardPos1);
+                GuardPoint = guardPos1;
+            }
+            else
+            {
+                WalkToRefLocationWait(guardPos2);
+                GuardPoint = guardPos2;
+            }
+            PlayAnimWait(aRifleKneeling);
+            SwitchState(guardCorridor);
+        }
+    }
+
+    state guardCorridor()
+    {
+        PlayAnimWait(aLookLeftRight);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        elevatorArrived:
+        {
+            rParent = Scene.GetParent(iRefThis);
+            TrackLinkObj.SendCommand_i(rParent, "ShowMapIcon", 1);
+            SwitchState(startPatrol);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

@@ -1,0 +1,30 @@
+Script MeditatingTunnelNinja extends TunnelNinja
+{
+    NativeImport
+    {
+        SceneRef m_rLookObject;
+    }
+
+    int aSitDown;
+    int aSitLoop;
+    int aGetUp;
+
+    constructor()
+    {
+        aSitDown = TrackLinkObj.getAnimHandle("Ninja_SitDown");
+        aSitLoop = TrackLinkObj.getAnimHandle("Ninja_SitLoop");
+        aGetUp = TrackLinkObj.getAnimHandle("Ninja_GetUp");
+        SetStartState(Meditate);
+    }
+
+    state Meditate()
+    {
+        TurnToObject(m_rLookObject, 0);
+        PlayAnimWait(aSitDown);
+        PlayAnimWait(aSitLoop);
+        PlayAnimWait(aSitLoop);
+        PlayAnimWait(aGetUp);
+        PlayAnimWait(aStandRelaxedMan);
+        GoToGuardPoint();
+    }
+}

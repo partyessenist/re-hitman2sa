@@ -1,0 +1,80 @@
+InEvent Alarm {}
+InEvent AlarmOff {}
+
+Script KGBHQPatrolGuard extends PatrolGuard
+{
+    int bAlarm;
+    SceneRef rAlarmDest;
+
+    constructor()
+    {
+        bAlarm = 0;
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        SetStartState(Patrol);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit.contains("Officer") || sSuit.contains("Soldier"))
+        {
+            fXenophobia = 0.0;
+            fTrespassAnnoyance = 0.0;
+            fSuitFamiliarity = 1.0;
+            fRecognitionRadius = Float(iValue320);
+            fRunAnnoyance = 0.5;
+            fProximityAnnoyance = 0.5;
+            return 1;
+        }
+
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    state Normal()
+    {
+        SwitchAbsDerivedState(PatrolGuard.Patrol);
+    }
+
+    state RunToAlarmDest()
+    {
+        RunToRefLocationWait(rAlarmDest);
+        if (Engine.random() > 0.5)
+            PlayAnimWait(aTurn180QuickLeft);
+        else
+            PlayAnimWait(aTurn180QuickRight);
+
+        PlayAnimWait(aStandAlert);
+        WalkToGuardPoint();
+        SwitchAbsDerivedState(PatrolGuard.Patrol);
+    }
+
+    state ReturnToGuardPoint()
+    {
+        WalkToGuardPoint();
+        SwitchAbsDerivedState(PatrolGuard.Patrol);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Alarm:
+        {
+            if (!bAlarm)
+            {
+                rAlarmDest = m_Arbiter.GetSharedRef();
+                bAlarm = 1;
+                SwitchState(RunToAlarmDest);
+            }
+        }
+
+        AlarmOff:
+        {
+            bAlarm = 0;
+            if (Bool(!iAlertMode))
+                SwitchState(ReturnToGuardPoint);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

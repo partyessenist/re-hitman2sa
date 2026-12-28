@@ -1,0 +1,213 @@
+Script GateGuard extends EmbassySecurity
+{
+    NativeImport
+    {
+        SceneRef rGuest;
+        SceneRef rGate;
+        SceneRef rPartyInvite;
+        SceneRef rOpeningPosition;
+    }
+
+    int aGateGreeting, aOpen;
+    String sZone;
+    bool bGuest, bInvited;
+    String sSuit;
+
+    constructor()
+    {
+        aGateGreeting = TrackLinkObj.getAnimHandle("UB_Greeting02");
+        aOpen = TrackLinkObj.getAnimHandle("UB_Open_Door");
+        bGuest = 0;
+        EnableBreathing(1);
+        fRunAnnoyance = 0.0;
+        fSneakAnnoyance = 0.0;
+        rCover = TrackLinkObj.GetClosestCover(rNoTarget, 1);
+        TrackLinkObj.setHeightPenalty(rCover, 30.0, 200.0);
+        TrackLinkObj.ReleaseCoverPoint(rCover);
+    }
+
+    function DenyGesture()
+    {
+        switchDist (Engine.random()) {
+            upto 0.5: {
+                PlayAnimWait(aDenyAccess);
+            }
+            upto 0.75: {
+                PlayAnimWait(aDenyAccess02);
+            }
+            upto 1.0: {
+                PlayAnimWait(aDenyAccess03);
+            }
+        }
+    }
+
+    function DenyEntry()
+    {
+        switchDist (Engine.random()) {
+            upto 0.5: {
+                Dialog.ShowText("/C2-4/Guards/HM_Entry_Denied1");
+            }
+            upto 1.0: {
+                Dialog.ShowText("/C2-4/Guards/HM_Entry_Denied2");
+            }
+        }
+    }
+
+    function int IsGuestSuit(String sSuitSeen)
+    {
+        if ((sSuitSeen.contains("RegularMalePartydress") || sSuitSeen.contains("Hitman"))) {
+            return 1;
+        }
+        return 0;
+    }
+
+    function int IsStaffSuit(String sSuitSeen)
+    {
+        if (((sSuitSeen == "EmbassySecurity_HMas" || sSuitSeen == "Waiter_HMas") || sSuitSeen == "Chef_HMas")) {
+            return 1;
+        }
+        return 0;
+    }
+
+    state Guard()
+    {
+        stResume = CurrentState();
+        ReturnToGuardPoint();
+        iAlertMode = 0;
+        HolsterWeapon();
+        fGuardStart = Engine.getTime();
+        RelaxedLookout_Var();
+    }
+
+    state checkHitmanInvitation()
+    {
+        int iTicks;
+        SceneRef rLeft;
+        SceneRef rRight;
+        stResume = CurrentState();
+        TurnToObject(iRefHitman, 0);
+        LookAt(iRefHitman);
+        fDialogDuration = Dialog.ShowText("/C2-4/Guards/Entrance");
+        Fork(TextRemover);
+        DenyGesture();
+        bInvited = 0;
+        iTicks = 0;
+        while ((iTicks < 300)) {
+            rLeft = Item.GetLHandItem(iRefHitman);
+            rRight = Item.GetRHandItem(iRefHitman);
+            if (eagerOr((rLeft == rPartyInvite), (rRight == rPartyInvite))) {
+                bInvited = 1;
+                iTicks = 400;
+            }
+            Sleep(0.1);
+            iTicks++;
+        }
+        if (bInvited) {
+            ShowLine("/C2-4/Guards/HM_Entry");
+            SwitchState(openGate);
+        } else {
+            DenyEntry();
+            DenyGesture();
+            Dialog.RemoveText();
+            SwitchAbsDerivedState(Guard);
+        }
+    }
+
+    state checkGuestInvitation()
+    {
+        stResume = CurrentState();
+        TrackLinkObj.sendScriptCommand(rGuest, "ShowInvitation");
+        TurnToObject(rGuest, 0);
+        DenyGesture();
+        Sleep(1.0);
+        PlayAnimWait(aGateGreeting);
+        bGuest = 1;
+        SwitchState(openGate);
+    }
+
+    state openGate()
+    {
+        stResume = CurrentState();
+        TrackLinkObj.setStopDistance(0.3);
+        WalkToRefLocationWait(rOpeningPosition);
+        PlayAnimWait(aOpen);
+        TrackLinkObj.sendCommand(rGate, "MSG_UNLOCKDOOR");
+        TrackLinkObj.sendCommand(rGate, "DoorOpen");
+        PlayAnim(aStandRelaxedMan);
+        PlayAnim(aTurn180Slow);
+        Sleep(2.0);
+        if (bGuest) {
+            TrackLinkObj.sendScriptCommand(rGuest, "GateOpened");
+            bGuest = 0;
+        }
+        Sleep(10.0);
+        SwitchState(closeGate);
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround: {}
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state closeGate()
+    {
+        stResume = CurrentState();
+        TrackLinkObj.sendCommand(rGate, "DoorClose");
+        Sleep(2.0);
+        WalkToRefLocationWait(GuardPoint);
+        SwitchAbsDerivedState(Guard);
+    }
+
+    state denyAccessState()
+    {
+        stResume = CurrentState();
+        TurnToObject(iRefHitman, 0);
+        DenyGesture();
+        SwitchState(Guard);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckInsideEnter:
+        {
+            if ((iAlertMode == 0)) {
+                sZone = ev.Name;
+                if (eagerAnd((sZone.contains("EmbassyKillZone") && !(bInvited)), bHitmanVisible)) {
+                    NewTarget(iRefHitman);
+                    SwitchAbsDerivedState(AttackTarget);
+                } else {
+                    if (eagerAnd((sZone.contains("MainGateThreatZone") && !(bInvited)), bHitmanVisible)) {
+                        NewTarget(iRefHitman);
+                        SwitchAbsDerivedState(GuardAlert);
+                    } else {
+                        if (Bool(sZone.contains("MainGateInviteCheckZone"))) {
+                            sSuit = LevelControl.getSuitName(iRefHitman);
+                            if (IsGuestSuit(sSuit)) {
+                                SwitchState(checkHitmanInvitation);
+                            }
+                            if (IsStaffSuit(sSuit)) {
+                                SwitchState(denyAccessState);
+                            }
+                        } else {
+                            if (Bool(sZone.contains("MainGateGuestCheck"))) {
+                                SwitchState(checkGuestInvitation);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        CheckInsideLeave:
+        {
+            Dialog.RemoveText();
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

@@ -1,0 +1,41 @@
+Script NinjaGuardAlwaysCheck extends NinjaGuard
+{
+    SceneRef rHayamoto;
+    String sSuit;
+
+    constructor()
+    {
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ObjectVisible:
+        {
+            Handler
+            {
+                rHayamoto = Scene.GetSceneRef("rHayamoto");
+                if (ev.rObject == rHayamoto)
+                {
+                    Scene.SetSceneInt("AlarmState", 1);
+                    // The current target at 0xe263 returns zero.
+                    if (IsHayamotoSightHandled())
+                        InheritedHandler(HANDLED);
+                }
+
+                if (ev.rObject == iRefHitman)
+                {
+                    sSuit = LevelControl.getSuitName(iRefHitman);
+                    if (AcceptSuit(sSuit))
+                    {
+                        StartNinjaCheck();
+                        InheritedHandler(HANDLED);
+                    }
+                }
+            }
+
+            InheritedHandler();
+        }
+
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

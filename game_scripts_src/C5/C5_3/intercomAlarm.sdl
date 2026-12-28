@@ -1,0 +1,50 @@
+InEvent alarmOn, alarmOff;
+
+Script intercomAlarm
+{
+    NativeImport
+    {
+        SceneRef light;
+        SceneRef glow;
+    }
+
+    Geom_If GeomObj;
+    SceneRef rIntercom;
+
+    constructor()
+    {
+        SetStartState(idle);
+        rIntercom = GeomObj.getSceneRef();
+    }
+
+    function TurnLightOn()
+    {
+        GeomObj.sendCommand(rIntercom, "ActivateLight");
+        GeomObj.sendCommand(light, "Activate");
+        GeomObj.sendCommand(glow, "Activate");
+    }
+
+    function TurnLightOff()
+    {
+        GeomObj.sendCommand(rIntercom, "DeactivateLight");
+    }
+
+    state idle()
+    {
+        Sleep(10000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        alarmOn:
+        {
+            TurnLightOn();
+        }
+
+        alarmOff:
+        {
+            TurnLightOff();
+        }
+        UnknownEvent: {}
+    }
+}

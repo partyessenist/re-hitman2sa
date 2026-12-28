@@ -1,0 +1,342 @@
+InEvent fireAlarmOn { SceneRef rEvacuate; }
+InEvent fireAlarmOff {}
+InEvent LevelEnd {}
+InEvent WarningZoneEnter {}
+InEvent WarningZoneLeave {}
+InEvent RestrictedZoneEnter {}
+InEvent RestrictedZoneLeave {}
+
+Script petronaPatrolGuard extends PatrolGuard
+{
+    SceneRef rEvacuate;
+    bool bFireAlarm, bWarningZone, bRestrictedZone;
+    int iReserved6ac, iWarnings;
+    Vector tGuardPos;
+    float fReply;
+    SceneRef rHandItem;
+    String sHandItemName, sVisibleSuit, sVisibleName;
+
+    constructor()
+    {
+        bWarningZone = 0;
+        bRestrictedZone = 0;
+        iReserved6ac = 0;
+        iWarnings = 0;
+        fProximityAnnoyance = 0.0;
+        SetStartState(Startup);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit.contains("firemen") || sSuit.contains("Delivery") || sSuit.contains("Guard") || sSuit.contains("Staff"))
+        {
+            if (Bool(sSuit.contains("firemen")))
+            {
+                fRecognitionRadius = Float(iValueMinus500);
+                fSuitFamiliarity = 0.0;
+            }
+            else
+            {
+                fRecognitionRadius = Float(iValue320);
+                fSuitFamiliarity = 1.0;
+            }
+            fXenophobia = 0.0;
+            fTrespassAnnoyance = 0.0;
+            return 1;
+        }
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function BeforeDenyAccess(int iWarning)
+    {
+        fReply = Engine.random();
+        switch (iWarning)
+        {
+            case 0: { Dialog.OneLiner("C4-1/Staff/Male/Reply_First_Time2", iRefThis, 100.0, 2.5); }
+            case 1:
+            {
+                if (fReply > 0.6)
+                    Dialog.OneLiner("C4-1/Staff/Male/Reply_Second_Time1", iRefThis, 100.0, 2.5);
+                else if (fReply > 0.3)
+                    Dialog.OneLiner("C4-1/Staff/Male/Reply_Second_Time2", iRefThis, 100.0, 2.5);
+                else
+                    Dialog.OneLiner("C4-1/Staff/Male/Reply_Second_Time3", iRefThis, 100.0, 2.5);
+            }
+            case 2:
+            {
+                if (fReply > 0.5)
+                    Dialog.OneLiner("C4-1/Staff/Male/Reply_Third_Time1", iRefThis, 100.0, 2.5);
+                else
+                    Dialog.OneLiner("C4-1/Staff/Male/Reply_Third_Time3", iRefThis, 100.0, 2.5);
+            }
+            case 3: { Dialog.OneLiner("C4-1/Staff/Male/Reply_Third_Time1", iRefThis, 100.0, 2.5); }
+        }
+    }
+
+    function int CarriesSmoke()
+    {
+        rHandItem = Item.GetRHandItem(iRefHitman);
+        if (rHandItem)
+        {
+            sHandItemName = Item.GetName(rHandItem);
+            if (Bool(sHandItemName.contains("smoke")))
+                return 1;
+        }
+        rHandItem = Item.GetLHandItem(iRefHitman);
+        if (rHandItem)
+        {
+            sHandItemName = Item.GetName(rHandItem);
+            if (Bool(sHandItemName.contains("smoke")))
+                return 1;
+        }
+        return 0;
+    }
+
+    function DispatchPatrolGoal(int iGoal, SceneRef rObject)
+    {
+        switch (iGoal)
+        {
+            case 1: { SwitchAbsDerivedState(GuardAlert); }
+            case 2: { SwitchAbsDerivedState(WaitAfterAlarm); }
+            case 3: { SwitchAbsDerivedState(FireAlarmOn); }
+            case 4: { SwitchAbsDerivedState(Evacuate); }
+            case 5: { SwitchState(Patrol); }
+            case 6: { SwitchState(WarnHitman); }
+            case 7: { SwitchState(RePatrol); }
+            default: { HandleGuardGoal(iGoal, rObject); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rObject)
+    {
+        DispatchPatrolGoal(iGoal, rObject);
+    }
+
+    state Startup()
+    {
+        PushGoalNow(100, 5, rNoTarget);
+        ProcessGoal();
+    }
+
+    state Normal()
+    {
+        PushGoalNow(100, 5, rNoTarget);
+    }
+
+    state Evacuate()
+    {
+        PopGoal();
+        PushGoal(1005, 403, rEvacuate);
+        PushGoal(549, 1, rNoTarget);
+        ProcessGoal();
+    }
+
+    state FireAlarmOn()
+    {
+        Vector tAlarmPos;
+        tAlarmPos = Scene.GetObjectPos(iRefThis);
+        if (tAlarmPos.fY < -100.0)
+        {
+            PopGoal();
+            PushGoalNow(900, 4, rNoTarget);
+        }
+        PopGoal();
+        PushGoalNow(549, 1, rNoTarget);
+    }
+
+    state fireAlarmOff()
+    {
+        HolsterWeapon();
+        PopGoal();
+        PushGoalNow(100, 5, GuardPoint);
+    }
+
+    state WaitAfterAlarm()
+    {
+        Sleep(1.0 * Engine.random());
+        PopGoal();
+        PushGoalNow(100, 5, GuardPoint);
+    }
+
+    state RePatrol()
+    {
+        StopPath();
+        PopGoal();
+        PushGoalNow(100, 5, GuardPoint);
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_ActingStrange: {}
+            Msg_Sound_FootStep: {}
+            Thread_TurnAround: {}
+            Thread_TooClose: {}
+            Thread_ExamineHitman: {}
+            Thread_Angry: {}
+            Thread_Protective: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state levelEnd()
+    {
+        Scene.CopyObjectPosDir(iRefThis, GuardPoint);
+        Sleep(10000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    state WarnHitman()
+    {
+        if (!bWarningZone)
+        {
+            PopGoal();
+            PushGoalNow(100, 5, GuardPoint);
+        }
+        TrackLinkObj.setStopDistance(1.5);
+        if (Geom.GetDistanceToObject(iRefHitman) > 10.0)
+            RunToRefLocationWait(iRefHitman);
+        else if (Geom.GetDistanceToObject(iRefHitman) > 2.0)
+            WalkToRefLocationWait(iRefHitman);
+        TrackLinkObj.setStopDistance(0.0);
+        StopPath();
+        if (bHitmanVisible)
+        {
+            DenyAccess(iRefHitman, iWarnings);
+            iWarnings++;
+            if (iWarnings > 2)
+            {
+                PopGoal();
+                NewTarget(iRefHitman);
+                ProcessGoal();
+            }
+        }
+        if (Geom.GetDistanceToObject(iRefHitman) < 2.0)
+            PlayAnimWait(aStandRelaxedMan);
+        else if (!bWarningZone)
+        {
+            PopGoal();
+            PushGoalNow(100, 5, GuardPoint);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep: {}
+            Thread_TurnAround: {}
+            Thread_TooClose: {}
+            Thread_ActingStrange: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ObjectVisible:
+        {
+            Handler
+            {
+                if (ev.rObject == iRefHitman)
+                    bHitmanVisible = 1;
+                if (eagerAnd(ev.rObject == iRefHitman, !CarriesSmoke()))
+                {
+                    sVisibleSuit = LevelControl.getSuitName(iRefHitman);
+                    if (!AcceptSuit(sVisibleSuit))
+                    {
+                        if (eagerAnd(bWarningZone, !bRestrictedZone))
+                            PushGoalNow(iValue300 + 10, 6, iRefHitman);
+                        else if (bRestrictedZone)
+                        {
+                            TrackLinkObj.EraseGoal(6);
+                            NewTarget(iRefHitman);
+                            ProcessGoal();
+                        }
+                    }
+                }
+                else if (eagerAnd(ev.rObject == iRefHitman, TrackLinkObj.GetDistanceToObject(iRefHitman) < fCheckHitmanRange))
+                {
+                    NewTarget(iRefHitman);
+                    ProcessGoal();
+                }
+                else
+                {
+                    sVisibleName = Scene.NameForObject(ev.rObject);
+                    if (Bool(sVisibleName.contains("smoke"))) {}
+                }
+            }
+            InheritedHandler(HANDLED);
+        }
+
+        fireAlarmOn:
+        {
+            TrackLinkObj.AllowDisable(0);
+            bFireAlarm = 1;
+            rEvacuate = ev.rEvacuate;
+            PushGoalNow(1005, 3, rEvacuate);
+        }
+        fireAlarmOff:
+        {
+            bFireAlarm = 0;
+            PushGoalNow(800, 2, rNoTarget);
+        }
+        LevelEnd: { SwitchState(levelEnd); }
+        Thread_ActingStrange: {}
+        WarningZoneEnter: { bWarningZone = 1; }
+        WarningZoneLeave:
+        {
+            bWarningZone = 0;
+            TrackLinkObj.EraseGoal(6);
+        }
+        RestrictedZoneEnter:
+        {
+            bRestrictedZone = 1;
+            if (bHitmanVisible)
+            {
+                NewTarget(iRefHitman);
+                ProcessGoal();
+            }
+        }
+        RestrictedZoneLeave: { bRestrictedZone = 0; }
+
+        Msg_Sound_Shot:
+        {
+            tGuardPos = Scene.GetObjectPos(iRefThis);
+            if (eagerAnd(ev.PosY - 200.0 <= tGuardPos.fY, ev.PosY + 200.0 >= tGuardPos.fY))
+                InheritedHandler();
+        }
+        Msg_Sound_SilentShot:
+        {
+            tGuardPos = Scene.GetObjectPos(iRefThis);
+            if (eagerAnd(ev.PosY - 200.0 <= tGuardPos.fY, ev.PosY + 200.0 >= tGuardPos.fY))
+                InheritedHandler();
+        }
+        Msg_Sound_Empty:
+        {
+            tGuardPos = Scene.GetObjectPos(iRefThis);
+            if (eagerAnd(ev.PosY - 200.0 <= tGuardPos.fY, ev.PosY + 200.0 >= tGuardPos.fY))
+                InheritedHandler();
+        }
+        Msg_Sound_Pain:
+        {
+            tGuardPos = Scene.GetObjectPos(iRefThis);
+            if (eagerAnd(ev.PosY - 200.0 <= tGuardPos.fY, ev.PosY + 200.0 >= tGuardPos.fY))
+                InheritedHandler();
+        }
+        Msg_Sound_Impact:
+        {
+            tGuardPos = Scene.GetObjectPos(iRefThis);
+            if (eagerAnd(ev.PosY - 200.0 <= tGuardPos.fY, ev.PosY + 200.0 >= tGuardPos.fY))
+                InheritedHandler();
+        }
+        Msg_Sound_Die:
+        {
+            tGuardPos = Scene.GetObjectPos(iRefThis);
+            if (eagerAnd(ev.PosY - 200.0 <= tGuardPos.fY, ev.PosY + 200.0 >= tGuardPos.fY))
+                InheritedHandler();
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

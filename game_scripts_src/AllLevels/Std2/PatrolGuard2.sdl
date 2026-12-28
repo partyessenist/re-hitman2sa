@@ -1,0 +1,162 @@
+Script PatrolGuard extends Guard2
+{
+    NativeImport
+    {
+        ConditionList_If WayPoints;
+        int Delay, StartPathPos;
+        int WarpToPathPoint = 1;
+        float WaitTime;
+    }
+
+    bool bContinuePath;
+    SceneRef rPatrolPoint;
+    bool bCheckWaitPoints, bWaitAtPoint, bWaiting;
+    int iReserved68c, iReserved690;
+    Vector tWarpPos;
+    String sPatrolPoint;
+
+    constructor()
+    {
+        bWaitAtPoint = 0;
+        bWaiting = 0;
+        bCheckWaitPoints = 1;
+        bContinuePath = 1;
+
+        if (StartPathPos < WayPoints.GetCount())
+            rPatrolPoint = WayPoints.getRefNr(StartPathPos);
+        else
+        {
+        }
+
+        if (rPatrolPoint == rNoTarget)
+            rPatrolPoint = WayPoints.GetSeqLocation(rPatrolPoint);
+
+        if (rPatrolPoint)
+        {
+            if (WarpToPathPoint)
+            {
+                tWarpPos = Scene.GetObjectPos(rPatrolPoint);
+                TrackLinkObj.setPosition(tWarpPos.fX, tWarpPos.fY, tWarpPos.fZ);
+            }
+        }
+    }
+
+    function int IsWaitPoint(int rPoint)
+    {
+        if (!bCheckWaitPoints)
+            return 0;
+        sPatrolPoint = Scene.NameForObject(rPoint);
+        if (Bool(sPatrolPoint.contains("Wait")))
+            return 1;
+        return 0;
+    }
+
+    function OnPathRequest()
+    {
+        if (eagerAnd(bContinuePath && !iAlertMode, !bWaiting))
+        {
+            if (IsWaitPoint(rPatrolPoint))
+                bWaitAtPoint = 1;
+            else
+            {
+                rPatrolPoint = WayPoints.GetSeqLocation(rPatrolPoint);
+                WalkToRefLocation(rPatrolPoint);
+            }
+        }
+    }
+
+    function OnEndStandDown()
+    {
+        iAlertMode = 0;
+        bWaitAtPoint = 0;
+        WalkToRefLocationWait(rPatrolPoint);
+        FinishGoal();
+    }
+
+    function OnSurvivingHit()
+    {
+        if (iAlertMode != 1)
+        {
+            if (tLastHit.iType == 2)
+                NewTarget(iRefHitman);
+            SwitchAbsDerivedState(Attacked);
+        }
+    }
+
+    function WaitAtPatrolPoint()
+    {
+        PlayAnimLoop(aDefaultRelaxed);
+        Sleep(WaitTime);
+    }
+
+    state Normal()
+    {
+        Sleep(Float(Delay));
+        bWaiting = 0;
+        bWaitAtPoint = 0;
+        SwitchAbsDerivedState(Patrol);
+    }
+
+    state Guard()
+    {
+        iAlertMode = 0;
+        bWaiting = 0;
+        bWaitAtPoint = 0;
+        SwitchAbsDerivedState(Patrol);
+    }
+
+    state Aware()
+    {
+        bWaiting = 0;
+        bWaitAtPoint = 0;
+        SwitchAbsDerivedState(Patrol);
+    }
+
+    state Relaxed()
+    {
+        bWaiting = 0;
+        bWaitAtPoint = 0;
+        SwitchAbsDerivedState(Patrol);
+    }
+
+    state WaitAtPoint()
+    {
+        bWaiting = 1;
+        rPatrolPoint = WayPoints.GetSeqLocation(rPatrolPoint);
+        StopPath();
+        WaitAtPatrolPoint();
+        bWaitAtPoint = 0;
+        bWaiting = 0;
+        SwitchAbsDerivedState(Patrol);
+    }
+
+    state Tense()
+    {
+        PlayAnim(aLookAround);
+        Sleep(1.0);
+    }
+
+    state Patrol()
+    {
+        String sFailedPoint;
+        WalkToRefLocationWait(rPatrolPoint);
+        if (bWaitAtPoint)
+            SwitchAbsDerivedState(WaitAtPoint);
+        PlayAnim(aStandRelaxedMan);
+        if (IsPathError())
+            sFailedPoint = Scene.NameForObject(rPatrolPoint);
+        rPatrolPoint = WayPoints.GetSeqLocation(rPatrolPoint);
+
+        HandleEvent(InEvent ev)
+        {
+            PATHREQUEST: { OnPathRequest(); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        PATHREQUEST: {}
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

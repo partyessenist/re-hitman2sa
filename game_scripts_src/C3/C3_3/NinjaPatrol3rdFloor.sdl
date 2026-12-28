@@ -1,0 +1,27 @@
+Script NinjaPatrol3rdFloor extends NinjaPatrol3_3
+{
+    NativeImport
+    {
+        SceneRef rAlarm;
+    }
+
+    int bAlarmRunStarted;
+
+    constructor()
+    {
+        bAlarmRunStarted = 0;
+    }
+
+    state RunAndActivateAlarm()
+    {
+        bAlarmRunStarted = 1;
+        bContinuePath = 0;
+        RunToRefLocationWait(rAlarm);
+        Geom.SendCommand(rAlarm, "AlarmButton");
+
+        iAlertMode = 0;
+        bContinuePath = 1;
+        NewTarget(iRefHitman);
+        SwitchState(AttackTarget);
+    }
+}

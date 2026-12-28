@@ -1,0 +1,128 @@
+InEvent AlarmButton
+{
+    int iValue;
+}
+InEvent DeactivateAlarm, ActivateAlarm;
+
+Script AlarmButton
+{
+    NativeImport
+    {
+        SceneRef rBlinkingLights, rHayamoto;
+        GuardArbiter_if m_House, m_Courtyard;
+        SceneRef rAlarmSound, rAlarmButtonPos;
+    }
+
+    Geom_If GeomObj;
+    Scene_If Scene;
+    Engine_If Engine;
+    GUI_if GUI;
+    int bEnabled;
+    SceneRef rButton;
+    int bHayamotoWarned, bAlarmActive, bHayamotoEliminated;
+
+    constructor()
+    {
+        bEnabled = 1;
+        bHayamotoWarned = 0;
+        bAlarmActive = 0;
+        rButton = GeomObj.GetSceneRef();
+        Scene.SetSceneRef("rAlarmButton", rButton);
+        Scene.SetSceneRef("rAlarmButtonPos", rAlarmButtonPos);
+        SetStartState(RunSwitch);
+    }
+
+    function SetLights(int bOn)
+    {
+        if (bOn)
+        {
+            GeomObj.SendCommand(rBlinkingLights, "ActivateLight");
+        }
+        else
+        {
+            GeomObj.SendCommand(rBlinkingLights, "DeactivateLight");
+        }
+    }
+
+    function WarnHayamoto()
+    {
+        bHayamotoEliminated = Scene.GetSceneInt("HayamotoEliminated");
+        if (Bool(!bHayamotoEliminated))
+        {
+            GeomObj.SendCommand(rHayamoto, "AlarmActive");
+            GUI.DisplayInfo("C3-3/Info/HayaMotoAlarmed");
+        }
+    }
+
+    function WarnGuards()
+    {
+        m_House.BroadcastMessage_i(rButton, "EnterAlarmState", 20);
+        m_Courtyard.BroadcastMessage_i(rButton, "EnterAlarmState", 20);
+    }
+
+    function StopAlarm()
+    {
+        bAlarmActive = 0;
+        Scene.MakeInactive(rAlarmSound);
+        m_House.BroadcastMessage(rButton, "LeaveAlarmState");
+        m_Courtyard.BroadcastMessage(rButton, "LeaveAlarmState");
+    }
+
+    state RunSwitch()
+    {
+        Sleep(1000000.0);
+    }
+
+    state AlarmHayamoto()
+    {
+        if (!bHayamotoWarned)
+        {
+            Sleep(10.0);
+            bHayamotoWarned = 1;
+            WarnHayamoto();
+        }
+        SwitchState(AlarmActive);
+    }
+
+    state AlarmActive()
+    {
+        Sleep(360.0);
+        bAlarmActive = 0;
+        Scene.MakeInactive(rAlarmSound);
+        SwitchState(RunSwitch);
+    }
+
+    state AlarmStandDown()
+    {
+        m_House.BroadcastMessage(rButton, "LeaveAlarmState");
+        m_Courtyard.BroadcastMessage(rButton, "LeaveAlarmState");
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        AlarmButton:
+        {
+            if (eagerAnd(!bAlarmActive, bEnabled))
+            {
+                bAlarmActive = 1;
+                WarnGuards();
+                SetLights(1);
+                GUI.DisplayInfo("C3-3/Info/GuardsWarned");
+                Scene.makeActive(rAlarmSound);
+                SwitchState(AlarmHayamoto);
+            }
+        }
+
+        DeactivateAlarm:
+        {
+            StopAlarm();
+            bEnabled = 0;
+        }
+
+        ActivateAlarm:
+        {
+            bEnabled = 1;
+        }
+        UnknownEvent: {}
+    }
+}

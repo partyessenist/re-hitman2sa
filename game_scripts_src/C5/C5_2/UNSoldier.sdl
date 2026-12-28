@@ -1,0 +1,310 @@
+InEvent LeaveCar {}
+InEvent HitmanOnRoof1 {}
+InEvent HitmanOnRoof2 {}
+
+Script UNSoldier extends Guard2
+{
+    NativeImport
+    {
+        SceneRef rLevelControl, rCarGroup, rcarPos;
+        int seatNr;
+        SceneRef rCityGate;
+        ConditionList_If houseRoofPosList, moskeRoofPosList;
+    }
+
+    int aDrive1, aDrive2, aDrive3;
+    int aImpact1, aImpact2, aImpact3;
+    int aJump1, aJump2, aJump3;
+    SceneRef rMovingGroup, rParent;
+    bool bLeftCar, bFirstStart;
+    SceneRef rHuntPoint;
+    int iHitmanRoof;
+    SceneRef rRoofPoint;
+    int iRoofIndex, iRoofCount;
+    float fShotsPerSecond, fShotInterval;
+    int iShotsRequested, iShotsFired;
+    String sShotSource;
+
+    constructor()
+    {
+        aDrive1 = TrackLinkObj.getAnimHandle("UN1_Drive");
+        aDrive2 = TrackLinkObj.getAnimHandle("UN2_Drive");
+        aDrive3 = TrackLinkObj.getAnimHandle("UN3_Drive");
+        aImpact1 = TrackLinkObj.getAnimHandle("UN1_Impact");
+        aImpact2 = TrackLinkObj.getAnimHandle("UN2_Impact");
+        aImpact3 = TrackLinkObj.getAnimHandle("UN3_Impact");
+        aJump1 = TrackLinkObj.getAnimHandle("UN1_Jumpout");
+        aJump2 = TrackLinkObj.getAnimHandle("UN2_Jumpout");
+        aJump3 = TrackLinkObj.getAnimHandle("UN3_Jumpout");
+        bLeftCar = 0;
+        bFirstStart = 1;
+        rParent = Scene.GetParent(iRefThis);
+        rMovingGroup = Scene.GetParent(rParent);
+        Scene.SetSceneInt("HitmanRoofPos", -1);
+    }
+
+    function int AcceptSuit(String suit)
+    {
+        if (suit == "ArmySheikSoldier_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue320);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        if (suit == "RegularAfghanmales_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue250);
+            fSuitFamiliarity = 0.0;
+            return 0;
+        }
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function SceneRef SelectRoofPoint(int roof)
+    {
+        if (roof == 1)
+        {
+            iRoofCount = houseRoofPosList.getCount();
+            iRoofIndex = Int(Float(iRoofCount) * Engine.random());
+            rRoofPoint = houseRoofPosList.getRefNr(iRoofIndex);
+        }
+        else
+        {
+            iRoofCount = moskeRoofPosList.getCount();
+            iRoofIndex = Int(Float(iRoofCount) * Engine.random());
+            rRoofPoint = moskeRoofPosList.getRefNr(iRoofIndex);
+        }
+        return rRoofPoint;
+    }
+
+    function FireBurst(float duration)
+    {
+        fShotsPerSecond = 10.0;
+        fShotInterval = 1.0 / fShotsPerSecond;
+        iShotsRequested = Int(duration * fShotsPerSecond);
+        iShotsFired = 0;
+        while (iShotsFired < iShotsRequested)
+        {
+            TrackLinkObj.FireWeapon();
+            iShotsFired++;
+            Sleep(fShotInterval);
+        }
+        Sleep(3.0 * fShotInterval);
+    }
+
+    state normal()
+    {
+        if (bFirstStart)
+        {
+            bFirstStart = 0;
+            SwitchState(sitInCar);
+        }
+        SwitchState(Guard);
+    }
+
+    state sitInCar()
+    {
+        switch (seatNr)
+        {
+            case 1: { PlayAnimLoop(aDrive1); }
+            case 2: { PlayAnimLoop(aDrive2); }
+            case 3: { PlayAnimLoop(aDrive3); }
+        }
+        rMovingGroup = Actor.PlaceInMovingGroup(rCarGroup, rcarPos, 1);
+        SwitchState(idle);
+    }
+
+    state leaveCar()
+    {
+        AnimHandle aImpact, aJumpOut;
+        switch (seatNr)
+        {
+            case 1:
+            {
+                aImpact = aImpact1;
+                aJumpOut = aJump1;
+            }
+            case 2:
+            {
+                aImpact = aImpact2;
+                aJumpOut = aJump2;
+            }
+            case 3:
+            {
+                aImpact = aImpact3;
+                aJumpOut = aJump3;
+            }
+        }
+        PlayAnimWait(aImpact);
+        if (seatNr == 3)
+            Actor.RemoveFromMovingGroup(rMovingGroup, rcarPos, 0);
+        else
+            Actor.RemoveFromMovingGroup(rMovingGroup, rcarPos, 1);
+        PlayAnimWait(aJumpOut);
+        if (seatNr == 3)
+            SwitchState(supressiveFire);
+        else
+            SwitchState(runIntoCity);
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                if (ev.rObject == iRefHitman)
+                    bHitmanVisible = 1;
+            }
+            Thread_TurnAround: {}
+            Thread_ActingStrange: {}
+            Thread_TooClose: {}
+            Msg_Sound_Impact: {}
+            Msg_Sound_Shot: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state idle()
+    {
+        Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                if (ev.rObject == iRefHitman)
+                    bHitmanVisible = 1;
+            }
+            Thread_TurnAround: {}
+            Thread_ActingStrange: {}
+            Thread_TooClose: {}
+            Msg_Sound_Impact: {}
+            Msg_Sound_Shot: {}
+            Msg_Sound_Empty: {}
+            Msg_Sound_Die: {}
+            Msg_Sound_Strangulated: {}
+            Msg_Sound_SilentShot: {}
+            ReportNewTarget: {}
+            Msg_Sound_FootStep: {}
+            Msg_Sound_Pain: {}
+            HelpRequest: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state supressiveFire()
+    {
+        Position tAimPoint;
+        float fBurst;
+
+        bBusy = 1;
+        tAimPoint = Scene.GetObjectPos(iRefHitman);
+        LockAimAtPos(tAimPoint.fX, tAimPoint.fY, tAimPoint.fZ);
+        while (1)
+        {
+            fBurst = Engine.random() * 5.0;
+            FireBurst(fBurst);
+            Sleep(Engine.random());
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                if (ev.rObject == iRefHitman)
+                    bHitmanVisible = 1;
+            }
+            Thread_TurnAround: {}
+            Thread_ActingStrange: {}
+            Thread_TooClose: {}
+            Msg_Sound_Impact: {}
+            Msg_Sound_Shot: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state huntHitman()
+    {
+        int iRoof;
+        if (Engine.random() < 0.8)
+            iRoof = iHitmanRoof;
+        else
+        {
+            iRoof = 1;
+            if (iHitmanRoof == 1)
+                iRoof = 2;
+        }
+        rHuntPoint = SelectRoofPoint(iRoof);
+        RunAndAttack(rHuntPoint);
+        PlayAnimWait(aStandAlert);
+        if (Engine.random() > 0.5)
+            PlayAnimWait(aTurn180QuickLeft);
+        else
+            PlayAnimWait(aTurn180QuickRight);
+        PlayAnimWait(aStandAlert);
+    }
+
+    state runIntoCity()
+    {
+        RunToRefLocationWait(rCityGate);
+        RunAndAttack(rHuntPoint);
+        if (bHitmanVisible)
+            NewTarget(iRefHitman);
+        else
+            SwitchState(huntHitman);
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_Impact: {}
+            Msg_Sound_Shot: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HitmanOnRoof1:
+        {
+            iHitmanRoof = 1;
+            rHuntPoint = SelectRoofPoint(iHitmanRoof);
+            Scene.SetSceneInt("HitmanRoofPos", 1);
+        }
+        HitmanOnRoof2:
+        {
+            iHitmanRoof = 2;
+            rHuntPoint = SelectRoofPoint(iHitmanRoof);
+            Scene.SetSceneInt("HitmanRoofPos", 2);
+        }
+        ObjectVisible:
+        {
+            if (LevelControl.isDeadBody(ev.rObject))
+                InheritedHandler(HANDLED);
+            InheritedHandler();
+        }
+        LeaveCar:
+        {
+            if (!bLeftCar)
+            {
+                bLeftCar = 1;
+                SwitchState(leaveCar);
+            }
+        }
+        Msg_Sound_Shot:
+        {
+            sShotSource = Scene.NameForParentObject(ev.rSource);
+            if (Bool(sShotSource.contains("Jeep2")))
+                InheritedHandler(HANDLED);
+            InheritedHandler();
+        }
+        HM2_ProjectileHit:
+        {
+            if (ev.Source == iRefHitman)
+                TrackLinkObj.sendScriptCommand(rLevelControl, "HarmedUNSoldier");
+            InheritedHandler();
+        }
+        HelpRequest: { InheritedHandler(HANDLED); }
+        VehicleHit: {}
+        VehicleLastCall: {}
+        VehicleNear: {}
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

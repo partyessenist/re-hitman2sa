@@ -1,0 +1,250 @@
+InEvent carArrived { SceneRef Car; }
+InEvent LevelCompletedEnter {}
+InEvent garbageChuteEntered {}
+InEvent SheikEliminated {}
+InEvent HarmedUNSoldier {}
+InEvent HitmanOnRoof {}
+InEvent GulldanDialogStopped {}
+InEvent SheikLimoArrives {}
+
+Script LevelControl5_2 extends LevelControlBase
+{
+    NativeImport
+    {
+        SceneRef ExitCut;
+        SceneRef ChopperCut;
+        SceneRef rMinaret;
+        SceneRef rSheik;
+        SceneRef AfghanMaleSkin;
+    }
+
+    GUI_if ArrivalGUI;
+    bool bSheikDead, bSoldierHarmed;
+    SceneRef rThis;
+    bool bEscaping, bIntro;
+    int iWatchedWave;
+    bool bDialogOver;
+    float fDuration;
+    String sCar;
+
+    constructor()
+    {
+        bEscaping = 0;
+        bIntro = 1;
+        bDialogOver = 0;
+        bSheikDead = 0;
+        bSoldierHarmed = 0;
+        rThis = Geom.GetSceneRef();
+        Geom.sendCommand_r(rThis, "SetSkin", AfghanMaleSkin);
+        ChangeMode(iAmbientMode);
+        SetupObjectives();
+        SetStartState(startLevel);
+    }
+
+    function SetupObjectives()
+    {
+        SetLocaleFolder("C5-2");
+        SetObjective(1, "C5-2/Laptop/1");
+        SetObjective(2, "C5-2/Laptop/2");
+        SetObjective(3, "C5-2/Laptop/3");
+        CompleteObjective(3);
+    }
+
+    function PlayLine(String text)
+    {
+        fDuration = Dialog.ShowText(text);
+        WaitForDialog();
+        Dialog.RemoveText();
+    }
+
+    function ArrivalBriefing()
+    {
+        PlayLine("/C5-2/MissionBriefing/MissionArrival1");
+        PlayLine("/C5-2/MissionBriefing/MissionArrival2");
+        PlayLine("/C5-2/MissionBriefing/MissionArrival3");
+        PlayLine("/C5-2/MissionBriefing/MissionArrival4");
+        PlayLine("/C5-2/MissionBriefing/MissionArrival5");
+        PlayLine("/C5-2/MissionBriefing/MissionArrival6");
+        PlayLine("/C5-2/MissionBriefing/MissionArrival7");
+        PlayLine("/C5-2/MissionBriefing/MissionArrival8");
+    }
+
+    function StartDialogWatch()
+    {
+        Fork(CheckForMusic);
+    }
+
+    function ScheduleMusicRestart()
+    {
+        Fork(WaitForMusicStart);
+    }
+
+    function RestoreIfWatched(int wave)
+    {
+        if (iWatchedWave == wave)
+        {
+            ResetEntry();
+            bPlaying = 0;
+            iCurrentWave = 0;
+            bAllowFade = 1;
+            ChangeMode(iPreviousMode);
+        }
+    }
+
+    state CheckForMusic()
+    {
+        if (bIntro)
+        {
+            bIntro = 0;
+            ChangeVolume(20.0, 0.5);
+            while (!bDialogOver)
+            {
+                Sleep(1.0);
+            }
+            bInterruptible = 1;
+            SetEntry(0, iCustomMode, iIraqAction, 0, 0, 0.0, 60.0, 2.0);
+            ChangeMode(iCustomMode);
+            Terminate();
+        }
+    }
+
+    state WaitForMusicStart()
+    {
+        int iModeTest;
+        while (iMusicCheckCount < 60)
+        {
+            if (iMode == iActionMode)
+            {
+                ChangeMode(iAmbientMode);
+                iMusicCheckCount = 0;
+                Terminate();
+            }
+            iMusicCheckCount++;
+            Sleep(1.0);
+        }
+        iMusicCheckCount = 0;
+        if (iMode == iAmbientMode)
+        {
+            RefreshMode();
+        } else {
+            if (iModeTest == iPreActionMode)
+            {
+                ResetEntry();
+                bPlaying = 0;
+                iCurrentWave = 0;
+                bAllowFade = 1;
+                ChangeMode(iAmbientMode);
+            }
+        }
+        Terminate();
+    }
+
+    state escapeCutSeq()
+    {
+        SwitchState(endCutSeq);
+    }
+
+    state endCutSeq()
+    {
+        LevelControl.missionCompleted();
+        Sleep(100000.0);
+    }
+
+    state startLevel()
+    {
+        SwitchState(RunLevel);
+    }
+
+    state RunLevel()
+    {
+        Sleep(10.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HitmanOnRoof:
+        {
+            bInterruptible = 1;
+            ChangeMode(iPreActionMode);
+            UseEntryInterrupt(0);
+        }
+        CheckInsideEnter:
+        {
+            Geom.sendScriptCommand(rMinaret, "HitmanHasGun");
+            CompleteObjective(1);
+            StartDialogWatch();
+        }
+        carArrived:
+        {
+            sCar = Scene.NameForObject(ev.Car);
+            if ((sCar.contains("Limo") && !bSheikDead))
+            {
+                ArrivalGUI.displayInfo("C5-2/Info/SheikArrive");
+                LevelControl.missionFailed();
+            }
+        }
+        SheikEliminated:
+        {
+            bSheikDead = 1;
+            CompleteObjective(2);
+        }
+        HarmedUNSoldier:
+        {
+            bSoldierHarmed = 1;
+            ReopenObjective(3);
+            ArrivalGUI.displayInfo("C5-2/Info/UnHarmed");
+            LevelControl.missionFailed();
+        }
+        LevelCompletedEnter:
+        {
+            if (LevelControl.isDeadBody(rSheik))
+            {
+                bSheikDead = 1;
+            }
+            if (eagerAnd(bSheikDead, !bSoldierHarmed))
+            {
+                SwitchState(endCutSeq);
+            }
+            if (!bSheikDead) {}
+        }
+        garbageChuteEntered:
+        {
+            if (LevelControl.isDeadBody(rSheik))
+            {
+                bSheikDead = 1;
+            }
+            if (eagerAnd(eagerAnd(bSheikDead, !bSoldierHarmed), !bEscaping))
+            {
+                bEscaping = 1;
+                SwitchState(escapeCutSeq);
+            }
+            if (!bSheikDead) {}
+        }
+        SheikLimoArrives:
+        {
+            ArrivalGUI.displayInfo("C5-2/Info/MotorcadeGates");
+        }
+        GulldanDialogStopped:
+        {
+            bDialogOver = 1;
+        }
+        HITMAN_DEAD:
+        {
+            InheritedHandler();
+        }
+        MSG_SOUNDNOTIFYSTOPPED:
+        {
+            if (iMode != iActionMode)
+            {
+                if (eagerAnd((ev.Sound == iIraqAction), (iMode != iPreActionMode)))
+                {
+                    ScheduleMusicRestart();
+                }
+            }
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

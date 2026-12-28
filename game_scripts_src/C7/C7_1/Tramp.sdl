@@ -1,0 +1,156 @@
+InEvent GoHiding {}
+
+Script Tramp extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef m_rFriend;
+    }
+
+    int aScratchButt, aGreet1, aGreet2, aGreet3, aGreet4, aGreet5, aGreet6;
+    bool bUnused, bWarnedFriend;
+    float fLastGreetingCheck;
+    int iUnused;
+    int iHangoutPriority, iGreetPriority, iPriority12;
+    float fRangeToHitman;
+
+    constructor()
+    {
+        aScratchButt = TrackLinkObj.getAnimHandle("Scratch_Butt");
+        aGreet1 = TrackLinkObj.getAnimHandle("UB_Greeting01");
+        aGreet2 = TrackLinkObj.getAnimHandle("UB_Greeting02");
+        aGreet3 = TrackLinkObj.getAnimHandle("UB_Greeting03");
+        aGreet4 = TrackLinkObj.getAnimHandle("UB_Greeting04");
+        aGreet5 = TrackLinkObj.getAnimHandle("UB_Greeting05");
+        aGreet6 = TrackLinkObj.getAnimHandle("UB_Greeting06");
+        bUnused = 0;
+        bWarnedFriend = 0;
+        fLastGreetingCheck = -1000.0;
+        iHangoutPriority = 10;
+        iGreetPriority = 11;
+        iPriority12 = 12;
+        PushGoal(iHangoutPriority, 1, rNoTarget);
+    }
+
+    function DispatchTrampGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 1: { SwitchState(Hangout); }
+            case 2: { SwitchState(Greeting); }
+            default: { HandleNeutralGoal(goal, target); }
+        }
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        DispatchTrampGoal(goal, target);
+    }
+
+    function OnRunToHelpLocation() {}
+
+    function OnRunToSafeLocation()
+    {
+        if (!bWarnedFriend)
+        {
+            bWarnedFriend = 1;
+            Geom.sendScriptCommand(m_rFriend, "GoHiding");
+        }
+    }
+
+    function FacePartner(SceneRef partner)
+    {
+        LookAt(partner);
+        TurnToObject(partner, 0);
+        FaceObject(partner);
+    }
+
+    function IdleWithFriend()
+    {
+        PlayAnimLoop(aStandRelaxedMan);
+        switchDist (Engine.random())
+        {
+            upto 0.1: { PlayAnimWait(aTalking01); }
+            upto 0.2: { PlayAnimWait(aTalking02); }
+            upto 0.3: { PlayAnimWait(aTalking04); }
+            upto 0.4: { PlayAnimWait(aScratchButt); }
+            upto 0.45: { PlayAnimWait(aYawn); }
+            upto 0.5: { PlayAnimWait(aCough); }
+            upto 1.0: { Sleep(2.0); }
+        }
+        Sleep(2.0);
+    }
+
+    function GreetHitman()
+    {
+        PlayAnimLoop(aStandRelaxedMan);
+        PlaySoundFromSet("*smalltalk*", 0);
+        switchDist (Engine.random())
+        {
+            upto 0.1: { PlayAnimWait(aGreet1); }
+            upto 0.2: { PlayAnimWait(aGreet2); }
+            upto 0.3: { PlayAnimWait(aGreet3); }
+            upto 0.4: { PlayAnimWait(aGreet4); }
+            upto 0.5: { PlayAnimWait(aGreet5); }
+            upto 0.6: { PlayAnimWait(aGreet6); }
+            upto 1.0: { Sleep(2.0); }
+        }
+        Sleep(1.0);
+    }
+
+    function TryGreeting()
+    {
+        if (bHitmanVisible)
+        {
+            fRangeToHitman = Actor.GetDistanceToObject(iRefHitman);
+            if (eagerAnd(fRangeToHitman < 900.0, Engine.getTime() - fLastGreetingCheck > 30.0))
+            {
+                if (fAccumulatedAnger < 0.1)
+                    TryPushGoal(iGreetPriority, 2, rNoTarget);
+                fLastGreetingCheck = Engine.getTime();
+            }
+        }
+    }
+
+    state Hangout()
+    {
+        float fFriendDistance;
+        fFriendDistance = Actor.GetDistanceToObject(m_rFriend);
+        if (eagerAnd(fFriendDistance > 250.0, Engine.random() < 0.5))
+        {
+            Actor.setStopDistance(1.5);
+            WalkToRefLocationWait(m_rFriend);
+        }
+        FacePartner(m_rFriend);
+        LookAt(rNoTarget);
+        IdleWithFriend();
+        if (Engine.random() < 0.6)
+            TryGreeting();
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state Greeting()
+    {
+        FacePartner(iRefHitman);
+        GreetHitman();
+        LookAt(rNoTarget);
+        FinishGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        GoHiding:
+        {
+            if (!bWarnedFriend)
+            {
+                RememberHitman();
+                ActivateRunToSafeLocation();
+            }
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

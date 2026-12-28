@@ -1,0 +1,39 @@
+Script SecurityGuardStandingTalking extends SecurityGuard
+{
+    int aStandingListen01;
+    int aStandingListen02;
+    int aStandingListen04;
+
+    constructor()
+    {
+        aStandingListen01 = TrackLinkObj.getAnimHandle("UB_Listening01");
+        aStandingListen02 = TrackLinkObj.getAnimHandle("UB_Listening02");
+        aStandingListen04 = TrackLinkObj.getAnimHandle("UB_Listening04");
+        PushGoal(5, 1, rNoTarget);
+        SetStartState(StandingTalking);
+    }
+
+    function DispatchGoal(int iGoal, SceneRef iTarget)
+    {
+        switch (iGoal)
+        {
+            case 1: { SwitchState(StandingTalking); }
+        }
+    }
+
+    state StandingTalking()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.1:  { PlayAnimLoop(aTalking01); }
+            upto 0.2:  { PlayAnimLoop(aTalking02); }
+            upto 0.3:  { PlayAnimLoop(aTalking03); }
+            upto 0.45: { PlayAnimLoop(aTalking04); }
+            upto 0.7:  { PlayAnimLoop(aStandingListen01); }
+            upto 0.8:  { PlayAnimLoop(aStandingListen02); }
+            upto 1.0:  { PlayAnimLoop(aStandingListen04); }
+        }
+
+        Sleep(Engine.random() * 3.0 + 1.0);
+    }
+}

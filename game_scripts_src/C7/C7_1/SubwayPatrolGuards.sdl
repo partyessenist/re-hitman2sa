@@ -1,0 +1,16 @@
+Script SubwayPatrolGuards extends PatrolBodyGuards
+{
+    constructor()
+    {
+        fAccumulatedAnger = 0.5;
+        fTenseChance = 0.5;
+        fXenophobia = 1.0;
+        SetSightRanges(10000.0, 7000.0);
+        SetStartState(Dorment);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        return 0;
+    }
+}

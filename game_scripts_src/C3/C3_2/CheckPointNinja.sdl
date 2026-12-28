@@ -1,0 +1,195 @@
+InEvent GroupLeaderDead { int iNumber; }
+InEvent BeginExamination { int iNumber; }
+InEvent ExamineThisTruck { SceneRef rTarget; }
+InEvent TruckIsLeaving {}
+
+Script CheckPointNinja extends Guard32
+{
+    NativeImport
+    {
+        SceneRef examine;
+        SceneRef examine2;
+        SceneRef end;
+        int id;
+    }
+
+    int aSmile, aShoelace, aCheckTruck;
+    SceneRef rTruck, rCheckpointVehicle;
+    bool bExamining, bLeaderDead, bTruckLeaving;
+    String sUnused;
+    int iPhase;
+
+    constructor()
+    {
+        aSmile = TrackLinkObj.getAnimHandle("UB_Smile");
+        aShoelace = TrackLinkObj.getAnimHandle("Tie_Shoelaces");
+        aCheckTruck = TrackLinkObj.getAnimHandle("Check_Truck");
+        bExamining = 0;
+        bLeaderDead = 0;
+        iPhase = 0;
+        fXenophobia = 1.0;
+        TrackLinkObj.checkpointninjahelper(id, 0);
+    }
+
+    function BeginInspection()
+    {
+        m_arbiter.BroadcastMessage_i(iRefThis, "BeginExamination", id);
+        iPhase = 0;
+        SwitchState(ExamineTruck);
+    }
+
+    function WaitForTruck()
+    {
+        if ((id == 0)) {
+            Fork(WaitTruckDrive);
+        }
+    }
+
+    function ReleaseTruck()
+    {
+        bTruckLeaving = 0;
+        if ((id == 0)) {
+            Geom.SendCommand(rTruck, "TruckMayContinue");
+        }
+    }
+
+    function OnCheckpointDeath()
+    {
+        TrackLinkObj.checkpointninjahelper(id, -1);
+        if ((id == 0)) {
+            bLeaderDead = 1;
+            m_arbiter.BroadcastMessage_i(iRefThis, "GroupLeaderDead", id);
+            if (bExamining) {
+                WaitForTruck();
+            }
+            bExamining = 0;
+        }
+    }
+
+    state RaiseHand()
+    {
+        TurnToObject(rCheckpointVehicle, 0);
+        PlayUnlockedAnimWait(aDenyAccess);
+        if (bExamining) {
+            SwitchState(ExamineTruck);
+        }
+    }
+
+    state Guard()
+    {
+        if ((Geom.GetDistanceToObject(GuardPoint) > 60.0)) {
+            GoToGuardPoint();
+        }
+        if (bExamining) {
+            SwitchState(ExamineTruck);
+        }
+    }
+
+    state ExamineTruck()
+    {
+        bExamining = 1;
+        if ((iPhase == 0)) {
+            if ((examine != rNoTarget)) {
+                WalkToRefLocationWait(examine);
+            } else {
+                Sleep(0.1);
+            }
+            iPhase = 1;
+        }
+        if ((iPhase == 1)) {
+            if ((examine2 != rNoTarget)) {
+                WalkToRefLocationWait(examine2);
+            }
+            TurnToObject(rCheckpointVehicle, 0);
+            switch (id) {
+                case 1: {
+                    TrackLinkObj.shootIntoGround(0);
+                    PlayAnimWait(aCheckTruck);
+                    TrackLinkObj.shootIntoGround(1);
+                }
+            }
+            WaitForCondition(Bool(TrackLinkObj.checkpointninjahelper(id, 1)));
+            iPhase = 2;
+            Sleep(0.1);
+        }
+        if ((iPhase == 2)) {
+            WalkToRefLocationWait(end);
+            WaitForCondition(Bool(TrackLinkObj.checkpointninjahelper(id, 2)));
+            iPhase = 3;
+            Sleep(0.1);
+        }
+        if ((iPhase == 3)) {
+            if ((id == 0)) {
+                ReleaseTruck();
+                WaitForCondition(bTruckLeaving);
+            }
+            WaitForCondition(Bool(TrackLinkObj.checkpointninjahelper(id, 0)));
+            iPhase = 0;
+        }
+        Sleep(3.0);
+        bExamining = 0;
+        SwitchState(Guard);
+    }
+
+    state WaitTruckDrive()
+    {
+        Sleep(30.0);
+        Geom.SendCommand(rTruck, "TruckMayContinue");
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        VehicleHit:
+        {
+            if (!(bExamining)) {
+                Die();
+            }
+        }
+        VehicleNear:
+        {
+            rCheckpointVehicle = ev.rVehicle;
+            if (bLeaderDead) {
+                RunToAbsLocation(ev.X2, ev.Y2, ev.Z2);
+            } else {
+                if ((id == 0)) {
+                    if (!(bExamining)) {
+                        SwitchState(RaiseHand);
+                    }
+                }
+            }
+        }
+        GroupLeaderDead:
+        {
+            bLeaderDead = 1;
+            bExamining = 0;
+            SwitchState(Guard);
+        }
+        BeginExamination:
+        {
+            iPhase = 0;
+            SwitchState(ExamineTruck);
+        }
+        ExamineThisTruck:
+        {
+            rTruck = ev.rTarget;
+            rCheckpointVehicle = rTruck;
+            if (!(bLeaderDead)) {
+                if ((id == 0)) {
+                    bExamining = 1;
+                    iPhase = 0;
+                    BeginInspection();
+                }
+            } else {
+                Geom.SendCommand(rTruck, "TruckMayContinue");
+            }
+        }
+        TruckIsLeaving:
+        {
+            bTruckLeaving = 1;
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

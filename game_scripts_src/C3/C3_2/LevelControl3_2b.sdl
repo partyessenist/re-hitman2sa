@@ -1,0 +1,197 @@
+InEvent AlarmTriggered {}
+InEvent msg_SateliteMessage {}
+InEvent InsideCastle {}
+InEvent HitmanDetected {}
+InEvent NeverHappens {}
+InEvent Lort {}
+
+Script LevelControl3_2b extends LevelControlBase
+{
+    NativeImport
+    {
+        SceneRef m_rGeneratorBox1Castle;
+        SceneRef m_rGeneratorBox2Castle;
+        SceneRef m_rGeneratorBox1Outside;
+        SceneRef m_rGeneratorBox2Outside;
+        ConditionList_If m_rActivateList;
+    }
+
+    bool bEscaped, bSentMessage;
+    int iUnused644, iUnused648, iUnused64c, iUnused650;
+    bool bInsideCastle;
+
+    constructor()
+    {
+        bEscaped = 0;
+        bSentMessage = 0;
+        iUnused644 = 0;
+        iUnused648 = 0;
+        iUnused64c = 0;
+        iUnused650 = 0;
+        bInsideCastle = 0;
+        SetEntry(0, iCustomMode, iJapanSlow, 0, 0, 1.0, 60.0, 2.0);
+        ChangeMode(iAmbientMode);
+        SetStartState(RunLevel);
+        SetLocaleFolder("C3-2b");
+        SetObjective(1, "C3-2b/Laptop/1");
+        SetObjective(2, "C3-2b/Laptop/2");
+        Scene.setSceneBool("HitmanInTruck", 0);
+    }
+
+    function ScheduleMusicRestart()
+    {
+        Fork(WaitForMusicStart);
+    }
+
+    state WaitForMusicStart()
+    {
+        Sleep(60.0);
+        if (iMode == iAmbientMode)
+        {
+            RefreshMode();
+        }
+        Terminate();
+    }
+
+    state RunLevel()
+    {
+        Sleep(1000.0);
+    }
+
+    state Escape()
+    {
+        int i;
+        SceneRef rActor;
+        float fWarningDuration;
+        if (!bEscaped)
+        {
+            bEscaped = 1;
+            i = (m_rActivateList.GetCount() - 1);
+            while (i >= 0)
+            {
+                rActor = m_rActivateList.GetRefNr(i);
+                Scene.MakeActive(rActor);
+                i--;
+            }
+            SetPriority(-1);
+            LevelControl.SendCommand_i("dialog_playing", 1);
+            fWarningDuration = Dialog.ShowText("/C3-2b/Warnings/HayamotoEscaped");
+            WaitForDialog();
+            Dialog.RemoveText();
+            LevelControl.SendCommand_i("dialog_playing", 0);
+            SetPriority(10);
+            LevelControl.missionFailed();
+        }
+        while (1)
+        {
+            Sleep(10000.0);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    state SateliteMessage()
+    {
+        float fDuration;
+        if (!bSentMessage)
+        {
+            bSentMessage = 1;
+            Geom.SendCommand_i(m_rGeneratorBox1Castle, "ShowMapIcon", 1);
+            Geom.SendCommand_i(m_rGeneratorBox2Castle, "ShowMapIcon", 1);
+            Geom.SendCommand_i(m_rGeneratorBox1Outside, "ShowMapIcon", 1);
+            Geom.SendCommand_i(m_rGeneratorBox2Outside, "ShowMapIcon", 1);
+            CompleteObjective(2);
+            LevelControl.SendCommand_i("dialog_playing", 1);
+            fDuration = Dialog.ShowText("C3-2/IngameBriefing/Central_Alarm_Unit");
+            WaitForDialog();
+            Dialog.RemoveText();
+            LevelControl.SendCommand_i("dialog_playing", 0);
+        }
+    }
+
+    state MissionFailed()
+    {
+        LevelControl.missionFailed();
+        WaitForEvent(NeverHappens);
+    }
+
+    state MissionComplete()
+    {
+        LevelControl.MissionCompleted();
+        WaitForEvent(NeverHappens);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Lort:
+        {
+            if (!bEscaped)
+            {
+                SwitchState(MissionComplete);
+            }
+        }
+        InsideCastle:
+        {
+            bInsideCastle = 1;
+            CompleteObjective(1);
+            QueueStop();
+        }
+        msg_SateliteMessage:
+        {
+            bInsideCastle = 1;
+            CompleteObjective(1);
+            SwitchState(SateliteMessage);
+        }
+        AlarmTriggered:
+        {
+            SwitchState(Escape);
+        }
+        MSG_SOUNDNOTIFYSTOPPED:
+        {
+            if (eagerAnd((ev.Sound == iExploration), (iMode == iAmbientMode)))
+            {
+                bAllowFade = 0;
+                ResetEntry();
+                bPlaying = 0;
+                iCurrentWave = 0;
+                ScheduleMusicRestart();
+            } else {
+                if (eagerOr(eagerOr((ev.Sound == iJapanAction), (ev.Sound == iJapanSlow)), (ev.Sound == iAmbient1)))
+                {
+                    bAllowFade = 0;
+                    ResetEntry();
+                    bPlaying = 0;
+                    iCurrentWave = 0;
+                    ChangeMode(iAmbientMode);
+                } else {
+                    InheritedHandler();
+                }
+            }
+        }
+        HitmanDetected:
+        {
+            if (!bInsideCastle)
+            {
+                SwitchState(MissionFailed);
+            }
+        }
+        HITMAN_DEAD:
+        {
+            Engine.Print("LevelControl3_2b: Recieved HITMAN_DEAD event");
+            Geom.SendCommand(m_rGeneratorBox1Castle, "HITMAN_DEAD");
+            Geom.SendCommand(m_rGeneratorBox2Castle, "HITMAN_DEAD");
+            Geom.SendCommand(m_rGeneratorBox1Outside, "HITMAN_DEAD");
+            Geom.SendCommand(m_rGeneratorBox2Outside, "HITMAN_DEAD");
+            InheritedHandler();
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

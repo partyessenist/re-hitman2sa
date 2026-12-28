@@ -1,0 +1,262 @@
+InEvent IRWebBreached;
+InEvent GoToToilet;
+InEvent HitmanInPenthouse;
+InEvent HitmanLeftPenthouse;
+
+Script BedroomGuard extends SidjanBodyGuard
+{
+    NativeImport
+    {
+        int sittingOnSide;
+        SceneRef rLivingRoom;
+        SceneRef rTerrase;
+        SceneRef rToilet;
+        SceneRef rJacuzziPos;
+        SceneRef rBedroom;
+    }
+
+    int aSitOnSide, aGetUpSlow, aStand, aGetUp;
+    bool bSitting;
+    int iConversation;
+    bool bRunToTerrace;
+
+    constructor()
+    {
+        aSitOnSide = TrackLinkObj.getAnimHandle("Angel_sitOnSide");
+        aGetUpSlow = TrackLinkObj.getAnimHandle("Angel_GetUp_Slow");
+        aStand = TrackLinkObj.getAnimHandle("Stand_Relaxed");
+        aGetUp = TrackLinkObj.getAnimHandle("Angel_getup");
+        bSitting = 1;
+        bRunToTerrace = 1;
+        if (Bool(sParentName.contains("Female")))
+            Link.SetFootWear("*Heel*");
+        SetVisibilityMultiplier(0.01);
+        ClearGoals();
+    }
+
+    function SmallTalk()
+    {
+        SwitchDist(Engine.random() * 3.0)
+        {
+            Upto 1.0:
+            {
+                Dialog.OneLiner("/C4-3/Girlsquad/Smalltalk1", iRefThis, 100.0, 1.5);
+                iConversation = 1;
+            }
+            Upto 2.0:
+            {
+                Dialog.OneLiner("/C4-3/Girlsquad/Smalltalk5", iRefThis, 100.0, 1.5);
+                iConversation = 2;
+            }
+            Upto 3.0:
+            {
+                Dialog.OneLiner("/C4-3/Girlsquad/Smalltalk7", iRefThis, 100.0, 1.5);
+                iConversation = 3;
+            }
+        }
+    }
+
+    function SmallTalkReply()
+    {
+        switch (iConversation)
+        {
+            case 1: { Dialog.OneLiner("/C4-3/Girlsquad/Smalltalk2", iRefThis, 100.0, 1.5); }
+            case 2: { Dialog.OneLiner("/C4-3/Girlsquad/Smalltalk6", iRefThis, 100.0, 1.5); }
+            case 2: { Dialog.OneLiner("/C4-3/Girlsquad/Smalltalk8", iRefThis, 100.0, 1.5); }
+        }
+    }
+
+    function int InBedroom()
+    {
+        if (Geom.CheckPointInsideBox(rBedroom, iRefThis) == 1)
+            return 1;
+        return 0;
+    }
+
+    function OnAttackTarget()
+    {
+        if (eagerAnd(bRunToTerrace, InBedroom()))
+            SwitchState(runtoterrase);
+    }
+
+    state normal()
+    {
+        SwitchState(sitdown);
+    }
+
+    state sitdown()
+    {
+        WalkToRefLocationWait(rJacuzziPos);
+        TrackLinkObj.shootIntoGround(0);
+        PlayAnimLoop(aSitOnSide);
+        Scene.CopyObjectPosDir(iRefThis, rJacuzziPos);
+        Sleep(15.0);
+        SetVisibilityMultiplier(1.0);
+        Sleep(10000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            GoToToilet: { SwitchState(goToBathRoom); }
+            Msg_Sound_FootStep:
+            {
+                if (ev.fDistance < 3.0) {}
+            }
+            Msg_Sound_Shot: { SetVisibilityMultiplier(1.0); }
+            ObjectVisible:
+            {
+                if (IsSuspicious(ev.rObject))
+                {
+                    bHitmanVisible = 1;
+                    bSitting = 0;
+                    SwitchState(getup);
+                }
+                else
+                    ParentHandler();
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state goToBathRoom()
+    {
+        float until;
+        SetVisibilityMultiplier(1.0);
+        TrackLinkObj.shootIntoGround(1);
+        PlayAnimWait(aGetUpSlow);
+        WalkToRefLocationWait(rToilet);
+        until = Engine.getTime() + 40.0;
+        PlayAnimLoop(aStand);
+        while (until > Engine.getTime())
+        {
+            if (sittingOnSide)
+            {
+                Talk(1);
+                SmallTalk();
+                Talk(1);
+                SmallTalkReply();
+            }
+            else
+                Listen(1);
+        }
+        SwitchState(sitdown);
+    }
+
+    state runToLivingRoom()
+    {
+        SetVisibilityMultiplier(1.0);
+        TrackLinkObj.setStopDistance(1.5);
+        RunAndAttack(rLivingRoom);
+        SwitchAbsDerivedState(Guard2.GuardAlert);
+    }
+
+    state getup()
+    {
+        SetVisibilityMultiplier(1.0);
+        TrackLinkObj.shootIntoGround(1);
+        PlayAnimWait(aGetUp);
+        if (IsSuspicious(iRefHitman))
+        {
+            if (bRunToTerrace)
+                SwitchState(runtoterrase);
+            else
+            {
+                NewTarget(iRefHitman);
+                SwitchState(Guard2.AttackTarget);
+            }
+        }
+    }
+
+    state runtoterrase()
+    {
+        RunToRefLocation(rTerrase);
+        Sleep(4.0);
+        SwitchState(runToTerasse2);
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectNotVisible:
+            {
+                if (ev.rObject == iRefHitman)
+                    bHitmanVisible = 0;
+            }
+            ObjectVisible:
+            {
+                if (ev.rObject == iRefHitman)
+                    bHitmanVisible = 1;
+            }
+            Msg_Sound_Shot: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state runToTerasse2()
+    {
+        RunAndAttack(rTerrase);
+        SwitchState(Guard2.Alert.StandDown);
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                if (ev.rObject == iRefHitman)
+                {
+                    if (IsSuspicious(ev.rObject))
+                    {
+                        NewTarget(iRefHitman);
+                        SwitchState(Guard2.AttackTarget);
+                    }
+                }
+                else
+                    ParentHandler();
+            }
+            Msg_Sound_Shot: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CutSequence_End: { SwitchState(sitdown); }
+        Alarm:
+        {
+            if (rLivingRoom != rNoTarget)
+                SwitchState(runToLivingRoom);
+            else
+                SwitchState(Guard2.GuardAlert);
+        }
+        IRWebBreached: { SwitchState(runToLivingRoom); }
+        ObjectVisible:
+        {
+            if (ev.rObject == iRefHitman)
+            {
+                bHitmanVisible = 1;
+                if (eagerAnd(IsSuspicious(ev.rObject), iAlertMode == 0))
+                {
+                    if (bRunToTerrace)
+                        SwitchState(runtoterrase);
+                    else
+                    {
+                        NewTarget(iRefHitman);
+                        SwitchState(Guard2.AttackTarget);
+                    }
+                }
+                else
+                    InheritedHandler();
+            }
+            else
+                InheritedHandler();
+        }
+        HitmanInPenthouse:
+        {
+            bRunToTerrace = !bRunToTerrace;
+            if (bRunToTerrace) {} else {}
+        }
+        HitmanLeftPenthouse:
+        {
+            bRunToTerrace = 1;
+            if (bRunToTerrace) {} else {}
+        }
+        Thread_ActingStrange: {}
+        UnknownEvent: { ParentHandler(); }
+    }
+}

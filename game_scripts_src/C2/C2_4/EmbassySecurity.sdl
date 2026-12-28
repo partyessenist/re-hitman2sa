@@ -1,0 +1,268 @@
+Script EmbassySecurity extends Guard2
+{
+    NativeImport
+    {
+        SceneRef rAlarmRelay;
+    }
+
+    int aGreet;
+    bool bSecurity, bFollowing, bMonitoring;
+    StateRef stResume;
+    String sVisitorSuit, sServiceSuit, sGuestSuit, sSuspectSuit;
+    bool bAccepted;
+    Position tSeenPos;
+    SceneRef rHeldLeftItem;
+    String sHeldItem;
+
+    constructor()
+    {
+        aGreet = TrackLinkObj.getAnimHandle("UB_Greeting01");
+        bFollowing = 0;
+        bMonitoring = 0;
+        stResume = StateRef(Guard);
+        fProximityAnnoyance = 0.0;
+        PushGoal(0, 500, rNoTarget);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit == "EmbassySecurity_01_HMas") {
+            bSecurity = 1;
+            fRecognitionRadius = Float(iValue320);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        bSecurity = 0;
+        if (sSuit == "Waiter_HMas") {
+            fRecognitionRadius = 240.0;
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        if (sSuit == "Chef_HMas") {
+            fRecognitionRadius = Float(iValue600);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        if ((sSuit == "RegularMalePartydress_HMas" || sSuit == "DriverLimo_HMas")) {
+            fRecognitionRadius = Float(iValueMinus500);
+            fSuitFamiliarity = 0.0;
+            return 0;
+        }
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function int IsNotStaff(SceneRef rObject)
+    {
+        sVisitorSuit = LevelControl.getSuitName(rObject);
+        if ((sVisitorSuit == "EmbassySecurity_01_HMas" || sVisitorSuit == "Waiter_HMas")) {
+            return 0;
+        }
+        return 1;
+    }
+
+    function int IsNotWaiter(SceneRef rObject)
+    {
+        sServiceSuit = LevelControl.getSuitName(rObject);
+        if (sServiceSuit == "Waiter_HMas") {
+            return 0;
+        }
+        return 1;
+    }
+
+    function int IsNotGuest(SceneRef rObject)
+    {
+        sGuestSuit = LevelControl.getSuitName(rObject);
+        if ((sGuestSuit == "Hitman2" || sGuestSuit == "RegularMalePartydress_HMas")) {
+            return 0;
+        }
+        return 1;
+    }
+
+    function ShowLine(String sText)
+    {
+        fDialogDuration = Dialog.ShowText3D(sText, iRefThis, 100.0, 2.5);
+        Fork(TextRemover);
+    }
+
+    function AttackLine()
+    {
+        switchDist ((Engine.random() * 9.0)) {
+            upto 1.0: {
+                Dialog.OneLiner("/C2-4/Guards/Aggressive1", iRefThis, 100.0, 1.5);
+            }
+            upto 3.0: {
+                Dialog.OneLiner("/C2-4/Guards/Aggressive3", iRefThis, 100.0, 1.5);
+            }
+            upto 4.0: {
+                Dialog.OneLiner("/C2-4/Guards/Aggressive4", iRefThis, 100.0, 1.5);
+            }
+            upto 5.0: {
+                Dialog.OneLiner("/C2-4/Guards/Aggressive5", iRefThis, 100.0, 1.5);
+            }
+            upto 6.0: {
+                Dialog.OneLiner("/C2-4/Guards/Aggressive6", iRefThis, 100.0, 1.5);
+            }
+            upto 7.0: {
+                Dialog.OneLiner("/C2-4/Guards/Aggressive7", iRefThis, 100.0, 1.5);
+            }
+            upto 8.0: {
+                Dialog.OneLiner("/C2-4/Guards/Aggressive8", iRefThis, 100.0, 1.5);
+            }
+            upto 9.0: {
+                Dialog.OneLiner("/C2-4/Guards/Aggressive9", iRefThis, 100.0, 1.5);
+            }
+        }
+    }
+
+    function int IsSuspicious(SceneRef rObject)
+    {
+        if (eagerOrFloat(fuzzy(eagerOrFloat(fuzzy(LevelControl.IsKilling(rObject)), LevelControl.IsDraggingBody(rObject))), LevelControl.IsChangingClothes(rObject))) {
+            return 1;
+        }
+        if (eagerOr(eagerOr(LevelControl.IsPickingLock(rObject), LevelControl.IsPunching(rObject)), LevelControl.IsClimbingThroughWindow(rObject))) {
+            return 1;
+        }
+        sSuspectSuit = LevelControl.getSuitName(rObject);
+        bAccepted = AcceptSuit(sSuspectSuit);
+        if (eagerAnd(IsArmedThreat(rObject), eagerOr(!(bAccepted), !(bSecurity)))) {
+            return 1;
+        }
+        return 0;
+    }
+
+    function OnAttackTarget()
+    {
+        Geom.sendCommand(rAlarmRelay, "alarm");
+        Fork(attackdialog);
+    }
+
+    state normal()
+    {
+        SwitchVarState(stResume);
+    }
+
+    state MonitorHitman()
+    {
+        HitmanState tHitman;
+        bMonitoring = 1;
+        while (bMonitoring) {
+            tHitman = TrackLinkObj.GetHitmanFuzzyState();
+            if (eagerOr((tHitman.fOutput0 > 0.5), (tHitman.fOutput1 > 0.5))) {
+                Geom.sendScriptCommand(iRefThis, "Thread_Angry");
+                Terminate();
+            }
+            Sleep(0.02);
+        }
+        Terminate();
+    }
+
+    state FollowHitman()
+    {
+        float fUntil;
+        String sSuit;
+        String sLeft;
+        String sRight;
+        SceneRef rLeft;
+        SceneRef rRight;
+        stResume = CurrentState();
+        if (eagerAnd(!(bFollowing), (Scene.GetSceneFloat("fFollowingHM") < Engine.getTime()))) {
+            fUntil = (Engine.getTime() + 30.0);
+            Scene.SetSceneFloat("fFollowingHM", fUntil);
+            bFollowing = 1;
+            TurnToObject(iRefHitman, 1);
+            LookAt(iRefHitman);
+            PlayAnim(aStandTenseArmed);
+            fDialogDuration = Dialog.ShowText3D("C2-4/Guards/Aggressive2", iRefThis, 100.0, 1.5);
+            Fork(TextRemover);
+            PlayAnim(aLookAround);
+            Sleep(4.0);
+            Fork(MonitorHitman);
+            TrackLinkObj.setStopDistance(0.8);
+            if ((DistanceToHitman() > 500.0)) {
+                RunToRefLocationWait(iRefHitman);
+            } else {
+                WalkToRefLocationWait(iRefHitman);
+            }
+            TurnToObject(iRefHitman, 0);
+            sSuit = LevelControl.getSuitName(iRefHitman);
+            if ((sSuit.contains("Hitman") || sSuit.contains("RegularMalePartydress_HMas"))) {
+                fDialogDuration = Dialog.ShowText3D("C2-4/Guards/Entrance", iRefThis, 100.0, 1.5);
+                PlayAnim(aDenyAccess02);
+                WaitUntilTextHidden();
+                Dialog.RemoveText();
+                while (1) {
+                    rLeft = Item.GetLHandItem(iRefHitman);
+                    rRight = Item.GetRHandItem(iRefHitman);
+                    if (rLeft) {
+                        sLeft = Item.GetName(rLeft);
+                    }
+                    if (rRight) {
+                        sRight = Item.GetName(rRight);
+                    }
+                    if ((sLeft.contains("nvitation") || sRight.contains("nvitation"))) {
+                        LookAt(rNoTarget);
+                        PlayAnim(aGreet);
+                        fDialogDuration = Dialog.ShowText3D("C2-4/Guards/HM_Entry", iRefThis, 100.0, 1.5);
+                        Fork(TextRemover);
+                        Sleep(fDialogDuration);
+                        LookAt(rNoTarget);
+                        bMonitoring = 0;
+                        WalkToRefLocationWait(GuardPoint);
+                        FinishGoal();
+                    }
+                    fAccumulatedAnger += 0.01;
+                    Sleep(0.1);
+                }
+            } else {
+                if ((Engine.random() < 0.5)) {
+                    PlayAnimWait(aGrumble);
+                } else {
+                    PlayAnimWait(aScratchHead);
+                }
+            }
+        }
+        FinishGoal();
+    }
+
+    state attackdialog()
+    {
+        AttackLine();
+        Terminate();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ObjectVisible:
+        {
+            if ((ev.rObject == iRefHitman)) {
+                tSeenPos = Scene.GetObjectPos(iRefHitman);
+                if ((tSeenPos.fY > 500.0)) {
+                    if (!(IsNotWaiter(iRefHitman))) {
+                        SwitchState(FollowHitman);
+                    }
+                }
+                if ((tSeenPos.fY < 0.0)) {
+                    if (!(IsNotGuest(iRefHitman))) {
+                        NewTarget(iRefHitman);
+                        SwitchState(AttackTarget);
+                    }
+                }
+                rHeldLeftItem = Item.GetLHandItem(iRefHitman);
+                if ((rHeldLeftItem != rNoTarget)) {
+                    sHeldItem = Item.GetName(rHeldLeftItem);
+                    if (Bool(sHeldItem.contains("SuitCase"))) {
+                        if (!(IsNotStaff(iRefHitman))) {
+                            SwitchState(FollowHitman);
+                        }
+                    }
+                }
+            }
+            InheritedHandler();
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

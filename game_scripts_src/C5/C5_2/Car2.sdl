@@ -1,0 +1,222 @@
+InEvent HitmanOnRoof {}
+InEvent carInFrontStopped {}
+InEvent ScriptProjectileHit { int iHit; }
+
+Script Car extends GenericCar
+{
+    NativeImport
+    {
+        SceneRef Track1, m_rLevelControl, FollowerCar;
+        ConditionList_If passengerList;
+        float StartDelay;
+        SceneRef rParticleEmitter, dieBox, castleGate1, castleGate2;
+    }
+
+    LevelControl_if LevelControl;
+    SceneRef rNone, rCar, rThis;
+    bool bHit;
+    int iPassengerCount;
+    bool bStarted;
+    float fStartTime, fWait;
+    bool bAnnounced;
+    float fSpeed, fAcceleration, fDeceleration, fDestination;
+    bool bPassengersLeft, bStopBoxEnabled;
+    int iLethed;
+
+    constructor()
+    {
+        bAnnounced = 0;
+        fDestination = 1.0;
+        bPassengersLeft = 0;
+        bStopBoxEnabled = 0;
+        bHit = 0;
+        bStarted = 0;
+        fStartTime = Engine.getTime();
+        fWait = 420.0;
+        iPassengerCount = passengerList.getCount();
+        SetStartState(Idle);
+        Car.SetPath(Track1, 0.0);
+        Car.SetMoveSoundParams(-100, 1.0);
+        Car.SetRollingSoundParams(-100, 1.0);
+        Car.SetSkidPitch(-300);
+        rThis = GeomObj.GetSceneRef();
+        rCar = rThis;
+        SetAcceleration(300.0, 300.0);
+        iLethed = Engine.GetGlobalInt("lethed");
+        switch (iLethed)
+        {
+            case 0: { SetSpeed(500.0); }
+            case 1: { SetSpeed(500.0); }
+            case 2: { SetSpeed(750.0); }
+            case 3: { SetSpeed(1000.0); }
+        }
+    }
+
+    function SetAcceleration(float acceleration, float deceleration)
+    {
+        fAcceleration = acceleration;
+        fDeceleration = deceleration;
+    }
+
+    function SetSpeed(float speed)
+    {
+        fSpeed = speed;
+        ApplySpeed();
+    }
+
+    function ApplySpeed()
+    {
+        Car.SetMoveParams(fSpeed, fAcceleration, fDeceleration, fSpeed);
+    }
+
+    state Idle()
+    {
+        if (eagerAnd(Engine.getTime() - fStartTime > fWait - 120.0, !bAnnounced))
+        {
+            bAnnounced = 1;
+            GUI.displayInfo("C5-2/Info/MotocadeEntersRegion");
+        }
+        if (eagerAnd(Engine.getTime() - fStartTime > fWait, !bStarted))
+        {
+            bStarted = 1;
+            SwitchState(StartDrive);
+        }
+        Sleep(10.0);
+    }
+
+    state StartDrive()
+    {
+        String sCarName;
+
+        Sleep(10.0);
+        sCarName = Scene.NameForObject(rCar);
+        if (Bool(sCarName.contains("Front")))
+            GUI.displayInfo("C5-2/Info/MotocadeApproachingCity");
+        Sleep(StartDelay - 10.0);
+        Car.InitCarPosDir(1);
+        Car.SoundEngineStart();
+        Car.StartMoveSound();
+        Car.UseWarnSystem(1);
+        if (!bHit)
+            SwitchState(Driving);
+        else
+            SwitchState(Idle);
+
+        HandleEvent(InEvent ev)
+        {
+            carInFrontStopped:
+            {
+                if (eagerAnd(FollowerCar != rNone, !bPassengersLeft))
+                    GeomObj.sendScriptCommand(FollowerCar, "carInFrontStopped");
+                SwitchState(dontDrive);
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state dontDrive()
+    {
+        int iPassenger;
+        SceneRef rPassenger;
+        iPassenger = 0;
+        while (iPassenger < iPassengerCount)
+        {
+            rPassenger = passengerList.getRefNr(iPassenger);
+            if (Bool("Sheik".contains(Scene.NameForParentObject(rPassenger))))
+                LevelControl.missionFailed();
+            iPassenger++;
+        }
+        while (1)
+            Sleep(100.0);
+    }
+
+    state stopBoxDelay()
+    {
+        Sleep(10.0);
+        bStopBoxEnabled = 1;
+        Terminate();
+    }
+
+    state Driving()
+    {
+        Fork(stopBoxDelay);
+        DriveForwardAndWait(fDestination, 1);
+        GeomObj.SendScriptCommand_r(m_rLevelControl, "carArrived", rCar);
+    }
+
+    state stopCar()
+    {
+        int iPassenger;
+        SceneRef rPassenger;
+        iPassenger = 0;
+        Stop(100.0);
+        Car.StopMoveSound();
+        Car.StopRollingSound();
+        Scene.makeInActive(dieBox);
+        Car.UseWarnSystem(0);
+        GeomObj.sendCommand(rParticleEmitter, "Deactivate");
+        while (eagerAnd(iPassenger < iPassengerCount, !bPassengersLeft))
+        {
+            rPassenger = passengerList.getRefNr(iPassenger);
+            GeomObj.sendScriptCommand(rPassenger, "LeaveCar");
+            iPassenger++;
+        }
+        bPassengersLeft = 1;
+        SwitchState(Idle);
+    }
+
+    state stop2()
+    {
+        Stop(100.0);
+        Car.StopMoveSound();
+        Car.StopRollingSound();
+        Scene.makeInActive(dieBox);
+        Car.UseWarnSystem(0);
+        GeomObj.sendCommand(rParticleEmitter, "Deactivate");
+        if (castleGate1 != rNone)
+            GeomObj.SendCommand_r(castleGate1, "DoorClose", rThis);
+        if (castleGate2 != rNone)
+            GeomObj.SendCommand_r(castleGate2, "DoorClose", rThis);
+        SwitchState(Idle);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HitmanOnRoof:
+        {
+            if (!bStarted)
+            {
+                bStarted = 1;
+                SwitchState(StartDrive);
+            }
+        }
+        ScriptProjectileHit:
+        {
+            if (!bHit)
+            {
+                if (ev.iHit != 0)
+                {
+                    bHit = 1;
+                    if (FollowerCar != rNone)
+                        GeomObj.sendScriptCommand(FollowerCar, "carInFrontStopped");
+                    SwitchState(stopCar);
+                }
+                else
+                {
+                }
+            }
+        }
+        CheckInsideEnter:
+        {
+            if (bStopBoxEnabled)
+                SwitchState(stop2);
+        }
+        carInFrontStopped:
+        {
+            if (eagerAnd(FollowerCar != rNone, !bPassengersLeft))
+                GeomObj.sendScriptCommand(FollowerCar, "carInFrontStopped");
+            SwitchState(stopCar);
+        }
+        UnknownEvent: {}
+    }
+}

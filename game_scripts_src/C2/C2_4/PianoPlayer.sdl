@@ -1,0 +1,118 @@
+Script Chef extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef rPianoBench, rPiano, rLevelControl;
+    }
+
+    int aSitDown, aPiano, iPianoSound;
+    StateRef stResume;
+    float fTalkTime;
+
+    constructor()
+    {
+        aSitDown = TrackLinkObj.getAnimHandle("Sit_On_Chair_Right");
+        aPiano = TrackLinkObj.getAnimHandle("Play_Piano");
+        stResume = StateRef(sitAtPiano);
+        fProximityAnnoyance = 0.0;
+    }
+
+    function TalkGesture()
+    {
+        fTalkTime = Engine.random();
+        switchDist (fTalkTime)
+        {
+            upto 0.25:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking01);
+                fTalkTime = Engine.random() * 10.0;
+                Sleep(fTalkTime);
+            }
+            upto 0.5:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking02);
+                fTalkTime = Engine.random() * 10.0;
+                Sleep(fTalkTime);
+            }
+            upto 0.75:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking03);
+                fTalkTime = Engine.random() * 10.0;
+                Sleep(fTalkTime);
+            }
+            upto 1.0:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking04);
+                fTalkTime = Engine.random() * 10.0;
+                Sleep(fTalkTime);
+            }
+        }
+    }
+
+    function StopPiano()
+    {
+        Geom.sendCommand(rLevelControl, "PianoStopped");
+        Sound.StopSound(iPianoSound);
+    }
+
+    function OnDeathCleanup() { StopPiano(); }
+    function BeforeExternalAnimation() { StopPiano(); }
+    function BeforeDamage() { StopPiano(); }
+    function UnknownHook18b2() { StopPiano(); }
+    function OnHitType6() { StopPiano(); }
+    function OnHitType4() { StopPiano(); }
+
+    function OnRunToSafeLocation()
+    {
+        stResume = StateRef(sitAtPiano);
+        Sound.StopSound(iPianoSound);
+    }
+
+    state normal()
+    {
+        SwitchVarState(stResume);
+    }
+
+    state sitAtPiano()
+    {
+        stResume = CurrentState();
+        WalkToRefLocationWait(rPianoBench);
+        PlayAnimWait(aSitDown);
+        Actor.shootIntoGround(0);
+        Scene.CopyObjectPosDir(iRefThis, rPianoBench);
+        SwitchState(playPiano);
+
+        HandleEvent(InEvent ev)
+        {
+            PATHERROR: { ActivateRunToSafeLocation(); }
+            Thread_TurnAround: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state playPiano()
+    {
+        int iWave;
+        Geom.sendCommand(rLevelControl, "PianoPlaying");
+        PlayAnimLoop(aPiano);
+        iWave = Sound.FindWave("*Chopin*");
+        iPianoSound = Sound.Play3DSound2(iWave, rPiano, 0, 0.0);
+        Sound.SetLoop(iPianoSound, 1);
+        Sound.SetVolume(iPianoSound, 70);
+        Sound.SetMinDist(iPianoSound, 2.5);
+        Sleep(100000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround: {}
+            Msg_Sound_FootStep: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckInsideLeave: { StopPiano(); }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

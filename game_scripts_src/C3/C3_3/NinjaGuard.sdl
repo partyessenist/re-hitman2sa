@@ -1,0 +1,475 @@
+InEvent LaserDoorAlarm;
+
+Script NinjaGuard extends Guard2
+{
+    int aBow, aSitDown, aGetUp, aFreezing;
+    bool bSitting, bWeaponDown;
+    int iReserved;
+    float fNinjaCheckTime;
+    bool bRunningForAlarm;
+    float fLastActionLine, fActionTime;
+    Vector tNinjaPos;
+    String sVisibleSuit;
+
+    constructor()
+    {
+        aBow = TrackLinkObj.getAnimHandle("Chinese_bow");
+        aSitDown = TrackLinkObj.getAnimHandle("Ninja_SitDown");
+        aGetUp = TrackLinkObj.getAnimHandle("Ninja_GetUp");
+        aFreezing = TrackLinkObj.getAnimHandle("Stand_Freezing");
+        bSitting = 0;
+        bWeaponDown = 0;
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        fLastActionLine = 0.0;
+        fNinjaCheckTime = 0.0;
+        Scene.SetSceneBool("RunningForAlarm", 0);
+        Scene.SetSceneBool("HayamotoSpottedDead", 0);
+        bRunningForAlarm = 0;
+        Scene.SetSceneBool("CheckingHitmanAsNinja", 0);
+        Link.SetFootWear("Shoe_Ninja");
+        Actor.AddClothesSound(1);
+        SetStartState(Startup);
+    }
+
+    function StartNinjaGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 1:
+            {
+                SwitchAbsDerivedState(StandGuard);
+            }
+            case 2:
+            {
+                SwitchAbsDerivedState(GetUp);
+            }
+            case 3:
+            {
+                SwitchAbsDerivedState(SitDown);
+            }
+            case 4:
+            {
+                SwitchAbsDerivedState(Bow);
+            }
+            case 5:
+            {
+                SwitchAbsDerivedState(PutDownNinjaWeapon);
+            }
+            case 6:
+            {
+                SwitchAbsDerivedState(PickupNinjaWeapon);
+            }
+            case 101:
+            {
+                SwitchAbsDerivedState(ActivateAlarm);
+            }
+        }
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        StartNinjaGoal(goal, target);
+    }
+
+    function int IsHayamotoSightHandled()
+    {
+        return 0;
+    }
+
+    function OnWake()
+    {
+        m_Arbiter.BroadcastMessage_i(iRefThis, "EnterAlarmState", 50);
+    }
+
+    function OnDeathExtra()
+    {
+        if (bRunningForAlarm)
+        {
+            bRunningForAlarm = 0;
+            Scene.SetSceneBool("RunningForAlarm", 0);
+        }
+        Geom.SendCommand(iRefThis, "DetachFromBone");
+    }
+
+    function ChooseGuardAnim()
+    {
+        SwitchDist(Engine.random())
+        {
+            Upto 0.1:
+            {
+                PlayAnimLoop(aSmoking);
+            }
+            Upto 0.3:
+            {
+                PlayAnimLoop(aFreezing);
+            }
+            Upto 0.5:
+            {
+                PlayAnimLoop(aStandRelaxedMan);
+            }
+            Upto 1.0:
+            {
+                PlayAnimWait(aLookAround);
+                PlayAnimLoop(aStandRelaxedMan);
+            }
+        }
+    }
+
+    function OnAttackTargetPlaySound()
+    {
+        fActionTime = Engine.getTime();
+        if (fActionTime - fLastActionLine > 20.0)
+        {
+            fLastActionLine = fActionTime;
+            SwitchDist(Engine.random())
+            {
+                Upto 0.2:
+                {
+                    Dialog.OneLiner("C3-3/Guards/ActionMode1", iRefThis, 100.0, 1.5);
+                }
+                Upto 0.4:
+                {
+                    Dialog.OneLiner("C3-3/Guards/ActionMode2", iRefThis, 100.0, 1.5);
+                }
+                Upto 0.6:
+                {
+                    Dialog.OneLiner("C3-3/Guards/ActionMode3", iRefThis, 100.0, 1.5);
+                }
+                Upto 0.8:
+                {
+                    Dialog.OneLiner("C3-3/Guards/ActionMode4", iRefThis, 100.0, 1.5);
+                }
+                Upto 1.0:
+                {
+                    Dialog.OneLiner("C3-3/Guards/ActionMode5", iRefThis, 100.0, 1.5);
+                }
+            }
+        }
+    }
+
+    function int AcceptSuit(String suit)
+    {
+        if (suit == "SoldierNinjaInside_01_HMas")
+        {
+            fRecognitionRadius = Float(iValueMinus500);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        else if (suit == "SoldierNinjaOutside_01_HMas")
+        {
+            fRecognitionRadius = Float(iValueMinus500);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        fRecognitionRadius = 1000.0;
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function AttackVisibleHitman()
+    {
+        if (bHitmanVisible)
+        {
+            NewTarget(iRefHitman);
+            SwitchState(Guard2.AttackTarget);
+        }
+    }
+
+    function StandDown()
+    {
+        SwitchState(Guard2.GuardAlert);
+    }
+
+    function float AlarmDelay()
+    {
+        if (iAlarm == 10)
+        {
+            return 1000000.0;
+        }
+        else
+        {
+            return 360.0;
+        }
+    }
+
+    function StartNinjaCheck()
+    {
+        Fork(DoCheckHitmanAsNinja);
+    }
+
+    function OnFoundHitman()
+    {
+        SwitchState(CheckHitmanAsNinja);
+    }
+
+    function int CheckSoundHeight(float y)
+    {
+        tNinjaPos = Scene.GetObjectPos(iRefThis);
+        if (eagerOr(y - 150.0 >= tNinjaPos.fY, y + 150.0 >= tNinjaPos.fY))
+        {
+            return 1;
+        }
+        else
+        {
+            return 0;
+        }
+    }
+
+    state Normal()
+    {
+        SwitchAbsDerivedState(StandGuard);
+    }
+
+    state Startup()
+    {
+        PushGoalNow(10, 1, rNoTarget);
+        ProcessGoal();
+    }
+
+    state StandGuard()
+    {
+        ChooseGuardAnim();
+        Sleep(1.0);
+    }
+
+    state Bow()
+    {
+        PlayAnimWait(aBow);
+        FinishGoal();
+    }
+
+    state SitDown()
+    {
+        if (!bSitting)
+        {
+            bSitting = 1;
+            Actor.shootIntoGround(0);
+            PlayAnimWait(aSitDown);
+        }
+        FinishGoal();
+    }
+
+    state GetUp()
+    {
+        if (bSitting)
+        {
+            bSitting = 0;
+            PlayAnimWait(aGetUp);
+            Actor.shootIntoGround(1);
+        }
+        FinishGoal();
+    }
+
+    state PutDownNinjaWeapon()
+    {
+        if (!bWeaponDown)
+        {
+            PlayAnim(aPickUpFloorRight);
+            bWeaponDown = 1;
+        }
+    }
+
+    state PickupNinjaWeapon()
+    {
+        if (bWeaponDown)
+        {
+            PlayAnim(aPickUpFloorRight);
+            bWeaponDown = 0;
+        }
+    }
+
+    state ActivateAlarm()
+    {
+        SceneRef rButton;
+        rButton = Scene.GetSceneRef("rAlarmButton");
+        Geom.SendCommand(rButton, "AlarmButton");
+        Scene.SetSceneBool("RunningForAlarm", 0);
+        FinishGoal();
+    }
+
+    state CheckHitmanAsNinja()
+    {
+        TrackLinkObj.lockUbAnim(0);
+        GUI.DisplayWarning("C3-2/Info/GuardChecking");
+        PlayAnimWait(aTalking01);
+        Dialog.OneLiner("C3-3/Guards/ActionMode5", iRefThis, 100.0, 1.5);
+        PlayAnimWait(aTalking02);
+        PlayAnimWait(aTalking03);
+        TrackLinkObj.lockUbAnim(1);
+        NewTarget(iRefHitman);
+        m_Arbiter.AttackingTarget(iRefThis, rTarget, sTargetSuit);
+        SwitchState(Guard2.AttackTarget);
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_Shot:
+            {
+                if (CheckSoundHeight(ev.PosY))
+                {
+                    TrackLinkObj.lockUbAnim(1);
+                    NewTarget(iRefHitman);
+                    SwitchState(Guard2.AttackTarget);
+                }
+            }
+
+            HM2_ProjectileHit:
+            {
+                TrackLinkObj.lockUbAnim(1);
+                NewTarget(iRefHitman);
+                ParentHandler();
+            }
+
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state DoCheckHitmanAsNinja()
+    {
+        LookAt(iRefHitman);
+        Sleep(5.0);
+        if (!LevelControl.isDeadBody(iRefThis))
+        {
+            if (bHitmanVisible)
+            {
+                TryPushGoal(260, 510, rNoTarget);
+            }
+            LookAt(rNoTarget);
+        }
+        Terminate();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        LaserDoorAlarm:
+        {
+            Handler
+            {
+                if (bHitmanVisible)
+                {
+                    NewTarget(iRefHitman);
+                    SwitchAbsDerivedState(Guard2.AttackTarget);
+                }
+                else
+                {
+                    sTargetSuit = LevelControl.getSuitName(iRefHitman);
+                    rTarget = iRefHitman;
+                }
+            }
+        }
+
+        MSG_ATTACHINGBOMB:
+        {
+            if (bHitmanVisible)
+            {
+                NewTarget(iRefHitman);
+                SwitchState(Guard2.AttackTarget);
+            }
+        }
+
+        ObjectVisible:
+        {
+            Handler
+            {
+                if (ev.rObject == iRefHitman)
+                {
+                    sVisibleSuit = LevelControl.getSuitName(iRefHitman);
+                    if (AcceptSuit(sVisibleSuit))
+                    {
+                        if (Engine.random() < 0.9)
+                        {
+                            StartNinjaCheck();
+                        }
+                    }
+                }
+            }
+            InheritedHandler();
+        }
+
+        EnterAlarmState:
+        {
+            if (bHitmanVisible)
+            {
+                NewTarget(iRefHitman);
+                SwitchAbsDerivedState(Guard2.AttackTarget);
+            }
+            else
+            {
+                InheritedHandler();
+            }
+        }
+
+        Msg_Sound_FootStep:
+        {
+            if (CheckSoundHeight(ev.PosY))
+            {
+                InheritedHandler();
+            }
+        }
+
+        Msg_Sound_Impact:
+        {
+            if (CheckSoundHeight(ev.PosY))
+            {
+                InheritedHandler();
+            }
+        }
+
+        Msg_Sound_Pain:
+        {
+            if (CheckSoundHeight(ev.PosY))
+            {
+                InheritedHandler();
+            }
+        }
+
+        Msg_Sound_Shot:
+        {
+            if (CheckSoundHeight(ev.PosY))
+            {
+                InheritedHandler();
+            }
+        }
+
+        Msg_Sound_Die:
+        {
+            if (CheckSoundHeight(ev.PosY))
+            {
+                InheritedHandler();
+            }
+        }
+
+        Msg_Sound_Empty:
+        {
+            if (CheckSoundHeight(ev.PosY))
+            {
+                InheritedHandler();
+            }
+        }
+
+        Msg_Sound_SilentShot:
+        {
+            if (CheckSoundHeight(ev.PosY))
+            {
+                InheritedHandler();
+            }
+        }
+
+        Msg_Sound_Strangulated:
+        {
+            if (CheckSoundHeight(ev.PosY))
+            {
+                InheritedHandler();
+            }
+        }
+
+        UnknownEvent:
+        {
+            ParentHandler();
+        }
+    }
+}

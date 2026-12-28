@@ -1,0 +1,80 @@
+InEvent CutSequence_Cancel, CutSequence_LastFrame;
+
+Script MissionBriefing
+{
+    NativeImport
+    {
+        SceneRef rCutSequence1;
+        SceneRef rCutSequence2;
+        SceneRef rCutSequence3;
+    }
+
+    Geom_If GeomObj;
+    Scene_If Scene;
+    Engine_If Engine;
+    Dialog_If Dialog;
+    SceneRef rThis;
+    int iReserved;
+    int iNextSequence;
+
+    constructor()
+    {
+        iNextSequence = 0;
+        rThis = GeomObj.GetSceneRef();
+        PlayNextSequence();
+        SetStartState(PlayCutsequence);
+    }
+
+    function LoadMission()
+    {
+        atomic
+        {
+            Scene.PopScene();
+            Scene.PushScene("C3-3\C3-3__LOAD");
+        }
+    }
+
+    function PlayNextSequence()
+    {
+        switch (iNextSequence)
+        {
+            case 0:
+            {
+                GeomObj.SendCommand_r(rCutSequence1, "CutSequence_Start", rThis);
+            }
+            case 1:
+            {
+                GeomObj.SendCommand_r(rCutSequence2, "CutSequence_Start", rThis);
+            }
+            case 2:
+            {
+                GeomObj.SendCommand_r(rCutSequence3, "CutSequence_Start", rThis);
+            }
+            case 3:
+            {
+                LoadMission();
+            }
+        }
+        iNextSequence++;
+    }
+
+    state PlayCutsequence()
+    {
+        Sleep(10000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CutSequence_Cancel:
+        {
+            iNextSequence = 3;
+            LoadMission();
+        }
+
+        CutSequence_LastFrame:
+        {
+            PlayNextSequence();
+        }
+        UnknownEvent: {}
+    }
+}

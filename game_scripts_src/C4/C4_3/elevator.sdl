@@ -1,0 +1,254 @@
+InEvent ElevMoveTo;
+InEvent TechnicianArriving
+{
+    SceneRef rTechnician;
+}
+InEvent technicianAlert, TechnicianInElevator, technicianOverdue, SafeAlarm;
+InEvent guardRegister
+{
+    SceneRef rGuard;
+}
+InEvent LevelControlRegister
+{
+    SceneRef rLevelControl;
+}
+
+Script Elevator
+{
+    NativeImport
+    {
+        SceneRef rDoor;
+        float arriveTime;
+        SceneRef rElevatorPos, rElevatorPos1, rElevatorPos2, rElevatorPos3, rElevatorPos4;
+        SceneRef technicianHidePos;
+        SceneRef elevatorUp, elevatorDown;
+    }
+
+    Geom_If GeomObj;
+    Sound_If Sound;
+    Engine_If Engine;
+    Scene_If Scene;
+    GUI_if GUI;
+    SceneRef rTechnician;
+    SceneRef rGuard1, rGuard2, rGuard3, rGuard4, rGuard5;
+    SceneRef rElevator, rLevelControl;
+    int bAtPenthouse, bTechnicianAlert, bTechnicianExpected;
+    int nGuards, bSecurityCalled;
+
+    constructor()
+    {
+        bAtPenthouse = 0;
+        bTechnicianAlert = 0;
+        bTechnicianExpected = 1;
+        nGuards = 0;
+        bSecurityCalled = 0;
+        rElevator = GeomObj.GetSceneRef();
+        SetStartState(idle);
+    }
+
+    function ActivateFrames(SceneRef rObject, int iStart, int iEnd)
+    {
+        GeomObj.SendCommand_i(rObject, "FrameStart", iStart);
+        GeomObj.SendCommand_i(rObject, "FrameEnd", iEnd);
+        GeomObj.SendCommand(rObject, "Activate");
+    }
+
+    function OpenDoors()
+    {
+        bAtPenthouse = 1;
+        GeomObj.sendScriptCommand_i(rLevelControl, "ElevatorAtPenthouse", 1);
+        GeomObj.sendScriptCommand_i(rTechnician, "ElevatorAtPenthouse", 0);
+        ActivateFrames(rDoor, 0, 50);
+    }
+
+    function CloseDoors()
+    {
+        bAtPenthouse = 0;
+        GeomObj.sendScriptCommand_i(rLevelControl, "ElevatorAtPenthouse", 0);
+        GeomObj.sendScriptCommand_i(rTechnician, "ElevatorAtPenthouse", 0);
+        ActivateFrames(rDoor, 50, 0);
+    }
+
+    state idle()
+    {
+        Sleep(10000.0);
+    }
+
+    state elevatorArrive()
+    {
+        Scene.makeActive(elevatorUp);
+        Scene.makeInactive(elevatorDown);
+        Sleep(arriveTime);
+        OpenDoors();
+        Scene.makeInactive(elevatorUp);
+        SwitchState(idle);
+    }
+
+    state technicianInElevator()
+    {
+        GUI.DisplayInfo("C4-3/Info/GuardsCalled");
+        if (bAtPenthouse)
+        {
+            CloseDoors();
+            Scene.makeInactive(elevatorUp);
+            Scene.makeActive(elevatorDown);
+        }
+
+        Sleep(20.0);
+        Scene.makeInactive(elevatorDown);
+        Scene.makeActive(elevatorUp);
+        Scene.copyObjectPosDir(rTechnician, rElevatorPos);
+        Sleep(arriveTime - 40.0);
+        GUI.DisplayInfo("AllLevels/Info/TechnicianArrive");
+        Sleep(20.0);
+        Scene.makeInactive(elevatorUp);
+        OpenDoors();
+        GeomObj.sendScriptCommand(rTechnician, "FixFuse");
+        SwitchState(idle);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    state TechnicianLeave()
+    {
+        CloseDoors();
+        Scene.makeInactive(elevatorUp);
+        Scene.makeActive(elevatorDown);
+        Sleep(5.0);
+        Scene.copyObjectPosDir(rTechnician, technicianHidePos);
+        Scene.makeInactive(elevatorDown);
+        SwitchState(idle);
+    }
+
+    state PenthouseALarm()
+    {
+        CloseDoors();
+        Scene.makeInactive(elevatorUp);
+        Scene.makeActive(elevatorDown);
+        Sleep(5.0);
+        Scene.copyObjectPosDir(rTechnician, technicianHidePos);
+        Scene.makeInactive(elevatorDown);
+        SwitchState(SecurityInElevator);
+    }
+
+    state SecurityInElevator()
+    {
+        if (!bSecurityCalled)
+        {
+            GUI.DisplayWarning("C4-3/Info/TechnicianCalled");
+            if (bAtPenthouse)
+            {
+                CloseDoors();
+            }
+            Scene.makeInactive(elevatorUp);
+            Scene.makeActive(elevatorDown);
+            bSecurityCalled = 1;
+            Sleep(arriveTime - 40.0);
+            Scene.makeInactive(elevatorDown);
+            Scene.makeActive(elevatorUp);
+            GUI.DisplayWarning("AllLevels/Info/SecurityArrive");
+            Sleep(20.0);
+
+            Scene.copyObjectPosDir(rGuard1, rElevatorPos);
+            Scene.copyObjectPosDir(rGuard2, rElevatorPos1);
+            Scene.copyObjectPosDir(rGuard3, rElevatorPos2);
+            Scene.copyObjectPosDir(rGuard4, rElevatorPos3);
+            Scene.copyObjectPosDir(rGuard5, rElevatorPos4);
+            if (!bTechnicianExpected)
+            {
+                Scene.copyObjectPosDir(rTechnician, technicianHidePos);
+            }
+
+            Sleep(0.5);
+            OpenDoors();
+            Scene.makeInactive(elevatorDown);
+            Scene.makeInactive(elevatorUp);
+            GeomObj.sendScriptCommand(rGuard1, "elevatorArrived");
+            GeomObj.sendScriptCommand(rGuard2, "elevatorArrived");
+            GeomObj.sendScriptCommand(rGuard3, "elevatorArrived");
+            GeomObj.sendScriptCommand(rGuard4, "elevatorArrived");
+            GeomObj.sendScriptCommand(rGuard5, "elevatorArrived");
+        }
+        SwitchState(idle);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ElevMoveTo:
+        {
+            if (bAtPenthouse)
+            {
+                SwitchState(idle);
+            }
+            else
+            {
+                SwitchState(elevatorArrive);
+            }
+        }
+
+        TechnicianArriving:
+        {
+            rTechnician = ev.rTechnician;
+            SwitchState(technicianInElevator);
+        }
+
+        technicianAlert:
+        {
+            bTechnicianAlert = 1;
+        }
+
+        TechnicianInElevator:
+        {
+            if (bTechnicianAlert)
+            {
+                SwitchState(PenthouseALarm);
+            }
+            else if (bTechnicianExpected)
+            {
+                SwitchState(TechnicianLeave);
+            }
+            bTechnicianExpected = !bTechnicianExpected;
+        }
+
+        technicianOverdue:
+        {
+            if (bTechnicianExpected)
+            {
+                SwitchState(SecurityInElevator);
+            }
+        }
+
+        SafeAlarm:
+        {
+            SwitchState(SecurityInElevator);
+        }
+
+        guardRegister:
+        {
+            Scene.copyObjectPosDir(ev.rGuard, technicianHidePos);
+            switch (nGuards)
+            {
+                case 0: { rGuard1 = ev.rGuard; }
+                case 1: { rGuard2 = ev.rGuard; }
+                case 2: { rGuard3 = ev.rGuard; }
+                case 3: { rGuard4 = ev.rGuard; }
+                case 4: { rGuard5 = ev.rGuard; }
+            }
+            nGuards++;
+        }
+
+        LevelControlRegister:
+        {
+            rLevelControl = ev.rLevelControl;
+        }
+        UnknownEvent: {}
+    }
+}

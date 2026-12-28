@@ -1,0 +1,14 @@
+#ifndef REH2_STD_EVENT_TRANSLATOR_H
+#define REH2_STD_EVENT_TRANSLATOR_H
+
+#include "engine/SDL_Engine/event_translator.h"
+
+DECLARE_EVENT_TRANSLATOR(StdEventTranslator_t);
+DECLARE_EVENT_TRANSLATOR(EmptyEventTranslator_t);
+DECLARE_EVENT_TRANSLATOR(LinkEventTranslator_t);
+DECLARE_EVENT_TRANSLATOR(SoundEventTranslator_t);
+DECLARE_EVENT_TRANSLATOR(VisibleEventTranslator_t);
+DECLARE_EVENT_TRANSLATOR(TriggerEventTranslator_t);
+DECLARE_EVENT_TRANSLATOR(StringEventTranslator_t);
+
+#endif

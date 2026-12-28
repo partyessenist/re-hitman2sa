@@ -1,0 +1,66 @@
+InEvent Alarm {}
+InEvent AlarmOff {}
+
+Script KGBHQGuard extends Guard23
+{
+    int bAlarm;
+    SceneRef rAlarmPoint;
+    // A final four-byte cell has no local uses.
+    int iUnused;
+
+    constructor()
+    {
+        bAlarm = 0;
+        SetStartState(Startup);
+    }
+
+    function StartHeadquartersGoal(int iGoal, int iTarget)
+    {
+        switch (iGoal)
+        {
+            case 10: { SwitchAbsDerivedState(Alarm); }
+            case 11: { SwitchAbsDerivedState(ExamineAlarmPos); }
+            default: { HandlePagerGoal(iGoal, iTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef iTarget)
+    {
+        StartHeadquartersGoal(iGoal, iTarget);
+    }
+
+    state Startup()
+    {
+        PushGoalNow(100, 500, rNoTarget);
+        ProcessGoal();
+    }
+
+    state Alarm()
+    {
+        rAlarmPoint = m_Arbiter.GetSharedRef();
+        PopGoal();
+        PushGoal(350, 403, rAlarmPoint);
+        PushGoal(349, 11, rNoTarget);
+        PushGoal(347, 402, GuardPoint);
+        ProcessGoal();
+    }
+
+    state ExamineAlarmPos()
+    {
+        PlayAnimWait(aHeadset);
+        PlayAnimWait(aGrumble);
+        FinishGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Alarm:
+        {
+            bAlarm = 1;
+            TryPushGoal(700, 10, rNoTarget);
+        }
+
+        AlarmOff: { bAlarm = 0; }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

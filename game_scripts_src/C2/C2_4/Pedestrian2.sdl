@@ -1,0 +1,84 @@
+Script Pedestrian2 extends Neutral2
+{
+    NativeImport
+    {
+        ConditionList_If PathList;
+        int LoopPath = 1;
+        int ReversePathOnCompletion = 0;
+    }
+
+    SceneRef rNext;
+    int iIndex, iCount, iStep;
+    bool bPaused;
+    Vector tCurrent;
+
+    constructor()
+    {
+        iStep = 1;
+        bPaused = 0;
+        iIndex = 0;
+        iCount = PathList.getCount();
+        bCalm = 1;
+        SetStartState(walk);
+    }
+
+    function OnPathRequest()
+    {
+        if (bPaused == 0)
+        {
+            iIndex += iStep;
+            if (eagerOr(iIndex == iCount, iIndex == -1))
+            {
+                if (LoopPath == 1)
+                {
+                    iIndex = 0;
+                    rNext = PathList.getRefNr(iIndex);
+                    WalkToRefLocation(rNext);
+                }
+                else if (ReversePathOnCompletion == 1)
+                {
+                    iStep = -1 * iStep;
+                    iIndex += 2 * iStep;
+                    rNext = PathList.getRefNr(iIndex);
+                    Actor.sendScriptCommand(iRefThis, "atPathEnd");
+                    WalkToRefLocation(rNext);
+                }
+            }
+            else
+            {
+                rNext = PathList.getRefNr(iIndex);
+                WalkToRefLocation(rNext);
+            }
+        }
+    }
+
+    function PauseWalk()
+    {
+        tCurrent = TrackLinkObj.getPosition();
+        bPaused = 1;
+        WalkToAbsLocation(tCurrent.fX, tCurrent.fY, tCurrent.fZ);
+    }
+
+    function ResumeWalk()
+    {
+        bPaused = 0;
+        SwitchState(walk);
+    }
+
+    state walk()
+    {
+        rNext = PathList.getRefNr(iIndex);
+        WalkToRefLocationWait(rNext);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ObjectVisible:
+        {
+            if (LevelControl.isDeadBody(ev.rObject))
+                PauseWalk();
+            InheritedHandler();
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

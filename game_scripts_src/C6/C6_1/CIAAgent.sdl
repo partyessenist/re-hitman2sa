@@ -1,0 +1,337 @@
+InEvent PicturesTaken { int iCount; }
+InEvent EnterCIARoom {}
+InEvent ShowMapIcon {}
+
+Script CIAAgent extends man2
+{
+    NativeImport
+    {
+        ConditionList_If ListCarpetShops;
+        SceneRef K3Follow;
+        SceneRef Weapon;
+        SceneRef Bottle;
+        SceneRef ExitPointMapIcon;
+        ConditionList_If ListAgencyIcons;
+        ConditionList_If HitmanPositions;
+    }
+
+    int aSleeping, aShoot, aGreet, aRelax, aDrink;
+    int iUnused;
+    SceneRef rShop, rBriefingMenu;
+    int iUnusedA, iUnusedB;
+    SceneRef rAgencyIcon, rHitmanPos;
+    int iPictures;
+    bool bSkipObjectives;
+    String sIconName;
+
+    constructor()
+    {
+        aSleeping = TrackLinkObj.getAnimHandle("Sit_On_Chair_Sleeping");
+        aShoot = TrackLinkObj.getAnimHandle("C6-1_CIA_Shoot");
+        aGreet = TrackLinkObj.getAnimHandle("UB_Greeting01");
+        aRelax = TrackLinkObj.getAnimHandle("Sit_Relaxed");
+        aDrink = TrackLinkObj.getAnimHandle("C6-1_CIA_Drink");
+        bSkipObjectives = 1;
+        iUnused = 0;
+        rBriefingMenu = Scene.GetSceneRef("rBRIEFINGMENU");
+        TrackLinkObj.MakeActorVisible();
+        TrackLinkObj.AutoAimRemoveAsTarget();
+        SetStartState(InitCIAAgent);
+        PushGoal(200, 1, rNoTarget);
+        PushGoal(180, 2, rNoTarget);
+    }
+
+    function PositionForDialog()
+    {
+        Scene.CopyObjectPosDir(iRefThis, rShop);
+        Scene.CopyObjectPosDir(iRefHitman, rHitmanPos);
+        return;
+    }
+
+    function OnDeathCleanup()
+    {
+        Dialog.RemoveText();
+        ClearObjective(2);
+        GUI.displayInfo("C6-1/Info/CIAKilled");
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 1: { SwitchState(WaitForHM); }
+            case 2: { SwitchState(HitmanArrive1); }
+            case 3: { SwitchState(HitmanArrive2); }
+            case 4: { SwitchState(SayNoMore); }
+            case 5: { SwitchState(WaitForHMLeave); }
+        }
+    }
+
+    function SetObjective(int iObjective, String sLabel)
+    {
+        Geom.SendCommand_is(rBriefingMenu, "SetObjective", iObjective, sLabel);
+        Geom.SendCommand_ii(rBriefingMenu, "SetObjectiveCompleted", iObjective, 0);
+    }
+
+    function CompleteObjective(int iObjective)
+    {
+        Geom.SendCommand_ii(rBriefingMenu, "SetObjectiveCompleted", iObjective, 1);
+    }
+
+    function ClearObjective(int iObjective)
+    {
+        Geom.SendCommand_ii(rBriefingMenu, "SetObjectiveCompleted", iObjective, 0);
+    }
+
+    state InitCIAAgent()
+    {
+        int iShop;
+        SceneRef rRoom;
+
+        Sleep(0.0);
+        iShop = Scene.GetSceneInt("iCarpetShop");
+        rShop = ListCarpetShops.GetRefNr(iShop);
+        rRoom = ListCarpetShops.GetRefNr(iShop + 6);
+        rAgencyIcon = ListAgencyIcons.GetRefNr(iShop);
+        rHitmanPos = HitmanPositions.GetRefNr(iShop);
+        Scene.CopyObjectPosDir(iRefThis, rShop);
+        Actor.GiveRoomHint(rRoom);
+        LookAt(rNoTarget);
+        PlayAnimLoop(aSleeping);
+        Actor.shootIntoGround(0);
+        Item.SetOwner(iRefThis, Weapon);
+        Item.SetOwner(iRefThis, Bottle);
+        Item.AttachRHand(iRefThis, Weapon);
+        ProcessGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state WaitForHMLeave()
+    {
+        while (1)
+            Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectNotVisible:
+            {
+                if (ev.rObject == iRefHitman)
+                    FinishGoal();
+                ParentHandler(HANDLED);
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state WaitForHM()
+    {
+        PlayAnimLoop(aSleeping);
+        while (1)
+            Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            EnterCIARoom:
+            {
+                if (!bSkipObjectives)
+                {
+                    bSkipObjectives = 0;
+                    SetObjective(1, "C6-1/Laptop/MeetCIA");
+                    SetObjective(2, "C6-1/Laptop/AgentMustSurvive");
+                    CompleteObjective(2);
+                }
+                FinishGoal();
+                ParentHandler(HANDLED);
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state HitmanArrive1()
+    {
+        float fDistance;
+        StateRef stAfter;
+
+        LookAt(rNoTarget);
+        PlayAnimWait(aShoot);
+        TrackLinkObj.SlipRightHandItem();
+        LookAt(iRefHitman);
+        fDistance = Actor.GetDistanceToObject(iRefHitman);
+        WaitForCondition(bHitmanVisible);
+        while (eagerOr(fDistance > 400.0, !bHitmanVisible))
+        {
+            if (Engine.random() < 0.2)
+                PlayAnimWait(aGreet);
+            else
+                Sleep(1.0);
+            fDistance = Actor.GetDistanceToObject(iRefHitman);
+        }
+        PlayAnimLoop(aRelax);
+        LevelControl.AddItemToHitman("CameraPolaroid");
+        LevelControl.SendCommand("SpawnFirstAssassins");
+        CompleteObjective(1);
+        SetObjective(3, "C6-1/Laptop/PhotographAssassins");
+        SetObjective(4, "C6-1/Laptop/ShowPhotos");
+        stAfter = StateRef(PostDialog1);
+        SetPriority(-1);
+        PositionForDialog();
+        BeginDialog("/C6-1/Hitman/Dialogue_Agent/", "b", "a", stAfter);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(HANDLED); }
+        }
+    }
+
+    state DisplayFirstWarning()
+    {
+        Sleep(15.0);
+        GUI.displayInfo("/C6-1/Info/Suspicious");
+        Terminate();
+    }
+
+    state DisplaySecondWarning()
+    {
+        Sleep(15.0);
+        GUI.displayInfo("/C6-1/Info/More_Assassin");
+        Terminate();
+    }
+
+    state PostDialog1()
+    {
+        Fork(DisplayFirstWarning);
+        Scene.CopyObjectPosDir(iRefThis, rShop);
+        PopGoal();
+        PushGoal(300, 5, rNoTarget);
+        PushGoal(200, 1, rNoTarget);
+        PushGoalNow(180, 3, rNoTarget);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state HitmanArrive2()
+    {
+        float fDistance;
+        StateRef stAfter;
+        int iLine;
+        String sQuestion;
+
+        fDistance = Actor.GetDistanceToObject(iRefHitman);
+        WaitForCondition(bHitmanVisible);
+        PushGoal(10, 4, rNoTarget);
+        stAfter = StateRef(PostDlg);
+        if (iPictures == 0)
+        {
+            PushGoal(300, 5, rNoTarget);
+            PushGoal(200, 1, rNoTarget);
+            if (LevelControl.isDraggingBody(iRefHitman) < 1.0)
+            {
+                iLine = Int(Engine.random() * 3.0 + 1.0);
+                sQuestion = "C6-1/CIA_Agent/Question_HM/Missing_Photos/NoPicture" # iLine;
+                SetPriority(-1);
+                PositionForDialog();
+                BeginDialog(sQuestion, "b", "a", stAfter);
+            }
+            else
+                SwitchState(PostDlg);
+        }
+        else if (iPictures == 1)
+        {
+            PushGoal(300, 5, rNoTarget);
+            PushGoal(200, 1, rNoTarget);
+            if (LevelControl.isDraggingBody(iRefHitman) < 1.0)
+            {
+                iLine = Int(Engine.random() * 3.0 + 1.0);
+                sQuestion = "C6-1/CIA_Agent/Question_HM/Missing_Photos/OnePicture" # iLine;
+                SetPriority(-1);
+                PositionForDialog();
+                BeginDialog(sQuestion, "b", "a", stAfter);
+            }
+            else
+                SwitchState(PostDlg);
+        }
+        else
+        {
+            PushGoal(300, 4, rNoTarget);
+            LevelControl.AddItemToHitman("KeyRoom");
+            Geom.SendCommand_i(ExitPointMapIcon, "ShowMapIcon", 1);
+            CompleteObjective(4);
+            SetPriority(-1);
+            PositionForDialog();
+            BeginDialog("/C6-1/MissionBriefing/Ingame/", "a", "b", stAfter);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state PostDlg()
+    {
+        Fork(DisplaySecondWarning);
+        LevelControl.SendCommand("CIA_Agent_Finished");
+        FinishGoal();
+    }
+
+    state SayNoMore()
+    {
+        Geom.SendCommand(K3Follow, "CIADialogFinished");
+        Item.AttachRHand(iRefThis, Bottle);
+        Scene.CopyObjectPosDir(iRefThis, rShop);
+        PlayAnimWait(aDrink);
+        Item.DetachRHand(iRefThis, Bottle);
+        Item.SetOwner(rNoTarget, Bottle);
+        while (1)
+            Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(HANDLED); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HM2_ProjectileHit:
+        {
+            if (ev.Type == 3)
+                Die();
+            else
+                InheritedHandler();
+        }
+        PicturesTaken:
+        {
+            iPictures = ev.iCount;
+            if (iPictures >= 2)
+                CompleteObjective(3);
+        }
+        HelpRequest: {}
+        Msg_Sound_Empty: {}
+        Msg_Sound_Pain: {}
+        Msg_Sound_Die: {}
+        Msg_Sound_Shot: {}
+        Msg_Sound_Impact: {}
+        Thread_TurnAround: {}
+        ObjectVisible:
+        {
+            if (ev.rObject == iRefHitman)
+                bHitmanVisible = 1;
+            else if (!LevelControl.isDeadBody(ev.rObject))
+                InheritedHandler();
+        }
+        ShowMapIcon:
+        {
+            sIconName = Scene.NameForObject(rAgencyIcon);
+            Geom.SendCommand_i(rAgencyIcon, "ShowMapIcon", 1);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

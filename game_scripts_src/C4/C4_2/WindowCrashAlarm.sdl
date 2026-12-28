@@ -1,0 +1,29 @@
+InEvent ProjectileHit
+{
+    SceneRef rSource;
+}
+
+Script WindowCrashAlarm
+{
+    LevelControl_if LevelControl;
+    Engine_If Engine;
+
+    constructor()
+    {
+        SetStartState(Idle);
+    }
+
+    state Idle()
+    {
+        Sleep(10000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ProjectileHit:
+        {
+            LevelControl.SendCommand("WindowBroken");
+        }
+        UnknownEvent: {}
+    }
+}

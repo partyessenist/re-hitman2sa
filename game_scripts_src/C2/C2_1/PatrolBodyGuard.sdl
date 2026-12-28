@@ -1,0 +1,132 @@
+InEvent DenyAccess {}
+InEvent SergeiUnderAttack {}
+
+Script PatrolBodyGuard extends PatrolGuard
+{
+    NativeImport
+    {
+        int bRandomPath;
+    }
+
+    int aLookUp, aSitDown, aSitRelaxed, aSitBored, aSitImpatient, aGetUp;
+    bool bBodyguardSuit;
+    String sPointName;
+
+    constructor()
+    {
+        aLookUp = TrackLinkObj.getAnimHandle("UB_LookUp");
+        aSitDown = TrackLinkObj.getAnimHandle("Sit_On_Chair_Front");
+        aSitRelaxed = TrackLinkObj.getAnimHandle("Sit_Relaxed");
+        aSitBored = TrackLinkObj.getAnimHandle("UB_Sit_On_Chair_Bored");
+        aSitImpatient = TrackLinkObj.getAnimHandle("UB_Sit_On_Chair_Impatient");
+        aGetUp = TrackLinkObj.getAnimHandle("Get_Up_Chair_Front");
+        bCheckSound = 1;
+        bBodyguardSuit = 0;
+    }
+
+    function OnPathRequest()
+    {
+        if (bContinuePath)
+        {
+            sPointName = Scene.NameForObject(rPatrolPoint);
+            if (Bool(sPointName.contains("Wait")))
+                SwitchAbsDerivedState(WaitAtPoint);
+            else if (Bool(sPointName.contains("Sit")))
+                SwitchAbsDerivedState(SitAtPoint);
+            else if (Bool(sPointName.contains("Look")))
+                SwitchAbsDerivedState(WaitAndLookAtPoint);
+            else
+            {
+                if (bRandomPath != 0)
+                    rPatrolPoint = WayPoints.GetRndLocation(rPatrolPoint);
+                else
+                    rPatrolPoint = WayPoints.GetSeqLocation(rPatrolPoint);
+                WalkToRefLocation(rPatrolPoint);
+            }
+        }
+    }
+
+    function ResumePatrol()
+    {
+        PopGoal();
+        OnPathRequest();
+    }
+
+    function PlayLocalDenyAccess()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.5:  { PlayAnim(aDenyAccess); }
+            upto 0.75: { PlayAnim(aDenyAccess02); }
+            upto 1.0:  { PlayAnim(aDenyAccess03); }
+        }
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        bBodyguardSuit = 0;
+        if (Bool(sSuit.contains("SoldierRussian")))
+        {
+            fRecognitionRadius = Float(iValue320);
+            fTrespassAnnoyance = 0.0;
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        if (Bool(sSuit.contains("BodyguardMafiaRussian")))
+        {
+            fRecognitionRadius = Float(iValue320);
+            fTrespassAnnoyance = 0.0;
+            fSuitFamiliarity = 1.0;
+            bBodyguardSuit = 1;
+            return 1;
+        }
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    state WaitAndLookAtPoint()
+    {
+        WaitForPathResult();
+        StopPath();
+        PlayAnimLoop(aLookUp);
+        Sleep(Engine.random() * 10.0 + 10.0);
+        PlayAnimLoop(aScratchHead);
+        Sleep(Engine.random() * 2.0);
+        SwitchAbsDerivedState(Patrol);
+    }
+
+    state SitAtPoint()
+    {
+        Actor.setStopDistance(0.0);
+        WaitForPathResult();
+        TrackLinkObj.shootIntoGround(0);
+        PlayAnimWait(aSitDown);
+        PlayAnimLoop(aSitRelaxed);
+        Sleep(Engine.random() * 10.0 + 5.0);
+        if (Engine.random() > 0.5)
+            PlayAnimLoop(aSitBored);
+        else
+            PlayAnimLoop(aSitImpatient);
+        Sleep(Engine.random() * 30.0 + 10.0);
+        PlayAnimWait(aGetUp);
+        TrackLinkObj.shootIntoGround(1);
+        SwitchAbsDerivedState(Patrol);
+
+        HandleEvent(InEvent ev)
+        {
+            PATHREQUEST: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        SergeiUnderAttack:
+        {
+            tHitmanPos = Scene.GetObjectPos(iRefHitman);
+            PushGoalNow(iValue900, 504, rTarget);
+        }
+        DenyAccess: { PlayLocalDenyAccess(); }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

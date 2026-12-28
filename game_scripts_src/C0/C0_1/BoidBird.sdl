@@ -1,0 +1,500 @@
+InEvent HM2_ProjectileHit
+{
+    float PosX, PosY, PosZ;
+    float DirX, DirY, DirZ;
+    int Damage;
+    SceneRef Source;
+    String Animation;
+    int AmmoType, Bone, Type, Big;
+}
+
+InEvent LNKANIMEND { int AnimId; }
+
+InEvent Msg_Sound_Shot
+{
+    float PosX, PosY, PosZ, fDistance;
+    SceneRef rSource, rData;
+}
+
+InEvent Msg_Sound_FootStep
+{
+    float PosX, PosY, PosZ, fDistance;
+    SceneRef rSource, rData;
+}
+
+InEvent Msg_Sound_Impact
+{
+    float PosX, PosY, PosZ, fDistance;
+    SceneRef rSource, rData;
+}
+InEvent ApproachingPathEnd {}
+InEvent groundHit {}
+
+Script Bird
+{
+    NativeImport
+    {
+        SceneRef rWpWellRoof, rWpRoofWell;
+        SceneRef rWellBox, rRoofBox;
+        SceneRef m_rHitman;
+    }
+
+    Geom_If Geom;
+    Engine_If Engine;
+    Sound_If Sound;
+    Boid_If Boid;
+    LevelControl_if LevelControl;
+
+    int aGlide, aFlap, aTumble, aWalk;
+    int aRelaxed, aPecking, aTense;
+    int aTakeOff, aSpin, aBeforeLanding;
+    int aDie, aHeadShot;
+    int iHitBone;
+    bool bFlying;
+    SceneRef rThis;
+    bool bCanCall, bCalling, bMute;
+    int rCall, iSoundSet, rPlaying, iSound, iSoundIndex;
+    float fRoll, fDrift, fUnusedDrift, fDistance, fDistanceScale;
+
+    constructor()
+    {
+        aGlide = Boid.GetAnimHandle("fly_Glide");
+        aFlap = Boid.GetAnimHandle("fly_flap");
+        aTumble = Boid.GetAnimHandle("Die_tumble");
+        aWalk = Boid.GetAnimHandle("walk_forward");
+        aRelaxed = Boid.GetAnimHandle("stand_relaxed");
+        aPecking = Boid.GetAnimHandle("stand_pecking");
+        aTense = Boid.GetAnimHandle("stand_tense");
+        aTakeOff = Boid.GetAnimHandle("Fly_TakeOff_Forward");
+        aSpin = Boid.GetAnimHandle("Fly_Takeoff_Spin");
+        aBeforeLanding = Boid.GetAnimHandle("Fly_Flap_Before_Landing");
+        aDie = Boid.GetAnimHandle("Die_01");
+        aHeadShot = Boid.GetAnimHandle("HeadShot");
+        iHitBone = 0;
+        bFlying = 0;
+        bCanCall = 1;
+        bCalling = 0;
+        bMute = 0;
+        rThis = Geom.getSceneRef();
+        iSoundSet = Boid.GetBoidSoundSet();
+        SetStartState(ByWell);
+    }
+
+    function int PlayBirdSound(String sPattern, SceneRef rOwner)
+    {
+        rPlaying = Sound.CastToRef2(0);
+        if (Bool(!bMute))
+        {
+            iSound = Sound.FindInSoundSet(iSoundSet, sPattern);
+            iSoundIndex = Sound.CastToIdx(iSound);
+            rPlaying = Sound.Play3DSound2(iSoundIndex, rOwner, 0, 0.0);
+        }
+        return rPlaying;
+    }
+
+    function SetMute(bool bEnabled)
+    {
+        if (bEnabled)
+            bMute = 1;
+        else
+            bMute = 0;
+    }
+
+    function DisableCalls()
+    {
+        if (bCalling)
+            StopCall();
+        bCanCall = 0;
+        SetMute(1);
+    }
+
+    function CallOnce(String sPattern, int iUnused)
+    {
+        if (bCalling)
+            StopCall();
+        if (bCanCall)
+        {
+            rCall = PlayBirdSound(sPattern, rThis);
+            bCalling = 1;
+        }
+    }
+
+    function TryCall(String sPattern, int iUnused, float fThreshold)
+    {
+        if (bCalling)
+            StopCall();
+        if (bCanCall)
+        {
+            fRoll = Engine.random();
+            if (fRoll > fThreshold)
+            {
+                rCall = PlayBirdSound(sPattern, rThis);
+                bCalling = 1;
+            }
+        }
+    }
+
+    function StopCall()
+    {
+        Sound.StopSound(rCall);
+        bCalling = 0;
+    }
+
+    function IdleByWell()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.25:
+            {
+                Boid.updateLocalSpace(1);
+                Boid.setMinMaxSpeed(0.0, 5.0);
+                Boid.playAnimLoop(aWalk);
+                Sleep(Engine.random() * 4.0 + 1.0);
+                Boid.setMinMaxSpeed(0.0, 0.0);
+                Boid.shootIntoGround();
+                Boid.updateLocalSpace(0);
+            }
+            upto 0.5:
+            {
+                Boid.playAnimLoop(aRelaxed);
+                Sleep(Engine.random() * 4.0);
+            }
+            upto 0.75:
+            {
+                Boid.playAnimLoop(aPecking);
+                Sleep(Engine.random() * 4.0);
+            }
+            upto 1.0:
+            {
+                Boid.playAnimLoop(aTense);
+                Sleep(Engine.random() * 4.0);
+            }
+        }
+    }
+
+    function IdleOnRoof()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.3:
+            {
+                Boid.playAnimLoop(aRelaxed);
+                Sleep(Engine.random() * 4.0);
+            }
+            upto 0.6:
+            {
+                Boid.playAnimLoop(aPecking);
+                Sleep(Engine.random() * 4.0);
+            }
+            upto 1.0:
+            {
+                Boid.playAnimLoop(aTense);
+                Sleep(Engine.random() * 4.0);
+            }
+        }
+    }
+
+    function TakeOff()
+    {
+        bFlying = 1;
+        switchDist (Engine.random())
+        {
+            upto 0.5:
+            {
+                Boid.PlayBoidSound("*Flap*", 0);
+                Boid.PlayAnim(aTakeOff);
+            }
+            upto 1.0:
+            {
+                Boid.PlayBoidSound("*Flap*", 0);
+                Boid.PlayAnim(aSpin);
+            }
+        }
+        WaitForEvent(lnkAnimEnd);
+    }
+
+    function Land()
+    {
+        Sleep(Engine.random());
+        fDrift = Engine.random() * 60.0 - 30.0;
+        // The retail code draws a second value but uses fDrift on both axes.
+        fUnusedDrift = Engine.random() * 120.0 - 60.0;
+        Boid.disableAllBehaviors();
+        Boid.updateLocalSpace(0);
+        Boid.enableFallBehavior(fDrift, -182.0, fDrift, 1);
+        Boid.enableSeparationBehavior(150.0, 1);
+        Boid.setMinMaxForce(0.0, 182.0);
+        Boid.setMinMaxSpeed(10.0, 150.0);
+        Boid.playAnimLoop(aBeforeLanding);
+        WaitForEvent(groundHit);
+        Boid.shootIntoGround();
+        Boid.disableAllBehaviors();
+        Boid.playAnimLoop(aRelaxed);
+        bFlying = 0;
+    }
+
+    function int FootstepReaction()
+    {
+        fDistance = Geom.getDistanceToObject(m_rHitman);
+        fDistanceScale = 1.0;
+        if (Bool(LevelControl.IsRunning(m_rHitman)))
+            fDistanceScale = 0.5;
+        if (Bool(LevelControl.IsSneaking(m_rHitman)))
+            fDistanceScale = 2.0;
+
+        fDistance = fDistance * fDistanceScale;
+        if (fDistance < 400.0)
+            return 2;
+        if (fDistance < 600.0)
+            return 1;
+        return 0;
+    }
+
+    state landAtWell()
+    {
+        Boid.PlayBoidSound("*Flap*", 0);
+        Land();
+        SwitchState(ByWell);
+    }
+
+    state ByWell()
+    {
+        int iReaction;
+        Boid.shootIntoGround();
+        Boid.disableAllBehaviors();
+        Boid.updateLocalSpace(0);
+        Boid.enableBanking(0);
+        Boid.setMinMaxForce(0.0, 30.0);
+        Boid.setMinMaxSpeed(0.0, 0.0);
+        Boid.SetForceConstraint(1.0, 0.0, 1.0);
+        Boid.enableCohesionBehavior(1);
+        Boid.enableSeparationBehavior(50.0, 1);
+        Boid.enableWander2DBehavior(0.0, 20.0, 0.0, 75.0, 1);
+        Boid.EnableStayInBoxBehavior(rWellBox, 1);
+
+        while (1)
+        {
+            IdleByWell();
+            if (Geom.getDistanceToObject(m_rHitman) < 300.0)
+                SwitchState(walkAwayFromHitman);
+            TryCall("*Pip*", 0, 0.5);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep:
+            {
+                iReaction = FootstepReaction();
+                if (iReaction == 2)
+                    SwitchState(flyToChurchRoof);
+                if (iReaction == 1)
+                    SwitchState(walkAwayFromHitman);
+            }
+            Msg_Sound_Shot: { SwitchState(flyToChurchRoof); }
+            Msg_Sound_Impact: { SwitchState(flyToChurchRoof); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state walkAwayFromHitman()
+    {
+        float fRange;
+        Boid.enableFleeBehavior(m_rHitman, 400.0, 1);
+        Boid.enableWander2DBehavior(0.0, 20.0, 0.0, 75.0, 0);
+        Boid.updateLocalSpace(1);
+        Boid.setMinMaxSpeed(4.0, 5.0);
+        fRange = 0.0;
+        while (fRange < 400.0)
+        {
+            fRange = Geom.getDistanceToObject(m_rHitman);
+            if (fRange < 200.0)
+            {
+                Boid.setMinMaxSpeed(0.0, 0.0);
+                Boid.shootIntoGround();
+                Boid.updateLocalSpace(0);
+                Boid.enableFleeBehavior(m_rHitman, 400.0, 0);
+                SwitchState(flyToChurchRoof);
+            }
+            if (fRange < 400.0)
+            {
+                Boid.playAnimLoop(aWalk);
+                Sleep(1.0);
+            }
+        }
+        Boid.setMinMaxSpeed(0.0, 0.0);
+        Boid.shootIntoGround();
+        Boid.updateLocalSpace(0);
+        Boid.enableFleeBehavior(m_rHitman, 400.0, 0);
+        SwitchState(ByWell);
+    }
+
+    state flyToChurchRoof()
+    {
+        float fInterval, fSpeed;
+        fInterval = 1.0;
+        Boid.disableAllBehaviors();
+        Boid.setMinMaxForce(0.0, 500.0);
+        Boid.setMinMaxSpeed(250.0, 350.0);
+        Boid.updateLocalSpace(1);
+        Boid.enableBanking(1);
+        Boid.EnableFollowWaypointsBehavior(rWpWellRoof, 300.0, 0, 1);
+        TakeOff();
+        Boid.enableSeparationBehavior(50.0, 1);
+        Boid.enableCohesionBehavior(1);
+        Boid.enableWander2DBehavior(0.0, 100.0, 0.0, 150.0, 1);
+
+        while (1)
+        {
+            switchDist (Engine.random())
+            {
+                upto 0.8:
+                {
+                    Boid.ApplyConstantForce(0.0, 30.0, 0.0, 1);
+                    fSpeed = 350.0 + Engine.random() * 30.0;
+                    Boid.setMinMaxSpeed(250.0, fSpeed);
+                    Boid.playAnimLoop(aFlap);
+                    fInterval = 4.0;
+                }
+                upto 1.0:
+                {
+                    Boid.playAnimLoop(aGlide);
+                    Boid.ApplyConstantForce(0.0, -30.0, 0.0, 1);
+                    Boid.setMinMaxSpeed(250.0, 350.0);
+                    fInterval = 1.0;
+                }
+            }
+            Sleep(Engine.random() * fInterval + fInterval);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            ApproachingPathEnd: { SwitchState(OnRoof); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state OnRoof()
+    {
+        float fReturnTime;
+        Boid.PlayBoidSound("*Flap*", 0);
+        Land();
+        Boid.shootIntoGround();
+        Boid.disableAllBehaviors();
+        Boid.enableSeparationBehavior(50.0, 1);
+        Boid.enableBanking(0);
+        Boid.setMinMaxForce(0.0, 30.0);
+        Boid.setMinMaxSpeed(0.0, 0.0);
+        Boid.enableCohesionBehavior(1);
+        Boid.SetForceConstraint(1.0, 0.0, 1.0);
+        Boid.enableWander2DBehavior(0.0, 20.0, 0.0, 75.0, 1);
+        Boid.EnableStayInBoxBehavior(rRoofBox, 1);
+
+        fReturnTime = Engine.getTime() + 30.0;
+        while (Engine.getTime() < fReturnTime)
+        {
+            IdleOnRoof();
+            TryCall("*Pip*", 0, 0.5);
+        }
+        SwitchState(flyToWell);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state flyToWell()
+    {
+        float fInterval, fSpeed;
+        fInterval = 1.0;
+        Boid.disableAllBehaviors();
+        Boid.updateLocalSpace(1);
+        Boid.enableBanking(1);
+        Boid.setMinMaxForce(0.0, 500.0);
+        Boid.setMinMaxSpeed(250.0, 350.0);
+        Boid.EnableFollowWaypointsBehavior(rWpRoofWell, 300.0, 0, 1);
+        TakeOff();
+        Boid.enableSeparationBehavior(50.0, 1);
+        Boid.enableWander2DBehavior(0.0, 100.0, 0.0, 150.0, 1);
+
+        while (1)
+        {
+            switchDist (Engine.random())
+            {
+                upto 0.8:
+                {
+                    Boid.playAnimLoop(aFlap);
+                    Boid.ApplyConstantForce(0.0, 30.0, 0.0, 1);
+                    fSpeed = 350.0 + Engine.random() * 30.0;
+                    Boid.setMinMaxSpeed(250.0, fSpeed);
+                    fInterval = 4.0;
+                }
+                upto 1.0:
+                {
+                    Boid.playAnimLoop(aGlide);
+                    Boid.ApplyConstantForce(0.0, -30.0, 0.0, 1);
+                    Boid.setMinMaxSpeed(250.0, 350.0);
+                    fInterval = 1.0;
+                }
+            }
+            Sleep(Engine.random() * fInterval + fInterval);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            ApproachingPathEnd: { SwitchState(landAtWell); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state dead()
+    {
+        Boid.disableAllBehaviors();
+        Boid.IgnoreBoid();
+        if (!bFlying)
+        {
+            if (iHitBone == 1)
+                Boid.PlayAnim(aHeadShot);
+            else
+                Boid.PlayAnim(aDie);
+        }
+        if (bFlying)
+        {
+            Boid.enableFallBehavior(0.0, -482.0, 0.0, 1);
+            Boid.setMinMaxForce(0.0, 482.0);
+            Boid.setMinMaxSpeed(10.0, 650.0);
+            Boid.playAnimLoop(aTumble);
+            Fork(FallInterrupter);
+            WaitForEvent(groundHit);
+            Boid.PlayBoidSound("*ground*", 200);
+            Boid.PlayAnim(aTumble);
+        }
+        else
+            WaitForEvent(lnkAnimEnd);
+
+        Boid.DisableBoid();
+        Sleep(100000000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    state FallInterrupter()
+    {
+        Sleep(10.0);
+        Geom.sendScriptCommand(rThis, "groundHit");
+        Terminate();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HM2_ProjectileHit:
+        {
+            iHitBone = ev.Bone;
+            SwitchState(dead);
+        }
+        UnknownEvent: {}
+    }
+}

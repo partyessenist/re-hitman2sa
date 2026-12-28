@@ -1,0 +1,28 @@
+InEvent CutSequence_End
+{
+    int rCutSequenceList;
+}
+
+Script Chapterexit
+{
+    Scene_If Scene;
+
+    constructor()
+    {
+        SetStartState(WaitFinish);
+    }
+
+    state WaitFinish()
+    {
+        Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_End:
+            {
+                Scene.PopScene();
+                Scene.PushScene("C5-3\C5-3_Briefing");
+            }
+        }
+    }
+}

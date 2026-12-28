@@ -1,0 +1,251 @@
+InEvent page { SceneRef rSender; }
+InEvent dontTouchPager {}
+
+Script Guard23 extends Guard2
+{
+    NativeImport
+    {
+        SceneRef rListOutsideBoxes;
+        int bEnableBreath = 0;
+    }
+
+    int aPickUpPager, aPutItemLeft;
+    bool bDead;
+    String sLines[10];
+    int iLastLine, iInitialHitpoints;
+    bool bCancelText, bHasPager;
+    SceneRef rPager;
+    bool bIgnorePager, bSpoke, bOutside;
+    int iLine;
+    bool bTextDone, bPagerClaimed;
+
+    constructor()
+    {
+        aPickUpPager = TrackLinkObj.getAnimHandle("C2-3_Pickup_Pager");
+        aPutItemLeft = TrackLinkObj.getAnimHandle("UB_Put_Item_Left");
+        bDead = 0;
+        iLastLine = -1;
+        bCancelText = 0;
+        bHasPager = 0;
+        rPager = rNoTarget;
+        bIgnorePager = 0;
+        bSpoke = 0;
+        bOutside = 0;
+        iLine = 0;
+        while (iLine < 10)
+        {
+            sLines[iLine] = "";
+            iLine++;
+        }
+        iInitialHitpoints = m_iHitpoints;
+        if (bEnableBreath)
+        {
+            Fork(ThreadOutsideCheck);
+        }
+        SetStartState(Startup);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit.contains("Officer") || sSuit.contains("Soldier"))
+        {
+            fXenophobia = 0.0;
+            fTrespassAnnoyance = 0.0;
+            fRecognitionRadius = Float(iValue320);
+            fRunAnnoyance = 0.5;
+            fSuitFamiliarity = 1.0;
+            fProximityAnnoyance = 0.5;
+            return 1;
+        }
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function OnDeathExtra()
+    {
+        bDead = 1;
+        if (rPager)
+        {
+            Scene.makeActive(rPager);
+            Engine.SetGlobalInt("PagerPickedUp", 0);
+        }
+    }
+
+    function QueueLine(String sText)
+    {
+        iLastLine++;
+        sLines[iLastLine] = String.retain(sText);
+        if (iLastLine == 0)
+        {
+            Fork(ThreadDisplayText);
+        }
+    }
+
+    function IgnorePager()
+    {
+        Fork(ThreadDontTouchPager);
+    }
+
+    function StartPagerTimer()
+    {
+        Fork(ThreadPagerPickedUp);
+    }
+
+    function WaitForText()
+    {
+        bTextDone = 0;
+        while (eagerAnd(!bTextDone, !bCancelText))
+        {
+            Sleep(0.5);
+            bTextDone = Bool(!Dialog.IsShowingText());
+        }
+        if (bCancelText)
+        {
+            Dialog.RemoveText();
+            Terminate();
+        }
+        Dialog.RemoveText();
+    }
+
+    function HandlePagerGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 1:
+            {
+                rPager = Scene.GetSceneRef("rPager");
+                SwitchAbsDerivedState(InvestigatePager);
+            }
+            default: { HandleGuardGoal(iGoal, rTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        HandlePagerGoal(iGoal, rTarget);
+    }
+
+    state ThreadDisplayText()
+    {
+        int iNext;
+        iNext = 0;
+        while (eagerAnd(!bDead, m_iHitpoints == iInitialHitpoints) &&
+               sLines[iNext] != String())
+        {
+            Dialog.ShowText3D(sLines[iNext], iRefThis, 100.0, 1.5);
+            WaitUntilTextHidden();
+            Dialog.RemoveText();
+            Sleep(1.0);
+            sLines[iNext] = "";
+            iNext++;
+        }
+        if (eagerOr(bDead, m_iHitpoints != iInitialHitpoints))
+        {
+            Dialog.RemoveText();
+        }
+        iInitialHitpoints = m_iHitpoints;
+        iLastLine = -1;
+        Terminate();
+    }
+
+    state ThreadOutsideCheck()
+    {
+        String sBox;
+        sBox = Geom.IsInsideList(iRefThis, rListOutsideBoxes);
+        if (!bBreathing && sBox != String())
+        {
+            EnableBreathing(1);
+            bOutside = 1;
+        }
+        else
+        {
+            EnableBreathing(0);
+            bOutside = 0;
+        }
+        if (bDead)
+        {
+            Terminate();
+        }
+        Sleep(5.0);
+    }
+
+    state ThreadDontTouchPager()
+    {
+        Sleep(15.0);
+        bIgnorePager = 0;
+        Terminate();
+    }
+
+    state ThreadPagerPickedUp()
+    {
+        Sleep(20.0);
+        Engine.SetGlobalInt("PagerPickedUp", 0);
+        Terminate();
+    }
+
+    state Startup()
+    {
+        PushGoalNow(100, 500, rNoTarget);
+        ProcessGoal();
+    }
+
+    state InvestigatePager()
+    {
+        SceneRef rOwner;
+        rOwner = Item.GetOwner(rPager);
+        if (eagerAnd(eagerAnd(!bHasPager, !bIgnorePager), rOwner == rNoTarget))
+        {
+            if (!bSpoke)
+            {
+                atomic
+                {
+                    Dialog.OneLiner("/C2-3/Guards/Pickup_Pager", iRefThis, 100.0, 1.5);
+                    bSpoke = 1;
+                }
+            }
+            Actor.setStopDistance(0.5);
+            TrackLinkObj.lockUbAnim(0);
+            WalkToRefLocationWait(rPager);
+            TurnToObject(rPager, 1);
+            PlayAnimSegmentWait(aPickUpFloorLeft, 1, 0.0, 25.0, 1.0);
+            rOwner = Item.GetOwner(rPager);
+            if (rOwner == rNoTarget)
+            {
+                Item.setOwner(iRefThis, rPager);
+                Item.AttachLHand(iRefThis, rPager);
+                PlayAnimSegmentWait(aPickUpFloorLeft, 1, 25.0, 45.0, 1.0);
+                PlayAnimWait(aPickUpPager);
+                Actor.setStopDistance(0.0);
+                bHasPager = 1;
+                PlayAnimWait(aPutItemLeft);
+                TrackLinkObj.lockUbAnim(1);
+            }
+        }
+        PopGoal();
+        PushGoalNow(349, 402, GuardPoint);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        page:
+        {
+            bPagerClaimed = Engine.GetGlobalInt("PagerPickedUp");
+            if (eagerAnd(eagerAnd(bPagerClaimed == 0, !bHasPager), !bIgnorePager))
+            {
+                Engine.SetGlobalInt("PagerPickedUp", 1);
+                StartPagerTimer();
+                m_arbiter.BroadCastMessageClosestN(iRefThis, "dontTouchPager", 7);
+                TryPushGoal(400, 1, rPager);
+            }
+        }
+        Thread_TurnAround: {}
+        dontTouchPager:
+        {
+            bIgnorePager = 1;
+            IgnorePager();
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

@@ -1,0 +1,149 @@
+Script ForestGuard extends PatrolGuard
+{
+    NativeImport
+    {
+        int PatrolRelaxed;
+        SceneRef rLevelControl;
+    }
+
+    int iBox;
+    bool bAlarmStarted;
+    String sUnused;
+
+    constructor()
+    {
+        bAlarmStarted = 0;
+        TrackLinkObj.SetVisLightMultiplier(25.0);
+        fXenophobia = 1.0;
+        iBox = StartPathPos;
+        if (PatrolRelaxed == 1)
+            Actor.ReplaceMove("Walk", "Forward", aPatrolRelaxed);
+        EnableBreathing(1);
+    }
+
+    function OnDeathExtra()
+    {
+        Geom.SendCommand(iRefThis, "DetachFromBone");
+        AfterDetach();
+    }
+
+    function AfterDetach() {}
+
+    function int AcceptSuit(String sSuit)
+    {
+        fSuitFamiliarity = 1.0;
+        if (sSuit == "Hero_as_wintercoat")
+        {
+            fRecognitionRadius = Float(iValue320 + iValueMinus120);
+            fRunAnnoyance = 1.0;
+            fSneakAnnoyance = 1.0;
+            return 0;
+        }
+        if (sSuit == "SoldierNinjaOutside_01_HMas")
+            return 1;
+        else
+            return 0;
+    }
+
+    function OnAttackTargetPlaySound()
+    {
+        switchDist (Engine.random() * 7.0)
+        {
+            upto 1.0: { Dialog.OneLiner("C3-2/Guards/ActionMode1", iRefThis, 100.0, 1.5); }
+            upto 2.0: { Dialog.OneLiner("C3-2/Guards/ActionMode10", iRefThis, 100.0, 1.5); }
+            upto 3.0: { Dialog.OneLiner("C3-2/Guards/ActionMode11", iRefThis, 100.0, 1.5); }
+            upto 4.0: { Dialog.OneLiner("C3-2/Guards/ActionMode12", iRefThis, 100.0, 1.5); }
+            upto 5.0: { Dialog.OneLiner("C3-2/Guards/ActionMode13", iRefThis, 100.0, 1.5); }
+            upto 6.0: { Dialog.OneLiner("C3-2/Guards/ActionMode14", iRefThis, 100.0, 1.5); }
+            upto 7.0: { Dialog.OneLiner("C3-2/Guards/ActionMode15", iRefThis, 100.0, 1.5); }
+        }
+    }
+
+    function OnPathRequest()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.25: { SwitchState(WaitAtPoint); }
+            upto 1.0:
+            {
+                rPatrolPoint = WayPoints.GetNamedLocation("Box#" # iBox);
+                WalkToRefLocationForced(rPatrolPoint);
+            }
+        }
+    }
+
+    function OnAttackTarget()
+    {
+        if (eagerAnd(eagerAnd(rLevelControl != rNoTarget, bHitmanVisible), !bAlarmStarted))
+        {
+            bAlarmStarted = 1;
+            Fork(AlarmTimer);
+        }
+    }
+
+    state AlarmTimer()
+    {
+        Sleep(15.0);
+        if (!LevelControl.isDeadBody(iRefThis))
+            Geom.SendCommand(rLevelControl, "HitmanDetected");
+        Terminate();
+    }
+
+    state Wait()
+    {
+        Sleep(Float(Delay));
+        SwitchState(Patrol);
+    }
+
+    state WaitAtPoint()
+    {
+        WaitForPathResult();
+        if (tFuzzyOut.fAlert > 0.2)
+            AlertLookout();
+        else
+            RelaxedLookout();
+        SwitchState(Patrol);
+    }
+
+    state Patrol()
+    {
+        float fDistance;
+        String sBoxName;
+        int iDirection;
+        fDistance = Geom.GetDistanceToObject(iRefHitman);
+        if (fDistance < 10000.0 || TrackLinkObj.IsVisibleInCamera())
+        {
+            if (Engine.random() < 0.2)
+            {
+                iDirection = Int(Engine.random() * 200.0 - 100.0);
+                if (iDirection < 0)
+                    iBox--;
+                else
+                    iBox++;
+                if (iBox < 0)
+                    iBox = 0;
+                else if (iBox > 4)
+                    iBox = 4;
+            }
+            rPatrolPoint = WayPoints.GetNamedLocation("Box#" # iBox);
+            if (Engine.random() < 0.25)
+                RunToRefLocationForcedWait(rPatrolPoint);
+            else
+                WalkToRefLocationForcedWait(rPatrolPoint);
+            SwitchState(WaitAtPoint);
+        }
+        else
+            Sleep(1.0);
+
+        HandleEvent(InEvent ev)
+        {
+            PATHREQUEST: { OnPathRequest(); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

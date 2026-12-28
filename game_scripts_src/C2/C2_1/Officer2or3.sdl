@@ -1,0 +1,87 @@
+Script Officer2Or3 extends Officer
+{
+    constructor() {}
+
+    function TalkToOppositeOfficer()
+    {
+        float fDuration;
+        TrackLinkObj.SendCommand_r(rAcross, "TalkToMe", iRefThis);
+        StartAcross();
+        fDuration = Engine.random() * 5.0;
+        TalkAcrossTable(fDuration);
+        TrackLinkObj.SendCommand_r(rAcross, "IgnoreMe", iRefThis);
+        EndAcross();
+    }
+
+    function TalkToNextOfficer()
+    {
+        float fDuration;
+        TrackLinkObj.SendCommand_r(rSide, "TalkToMe", iRefThis);
+        StartSide();
+        fDuration = Engine.random() * 5.0;
+        TalkToSide(fDuration);
+        TrackLinkObj.SendCommand_r(rSide, "IgnoreMe", iRefThis);
+        EndSide();
+    }
+
+    state Meeting()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.5: { MeetingIdle(); }
+            upto 0.7: { TalkToOppositeOfficer(); }
+            upto 1.0: { TalkToNextOfficer(); }
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_Shot:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_Impact:
+            {
+                tCurrentPos = Scene.GetObjectPos(iRefThis);
+                if (tCurrentPos.fY - ev.PosY > 200.0)
+                {
+                }
+                else
+                    ParentHandler();
+            }
+            Msg_Sound_Pain:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_Die:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_SilentShot:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_Strangulated:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Msg_Sound_CutThroat:
+            {
+                if (Bool(Geom.CheckPointInsideBox2(rBuildingBox, ev.PosX, ev.PosY, ev.PosZ)))
+                    ParentHandler();
+            }
+            Thread_TurnAround: {}
+            Msg_Sound_FootStep: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

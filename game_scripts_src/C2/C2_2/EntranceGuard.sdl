@@ -1,0 +1,12 @@
+// The complete local behavior consists of the parent constructor and event forwarding.
+Script EntranceGuard extends Guard22
+{
+    constructor()
+    {
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent: { ParentHandler(); }
+    }
+}

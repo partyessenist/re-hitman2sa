@@ -1,0 +1,1431 @@
+type Position { float fx, fy, fz; }
+type V2 { float fx, fy; }
+
+InEvent Hitman_ChangedClothes {}
+InEvent CutSequence_End { int Sequence; }
+InEvent MSG_OSDCANCEL {}
+InEvent MSG_OSDOK {}
+InEvent DLG_ENTER {}
+InEvent Msg_InstantDeath {}
+InEvent HM2_ProjectileHit {
+    float Field0; float Field1; float Field2; float Field3; float Field4; float Field5;
+    int Field6; SceneRef Field7; String Field8; int Field9; int Bone; int Field11; int Field12;
+}
+InEvent ReportNewTarget { SceneRef Field0; String Field1; }
+InEvent LNKANIMEND { int Field0; }
+InEvent CheckInsideEnter { String Name; }
+InEvent CheckInsideLeave { String Name; }
+InEvent dialog_playing { int Playing; }
+InEvent HITMAN_DEAD {}
+InEvent MSG_SOUNDNOTIFYSTOPPED { SceneRef Source; SoundRef Sound; }
+InEvent SetMusicPreAction {}
+InEvent SetMusicCustom {}
+InEvent MusicChange { int Value; }
+InEvent MusicEnter { int Mode; int Entry; SoundRef Wave; int LoopFlag; int Interruptible; int FadeIn; int Volume; int FadeOut; }
+InEvent MusicStackSize { int Ambient; int PreAction; int Action; }
+InEvent MusicLeave { int Mode; int Entry; SoundRef Wave; int LoopFlag; int Interruptible; int FadeIn; int Volume; int FadeOut; }
+
+Script LevelControlBase
+{
+    Geom_If Geom;
+    Sound_If Sound;
+    Scene_If Scene;
+    Dialog_If Dialog;
+    Engine_If Engine;
+    LevelControl_if LevelControl;
+    Item_If Item;
+    GUI_if GUI;
+
+    int iAmbientMode, iPreActionMode, iActionMode, iCustomMode;
+    int rPlayingSound, iCurrentWave;
+
+    int iAmbientWave[10];
+    int iAmbientLoop[10];
+    int iAmbientInterrupt[10];
+    int iPreActionWave[10];
+    int iPreActionLoop[10];
+    int iPreActionInterrupt[10];
+    int iActionWave[10];
+    int iActionLoop[10];
+    int iActionInterrupt[10];
+    int iCustomWave[10];
+    int iCustomLoop[10];
+    int iCustomInterrupt[10];
+    int iRequests[10];
+
+    int iPending, iAmbientIndex, iPreActionIndex, iActionIndex;
+    int iCustomIndex, iAmbientCount, iPreActionCount, iActionCount;
+    int iCustomCount;
+
+    float fAmbientFadeIn[10];
+    float fAmbientVolume[10];
+    float fAmbientFadeOut[10];
+    float fPreActionFadeIn[10];
+    float fPreActionVolume[10];
+    float fPreActionFadeOut[10];
+    float fActionFadeIn[10];
+    float fActionVolume[10];
+    float fActionFadeOut[10];
+    float fCustomFadeIn[10];
+    float fCustomVolume[10];
+    float fCustomFadeOut[10];
+
+    float fFadeIn, fVolume, fFadeOut, fRequestedVolume;
+    float fRequestedDuration, fCurrentVolume;
+    int iLoop, bInterruptible, iLastRequest, iRequest;
+    int iMode, iPreviousMode, iEarlierMode, iQuietSeconds;
+    int iQuietLimit, iMusicCheckCount, iHead, iNextWave;
+    int bUseEntryInterrupt, iOption1, iOption2, iOption3;
+    int iNotifyWave, iReserved50C, iReserved510, iReserved514;
+    int iReserved518, iTasks, bPlaying, bAdvance;
+    int bAction, bModeChanged, bTransition, bAllowFade;
+    int bEnabled, bCancelFade, bFadingIn, bFading;
+    int bRestartList, iAmbientAction, bMusicChange, bProcessing;
+    int bActionCheck;
+
+    int iExplorationStart, iActionCue, iAmbient1, iAmbient2;
+    int iAmbientActionWave, iExploration, iAction2, iIndiaAction;
+    int iIndiaSlow, iIraqAction, iIraqSlow, iJapanAction;
+    int iJapanSlow, iMalaySlowA, iMalaySlowB, iRussiaAction;
+    int iRussiaSlow, iSicilyAction, iSicilySlow;
+
+    int iMaxSoundStreams, rBriefingMenu, iUnknownCounter, iClearAmbient;
+    int iClearPreAction, iClearAction, iClearQueue, iClearCustom;
+    int iWrappedIndex, iInsertAt, rNotifyTarget, iUnused5D4;
+    float fFadeVolume, fFadeTarget, fStep;
+    int iStepVolume, iFinalVolume, iEntryWave;
+    float fFullVolume, fInTime, fOutTime, fStartingVolume;
+    float fFraction;
+    int iCommand, iTicket;
+    float fBaseDuration, fNewVolume;
+    int iStoppedWave, iNewWave, iEntryFadeIn, iEntryVolume;
+    int iEntryFadeOut;
+
+    constructor() {
+        iAmbientMode = 0;
+        iPreActionMode = 1;
+        iActionMode = 2;
+        iCustomMode = 3;
+        iCurrentWave = 0;
+        iPending = 0;
+        iAmbientIndex = 0;
+        iPreActionIndex = 0;
+        iActionIndex = 0;
+        iCustomIndex = 0;
+        iAmbientCount = 0;
+        iPreActionCount = 0;
+        iActionCount = 0;
+        iCustomCount = 0;
+        fFadeIn = 1.0;
+        fVolume = 60.0;
+        fFadeOut = 2.0;
+        fRequestedVolume = 0.0;
+        fRequestedDuration = 0.0;
+        fCurrentVolume = 0.0;
+        iLoop = 0;
+        bInterruptible = 1;
+        iLastRequest = 0;
+        iRequest = 0;
+        iMode = iAmbientMode;
+        iPreviousMode = iAmbientMode;
+        iEarlierMode = iAmbientMode;
+        iQuietSeconds = 0;
+        iQuietLimit = 0;
+        iMusicCheckCount = 0;
+        iHead = 0;
+        iNextWave = 0;
+        bUseEntryInterrupt = 1;
+        iOption1 = 1;
+        iOption2 = 1;
+        iOption3 = 1;
+        iNotifyWave = 0;
+        iReserved50C = 0;
+        iReserved510 = 0;
+        iReserved514 = 0;
+        iReserved518 = 0;
+        iTasks = 0;
+        bPlaying = 0;
+        bAdvance = 1;
+        bAction = 0;
+        bModeChanged = 1;
+        bTransition = 0;
+        bAllowFade = 0;
+        bEnabled = 0;
+        bCancelFade = 0;
+        bFadingIn = 0;
+        bFading = 0;
+        bRestartList = 1;
+        iAmbientAction = 0;
+        bMusicChange = 0;
+        bProcessing = 0;
+        bActionCheck = 0;
+        iMaxSoundStreams = 3;
+        rBriefingMenu = Scene.GetSceneRef("rBRIEFINGMENU");
+        ClearAmbient();
+        ClearPreAction();
+        ClearAction();
+        ClearCustom();
+        ClearCommands();
+        ResetEntry();
+        iExplorationStart = Sound.FindWave("*exploration*");
+        iActionCue = Sound.FindWave("*AmbientAction*");
+        iAmbient1 = Sound.FindWave("*Ambient1*");
+        iAmbient2 = Sound.FindWave("*Ambient2*");
+        iAmbientActionWave = Sound.FindWave("*AmbientAction*");
+        iExploration = Sound.FindWave("*exploration*");
+        iAction2 = Sound.FindWave("*Action2*");
+        iIndiaAction = Sound.FindWave("*IndiaAction*");
+        iIndiaSlow = Sound.FindWave("*IndiaSlow*");
+        iIraqAction = Sound.FindWave("*IraqAction*");
+        iIraqSlow = Sound.FindWave("*IraqSlow*");
+        iJapanAction = Sound.FindWave("*JapanAction*");
+        iJapanSlow = Sound.FindWave("*JapanSlow*");
+        iMalaySlowA = Sound.FindWave("*MalaySlow*");
+        iMalaySlowB = Sound.FindWave("*MalaySlow*");
+        iRussiaAction = Sound.FindWave("*RussiaAction*");
+        iRussiaSlow = Sound.FindWave("*RussiaSlow*");
+        iSicilyAction = Sound.FindWave("*SicilyAction*");
+        iSicilySlow = Sound.FindWave("*SicilySlow*");
+        Scene.SetSceneInt("SoundStreamsRunning", 0);
+        Scene.SetSceneInt("MaxSoundStreams", iMaxSoundStreams);
+    }
+
+    function SetLocaleFolder(String folder) {
+        Geom.SendCommand_s(rBriefingMenu, "SetLocaleFolder", folder);
+    }
+
+    function SetFirstObjective(String text) {
+        Geom.SendCommand_is(rBriefingMenu, "SetObjective", 0, text);
+    }
+
+    function SetObjective(int number, String text) {
+        Geom.SendCommand_is(rBriefingMenu, "SetObjective", number, text);
+        Geom.SendCommand_ii(rBriefingMenu, "SetObjectiveCompleted", number, 0);
+    }
+
+    function CompleteObjective(int number) {
+        Geom.SendCommand_ii(rBriefingMenu, "SetObjectiveCompleted", number, 1);
+    }
+
+    function ReopenObjective(int number) {
+        Geom.SendCommand_ii(rBriefingMenu, "SetObjectiveCompleted", number, 0);
+    }
+
+    function WaitForDialog() {
+        while (Bool(Dialog.IsShowingText())) {
+            Sleep(0.01);
+        }
+    }
+
+    // Each comparison executes, but neither path has a body.
+    function CompareWaveIds(int wave) {
+        if (wave == iAmbient1) {}
+        if (wave == iAmbient2) {}
+        if (wave == iAmbientActionWave) {}
+        if (wave == iExploration) {}
+        if (wave == iAction2) {}
+        if (wave == iIndiaAction) {}
+        if (wave == iIndiaSlow) {}
+        if (wave == iIraqAction) {}
+        if (wave == iIraqSlow) {}
+        if (wave == iJapanAction) {}
+        if (wave == iJapanSlow) {}
+        if (wave == iMalaySlowA) {}
+        if (wave == iMalaySlowB) {}
+        if (wave == iRussiaAction) {}
+        if (wave == iRussiaSlow) {}
+        if (wave == iSicilyAction) {}
+        if (wave == iSicilySlow) {}
+    }
+
+    // The boundary at 0x659 follows a return. No caller has been identified.
+    function CountToTen() {
+        iUnknownCounter = 0;
+        while (iUnknownCounter < 10) {
+            iUnknownCounter++;
+        }
+    }
+
+    function int IsRegionalWave(int wave) {
+        if (wave == iAction2) {
+            return 1;
+        }
+        if (wave == iIndiaAction) {
+            return 1;
+        }
+        if (wave == iIndiaSlow) {
+            return 1;
+        }
+        if (wave == iIraqAction) {
+            return 1;
+        }
+        if (wave == iIraqSlow) {
+            return 1;
+        }
+        if (wave == iJapanAction) {
+            return 1;
+        }
+        if (wave == iJapanSlow) {
+            return 1;
+        }
+        if (wave == iMalaySlowA) {
+            return 1;
+        }
+        if (wave == iMalaySlowB) {
+            return 1;
+        }
+        if (wave == iRussiaAction) {
+            return 1;
+        }
+        if (wave == iRussiaSlow) {
+            return 1;
+        }
+        if (wave == iSicilyAction) {
+            return 1;
+        }
+        if (wave == iSicilySlow) {
+            return 1;
+        }
+        return 0;
+    }
+
+    function int IsAmbientWave(int wave) {
+        if (wave == iAmbientActionWave) {
+            return 1;
+        }
+        if (wave == iExploration) {
+            return 1;
+        }
+        if (wave == iAmbient1) {
+            return 1;
+        }
+        if (wave == iAmbient2) {
+            return 1;
+        }
+        return 0;
+    }
+
+    function ResetEntry() {
+        iLoop = 0;
+        bInterruptible = 1;
+        fFadeIn = 1.0;
+        fVolume = 60.0;
+        fFadeOut = 2.0;
+    }
+
+    function ClearAmbient() {
+        iClearAmbient = 0;
+        while (iClearAmbient < 10) {
+            iAmbientWave[iClearAmbient] = 0;
+            iAmbientLoop[iClearAmbient] = 0;
+            iAmbientInterrupt[iClearAmbient] = 1;
+            fAmbientFadeIn[iClearAmbient] = 0.0;
+            fAmbientVolume[iClearAmbient] = 0.0;
+            fAmbientFadeOut[iClearAmbient] = 0.0;
+            iClearAmbient++;
+        }
+    }
+
+    function ClearPreAction() {
+        iClearPreAction = 0;
+        while (iClearPreAction < 10) {
+            iPreActionWave[iClearPreAction] = 0;
+            iPreActionLoop[iClearPreAction] = 0;
+            iPreActionInterrupt[iClearPreAction] = 1;
+            fPreActionFadeIn[iClearPreAction] = 0.0;
+            fPreActionVolume[iClearPreAction] = 0.0;
+            fPreActionFadeOut[iClearPreAction] = 0.0;
+            iClearPreAction++;
+        }
+    }
+
+    function ClearAction() {
+        iClearAction = 0;
+        while (iClearAction < 10) {
+            iActionWave[iClearAction] = 0;
+            iActionLoop[iClearAction] = 0;
+            iActionInterrupt[iClearAction] = 1;
+            fActionFadeIn[iClearAction] = 0.0;
+            fActionVolume[iClearAction] = 0.0;
+            fActionFadeOut[iClearAction] = 0.0;
+            iClearAction++;
+        }
+    }
+
+    function ClearCommands() {
+        iHead = 0;
+        iPending = 0;
+        iClearQueue = 0;
+        while (iClearQueue < 10) {
+            iRequests[iClearQueue] = 0;
+            iClearQueue++;
+        }
+    }
+
+    function ClearCustom() {
+        iClearCustom = 0;
+        while (iClearCustom < 10) {
+            iCustomWave[iClearCustom] = 0;
+            iCustomLoop[iClearCustom] = 0;
+            iCustomInterrupt[iClearCustom] = 1;
+            fCustomFadeIn[iClearCustom] = 0.0;
+            fCustomVolume[iClearCustom] = 0.0;
+            fCustomFadeOut[iClearCustom] = 0.0;
+            iClearCustom++;
+        }
+    }
+
+    function int QueueIndex(int offset) {
+        iWrappedIndex = offset;
+        if (iWrappedIndex > 9) {
+            iWrappedIndex = 9;
+        }
+        iWrappedIndex = (iWrappedIndex + iHead);
+        if (iWrappedIndex > 9) {
+            iWrappedIndex = (iWrappedIndex - 10);
+        }
+        return iWrappedIndex;
+    }
+
+    function QueueRequest(int request) {
+        iInsertAt = QueueIndex(iPending);
+        iPending++;
+        iRequests[iInsertAt] = request;
+        if (iPending > 1) {
+            Fork(MusicChangeDelayed);
+        } else {
+            Fork(MusicChange);
+        }
+    }
+
+    function QueueNext() {
+        QueueRequest(2);
+    }
+
+    function ResetPlayback() {
+        bEnabled = 0;
+        ClearAmbient();
+        ClearPreAction();
+        ClearAction();
+        ClearCustom();
+        ResetEntry();
+    }
+
+    function StopCurrent() {
+        if (bPlaying) {
+            bAdvance = 0;
+            Sound.StopSound(rPlayingSound);
+            iCurrentWave = 0;
+        }
+    }
+
+    function PlayWave(int wave) {
+        if (eagerOr(!bEnabled, (wave == iCurrentWave))) {
+            Terminate();
+        }
+        if (iCurrentWave > 1) {
+            Sound.StopSound(rPlayingSound);
+        }
+        iCurrentWave = wave;
+        rPlayingSound = Sound.Play2DSound(wave);
+        Sound.SetGroupMusic(rPlayingSound);
+        rNotifyTarget = Geom.GetSceneRef();
+        if (iLoop == 1) {
+            Sound.SetNotifyTarget(rPlayingSound, rNotifyTarget);
+            Sound.SetLoop(rPlayingSound, 1);
+        } else {
+            Sound.SetNotifyTarget(rPlayingSound, rNotifyTarget);
+            Sound.SetLoop(rPlayingSound, 0);
+        }
+        if (rPlayingSound) {
+            if (iCurrentWave == iActionCue) {
+                iAmbientAction = 1;
+            } else {
+                iAmbientAction = 0;
+            }
+            bPlaying = 1;
+            bAdvance = 1;
+        }
+    }
+
+    function QueueStop() {
+        if (bPlaying) {
+            bInterruptible = 1;
+            QueueRequest(3);
+        } else {
+            ResetEntry();
+            bPlaying = 0;
+            iCurrentWave = 0;
+            bAllowFade = 1;
+        }
+    }
+
+    // Proposed boundary at 0xd7e between QueueStop and ChangeVolume.
+    function QueueCurrentEntry() {
+        QueueRequest(4);
+    }
+
+    function ChangeVolume(float volume, float duration) {
+        if (bPlaying) {
+            fRequestedVolume = volume;
+            fRequestedDuration = duration;
+            QueueRequest(11);
+        }
+    }
+
+    function QueueFade(int fadeOut) {
+        if (fadeOut) {
+            QueueRequest(9);
+        } else {
+            QueueRequest(10);
+        }
+    }
+
+    function int CurrentMode() {
+        return iMode;
+    }
+
+    function UseEntryInterrupt(int enabled) {
+        bUseEntryInterrupt = stacked(enabled);
+        if (enabled) {
+        } else {
+        }
+    }
+
+    function SetOption1(int value) {
+        iOption1 = stacked(value);
+    }
+
+    function SetOption2(int value) {
+        iOption2 = stacked(value);
+    }
+
+    // Both entry points write the same cell in the Windows image.
+    function SetOption2Alt(int value) {
+        iOption2 = stacked(value);
+    }
+
+    function SetEntryIndex(int mode, int index) {
+        bRestartList = 0;
+        switch (mode) {
+            case 0: {
+                iAmbientIndex = index;
+            }
+            case 1: {
+                iPreActionIndex = index;
+            }
+            case 2: {
+                iActionIndex = index;
+            }
+            case 3: {
+                iCustomIndex = index;
+            }
+        }
+    }
+
+    function ChangeMode(int mode) {
+        if (eagerAnd((iMode == mode), bEnabled)) {
+            return;
+        } else {
+            if (eagerAnd(eagerAnd((iMode == iActionMode), (mode == iAmbientMode)), !iAmbientAction)) {
+                iMode = mode;
+                iPreviousMode = mode;
+                iEarlierMode = mode;
+            } else {
+                bEnabled = 1;
+                iEarlierMode = iPreviousMode;
+                iPreviousMode = iMode;
+                iMode = mode;
+                bModeChanged = 1;
+                switch (iMode) {
+                    case 0: {
+                        if (bInterruptible) {
+                            SelectModeEntry();
+                        } else {
+                        }
+                    }
+                    case 1: {
+                        if (bInterruptible) {
+                            SelectModeEntry();
+                        } else {
+                        }
+                    }
+                    case 2: {
+                        if (bInterruptible) {
+                            SelectModeEntry();
+                        } else {
+                        }
+                    }
+                    case 3: {
+                        if (bInterruptible) {
+                            SelectModeEntry();
+                        } else {
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    function QueueStart() {
+        QueueRequest(8);
+    }
+
+    function SetEntry(int index, int mode, int wave, int loopFlag, int interruptible, float fadeIn, float volume, float fadeOut) {
+        switch (mode) {
+            case 0: {
+                iAmbientWave[index] = wave;
+                iAmbientLoop[index] = loopFlag;
+                iAmbientInterrupt[index] = interruptible;
+                fAmbientFadeIn[index] = fadeIn;
+                fAmbientVolume[index] = volume;
+                fAmbientFadeOut[index] = fadeOut;
+            }
+            case 1: {
+                iPreActionWave[index] = wave;
+                iPreActionLoop[index] = loopFlag;
+                iPreActionInterrupt[index] = interruptible;
+                fPreActionFadeIn[index] = fadeIn;
+                fPreActionVolume[index] = volume;
+                fPreActionFadeOut[index] = fadeOut;
+            }
+            case 2: {
+                iActionWave[index] = wave;
+                iActionLoop[index] = loopFlag;
+                iActionInterrupt[index] = interruptible;
+                fActionFadeIn[index] = fadeIn;
+                fActionVolume[index] = volume;
+                fActionFadeOut[index] = fadeOut;
+            }
+            case 3: {
+                iCustomWave[index] = wave;
+                iCustomLoop[index] = loopFlag;
+                iCustomInterrupt[index] = interruptible;
+                fCustomFadeIn[index] = fadeIn;
+                fCustomVolume[index] = volume;
+                fCustomFadeOut[index] = fadeOut;
+                iCustomCount = (index + 1);
+            }
+        }
+    }
+
+    function SetEntryCounts(int ambient, int preAction, int action, int custom) {
+        iAmbientCount = ambient;
+        iPreActionCount = preAction;
+        iActionCount = action;
+        iCustomCount = custom;
+    }
+
+    function FadeVolume(float startVolume, float endVolume, float duration) {
+        if (duration == 0.0) {
+        } else {
+            bCancelFade = 0;
+            bFading = 1;
+            fFadeVolume = startVolume;
+            fFadeTarget = endVolume;
+            if (!bPlaying) {
+                bFadingIn = 0;
+                bFading = 0;
+            } else {
+                if (startVolume == endVolume) {
+                    bFadingIn = 0;
+                    bFading = 0;
+                } else {
+                    if (startVolume < endVolume) {
+                        fStep = (((endVolume - startVolume) * 0.025) / duration);
+                    } else {
+                        fStep = (((endVolume - startVolume) * 0.025) / duration);
+                    }
+                    SetPriority(-32);
+                    while (eagerOr(eagerAnd(fStep < 0.0, fFadeVolume > fFadeTarget),
+                                   eagerAnd(fStep > 0.0, fFadeVolume < fFadeTarget))) {
+                        if (rPlayingSound) {
+                            iStepVolume = ReadInt(fFadeVolume);
+                            Sound.SetVolume(rPlayingSound, iStepVolume);
+                            fCurrentVolume = fFadeVolume;
+                            Sleep(0.025);
+                            fFadeVolume += fStep;
+                            if (bCancelFade) {
+                                bFadingIn = 0;
+                                bFading = 0;
+                                bTransition = 0;
+                                iTasks--;
+                                SetPriority(-33);
+                                Terminate();
+                            }
+                        } else {
+                            bFadingIn = 0;
+                            bFading = 0;
+                            bTransition = 0;
+                            iTasks--;
+                            SetPriority(-33);
+                            Terminate();
+                        }
+                    }
+                    SetPriority(-33);
+                    iFinalVolume = ReadInt(endVolume);
+                    Sound.SetVolume(rPlayingSound, iFinalVolume);
+                    fCurrentVolume = endVolume;
+                    bFading = 0;
+                    return;
+                }
+            }
+        }
+    }
+
+    function RefreshMode() {
+        switch (iMode) {
+            case 0: {
+                QueueStart();
+            }
+            case 1: {
+                QueueStart();
+            }
+            case 2: {
+                QueueStart();
+            }
+            case 3: {
+                QueueStart();
+            }
+        }
+    }
+
+    function SelectModeEntry() {
+        switch (iMode) {
+            case 0: {
+                if (iAmbientCount == 0) {
+                    QueueStop();
+                    return;
+                } else {
+                    QueueStart();
+                }
+            }
+            case 1: {
+                if (iPreActionCount == 0) {
+                    QueueStop();
+                    return;
+                } else {
+                    QueueStart();
+                }
+            }
+            case 2: {
+                if (iActionCount == 0) {
+                    QueueStop();
+                    return;
+                } else {
+                    QueueStart();
+                }
+            }
+            case 3: {
+                if (iCustomCount == 0) {
+                    QueueStop();
+                    return;
+                } else {
+                    QueueStart();
+                }
+            }
+            default: {
+                QueueStart();
+            }
+        }
+    }
+
+    function int NextEntry() {
+        iEntryWave = 0;
+        switch (iMode) {
+            case 0: {
+                if (iAmbientCount == 0) {
+                } else {
+                    if (iAmbientIndex < iAmbientCount) {
+                        iEntryWave = iAmbientWave[iAmbientIndex];
+                        iLoop = iAmbientLoop[iAmbientIndex];
+                        bInterruptible = iAmbientInterrupt[iAmbientIndex];
+                        fFadeIn = fAmbientFadeIn[iAmbientIndex];
+                        fVolume = fAmbientVolume[iAmbientIndex];
+                        fFadeOut = fAmbientFadeOut[iAmbientIndex];
+                        iActionCue = 0;
+                        iAmbientIndex++;
+                        if (iAmbientIndex > 9) {
+                            iAmbientIndex = 9;
+                        }
+                    } else {
+                        ResetEntry();
+                    }
+                }
+            }
+            case 1: {
+                if (iPreActionCount == 0) {
+                } else {
+                    if (iPreActionIndex < iPreActionCount) {
+                        iEntryWave = iPreActionWave[iPreActionIndex];
+                        iLoop = iPreActionLoop[iPreActionIndex];
+                        bInterruptible = iPreActionInterrupt[iPreActionIndex];
+                        fFadeIn = fPreActionFadeIn[iPreActionIndex];
+                        fVolume = fPreActionVolume[iPreActionIndex];
+                        fFadeOut = fPreActionFadeOut[iPreActionIndex];
+                        iActionCue = 0;
+                        iPreActionIndex++;
+                        if (iPreActionIndex > 9) {
+                            iPreActionIndex = 9;
+                        }
+                    } else {
+                        ResetEntry();
+                    }
+                }
+            }
+            case 2: {
+                if (iActionCount == 0) {
+                } else {
+                    if (iActionIndex < iActionCount) {
+                        iEntryWave = iActionWave[iActionIndex];
+                        iLoop = iActionLoop[iActionIndex];
+                        bInterruptible = iActionInterrupt[iActionIndex];
+                        fFadeIn = fActionFadeIn[iActionIndex];
+                        fVolume = fActionVolume[iActionIndex];
+                        fFadeOut = fActionFadeOut[iActionIndex];
+                        iActionCue = iEntryWave;
+                        iActionIndex++;
+                        if (iActionIndex > 9) {
+                            iActionIndex = 9;
+                        }
+                    } else {
+                        ResetEntry();
+                    }
+                }
+            }
+            case 3: {
+                if (iCustomCount == 0) {
+                } else {
+                    if (iCustomIndex < iCustomCount) {
+                        iEntryWave = iCustomWave[iCustomIndex];
+                        iLoop = iCustomLoop[iCustomIndex];
+                        bInterruptible = iCustomInterrupt[iCustomIndex];
+                        fFadeIn = fCustomFadeIn[iCustomIndex];
+                        fVolume = fCustomVolume[iCustomIndex];
+                        fFadeOut = fCustomFadeOut[iCustomIndex];
+                        iActionCue = 0;
+                        iCustomIndex++;
+                        if (iCustomIndex > 9) {
+                            iCustomIndex = 9;
+                        }
+                    } else {
+                        ResetEntry();
+                    }
+                }
+            }
+        }
+        return iEntryWave;
+    }
+
+    // Proposed boundary at 0x184c, after two return instructions.
+    function StartMusicCheck() {
+        Fork(MusicCheck);
+    }
+
+    function UpdateAction(int active) {
+        if (active) {
+        } else {
+        }
+        if (eagerAnd(eagerAnd(!bAction, active), !bActionCheck)) {
+            bActionCheck = 1;
+            bAction = active;
+            iQuietLimit = Int((20.0 + (Engine.random() * 10.0)));
+            Fork(ActionCheck);
+        }
+        bAction = active;
+    }
+
+    // The two forked states consume the same queue, with distinct start delays.
+    function ProcessRequest() {
+        iLastRequest = iRequest;
+        iRequest = iRequests[iHead];
+        iCommand = iRequest;
+        iRequests[iHead] = 0;
+        iHead++;
+        if (iHead > 9) {
+            iHead = 0;
+        }
+        iPending--;
+        iTasks = (iTasks + 1);
+        iTicket = iTasks;
+        while (bProcessing) {
+            if (iTicket < iTasks) {
+                iTasks--;
+                Terminate();
+            }
+            Sleep(0.025);
+        }
+        bProcessing = 1;
+        if (eagerAnd(eagerAnd(eagerAnd(eagerAnd(eagerAnd(
+                bInterruptible == 0, iCommand != iActionMode),
+                iCommand != 3), iCommand != 9), iCommand != 10), iCommand != 11)) {
+            switch (iPreviousMode) {
+                case 0: {
+                    bProcessing = 0;
+                    iTasks--;
+                    Terminate();
+                }
+                case 1: {
+                }
+                case 2: {
+                }
+                case 3: {
+                }
+            }
+        }
+        iNextWave = 0;
+        switch (iCommand) {
+            case 0: {
+            }
+            case 1: {
+            }
+            case 2: {
+                iNextWave = NextEntry();
+            }
+            case 3: {
+                switch (iMode) {
+                    case 0: {
+                        iCurrentWave = 1;
+                        bAdvance = 0;
+                    }
+                    case 1: {
+                        iCurrentWave = 1;
+                        bAdvance = 0;
+                    }
+                    case 2: {
+                        iCurrentWave = 1;
+                        bAdvance = 0;
+                    }
+                    case 3: {
+                        iCurrentWave = 1;
+                        bAdvance = 0;
+                    }
+                }
+            }
+            case 4: {
+                switch (iMode) {
+                    case 0: {
+                        iNextWave = iAmbientWave[iAmbientIndex];
+                        iLoop = iAmbientLoop[iAmbientIndex];
+                        bInterruptible = iAmbientInterrupt[iAmbientIndex];
+                        fFadeIn = fAmbientFadeIn[iAmbientIndex];
+                        fVolume = fAmbientVolume[iAmbientIndex];
+                        fFadeOut = fAmbientFadeOut[iAmbientIndex];
+                        iActionCue = 0;
+                    }
+                    case 1: {
+                        iNextWave = iPreActionWave[iPreActionIndex];
+                        iLoop = iPreActionLoop[iPreActionIndex];
+                        bInterruptible = iPreActionInterrupt[iPreActionIndex];
+                        fFadeIn = fPreActionFadeIn[iPreActionIndex];
+                        fVolume = fPreActionVolume[iPreActionIndex];
+                        fFadeOut = fPreActionFadeOut[iPreActionIndex];
+                        iActionCue = 0;
+                    }
+                    case 2: {
+                        iNextWave = iActionWave[iActionIndex];
+                        iLoop = iActionLoop[iActionIndex];
+                        bInterruptible = iActionInterrupt[iActionIndex];
+                        fFadeIn = fActionFadeIn[iActionIndex];
+                        fVolume = fActionVolume[iActionIndex];
+                        fFadeOut = fActionFadeOut[iActionIndex];
+                        iActionCue = iNextWave;
+                    }
+                    case 3: {
+                        iNextWave = iCustomWave[iCustomIndex];
+                        iLoop = iCustomLoop[iCustomIndex];
+                        bInterruptible = iCustomInterrupt[iCustomIndex];
+                        fFadeIn = fCustomFadeIn[iCustomIndex];
+                        fVolume = fCustomVolume[iCustomIndex];
+                        fFadeOut = fCustomFadeOut[iCustomIndex];
+                        iActionCue = 0;
+                    }
+                }
+            }
+            case 5: {
+            }
+            case 6: {
+            }
+            case 7: {
+            }
+            case 8: {
+                switch (iMode) {
+                    case 0: {
+                        if (bRestartList) {
+                            iAmbientIndex = 0;
+                        }
+                        iNextWave = iAmbientWave[iAmbientIndex];
+                        iLoop = iAmbientLoop[iAmbientIndex];
+                        bInterruptible = iAmbientInterrupt[iAmbientIndex];
+                        fFadeIn = fAmbientFadeIn[iAmbientIndex];
+                        fVolume = fAmbientVolume[iAmbientIndex];
+                        fFadeOut = fAmbientFadeOut[iAmbientIndex];
+                        bRestartList = 1;
+                        iActionCue = 0;
+                        iAmbientIndex++;
+                    }
+                    case 1: {
+                        if (bRestartList) {
+                            iPreActionIndex = 0;
+                        }
+                        iNextWave = iPreActionWave[iPreActionIndex];
+                        iLoop = iPreActionLoop[iPreActionIndex];
+                        bInterruptible = iPreActionInterrupt[iPreActionIndex];
+                        fFadeIn = fPreActionFadeIn[iPreActionIndex];
+                        fVolume = fPreActionVolume[iPreActionIndex];
+                        fFadeOut = fPreActionFadeOut[iPreActionIndex];
+                        bRestartList = 1;
+                        iActionCue = 0;
+                        iPreActionIndex++;
+                    }
+                    case 2: {
+                        if (bRestartList) {
+                            iActionIndex = 0;
+                        }
+                        iNextWave = iActionWave[iActionIndex];
+                        iLoop = iActionLoop[iActionIndex];
+                        bInterruptible = iActionInterrupt[iActionIndex];
+                        fFadeIn = fActionFadeIn[iActionIndex];
+                        fVolume = fActionVolume[iActionIndex];
+                        fFadeOut = fActionFadeOut[iActionIndex];
+                        bRestartList = 1;
+                        iActionCue = iNextWave;
+                        iActionIndex++;
+                    }
+                    case 3: {
+                        if (bRestartList) {
+                            iCustomIndex = 0;
+                        }
+                        iNextWave = iCustomWave[iCustomIndex];
+                        iLoop = iCustomLoop[iCustomIndex];
+                        bInterruptible = iCustomInterrupt[iCustomIndex];
+                        fFadeIn = fCustomFadeIn[iCustomIndex];
+                        fVolume = fCustomVolume[iCustomIndex];
+                        fFadeOut = fCustomFadeOut[iCustomIndex];
+                        bRestartList = 1;
+                        iActionCue = 0;
+                        iCustomIndex++;
+                    }
+                }
+                if (iLoop == 10) {
+                    iNotifyWave = iNextWave;
+                    UseEntryInterrupt(0);
+                }
+                if (iNextWave) {
+                } else {
+                    ResetEntry();
+                }
+            }
+            case 9: {
+                bCancelFade = 1;
+                while (bFading) {
+                    if (!bPlaying) {
+                        bFading = 0;
+                    }
+                    Sleep(0.025);
+                }
+                fFullVolume = fVolume;
+                fStartingVolume = fCurrentVolume;
+                if (fFullVolume > 0.0) {
+                    fFraction = (1.0 - ((fFullVolume - fStartingVolume) / fFullVolume));
+                } else {
+                    fFraction = 1.0;
+                }
+                fBaseDuration = 1.0;
+                fOutTime = (fBaseDuration * fFraction);
+                bTransition = 1;
+                FadeVolume(fStartingVolume, 0.0, fOutTime);
+                bTransition = 1;
+                bProcessing = 0;
+                iTasks--;
+                Terminate();
+            }
+            case 10: {
+                while (bFading) {
+                    if (!bPlaying) {
+                        bFading = 0;
+                    }
+                    bCancelFade = 1;
+                    Sleep(0.05);
+                }
+                fFullVolume = fVolume;
+                fStartingVolume = fCurrentVolume;
+                if (fFullVolume > 0.0) {
+                    fFraction = ((fFullVolume - fStartingVolume) / fFullVolume);
+                } else {
+                    fFraction = 1.0;
+                }
+                fInTime = (fFadeIn * fFraction);
+                bTransition = 1;
+                bFadingIn = 1;
+                FadeVolume(fStartingVolume, fFullVolume, fInTime);
+                bFadingIn = 0;
+                bTransition = 0;
+                bProcessing = 0;
+                iTasks--;
+                Terminate();
+            }
+            case 11: {
+                if (eagerAnd(bFading, eagerAnd((iLastRequest != 11), !bFadingIn))) {
+                    Terminate();
+                }
+                while (bFading) {
+                    if (!bPlaying) {
+                        bFading = 0;
+                    }
+                    bCancelFade = 1;
+                    Sleep(0.05);
+                }
+                fNewVolume = fRequestedVolume;
+                fStartingVolume = fCurrentVolume;
+                if (fCurrentVolume > fRequestedVolume) {
+                    bTransition = 1;
+                    FadeVolume(fStartingVolume, fNewVolume, fRequestedDuration);
+                    bTransition = 0;
+                    bProcessing = 0;
+                    iTasks--;
+                    Terminate();
+                } else {
+                    bTransition = 1;
+                    bFadingIn = 1;
+                    FadeVolume(fStartingVolume, fNewVolume, fRequestedDuration);
+                    bFadingIn = 0;
+                    bTransition = 0;
+                    bProcessing = 0;
+                    iTasks--;
+                    Terminate();
+                }
+            }
+        }
+        if (eagerAnd(eagerAnd(eagerAnd((iNextWave == iCurrentWave), bPlaying), (iCurrentWave != 0)), !bTransition)) {
+            bProcessing = 0;
+            iTasks--;
+            Terminate();
+        }
+        if (eagerAnd(eagerAnd(bTransition, (iNextWave == iCurrentWave)), bFadingIn)) {
+            bProcessing = 0;
+            iTasks--;
+            Terminate();
+        }
+        if (eagerAnd(eagerAnd(eagerAnd((iNextWave == iCurrentWave), bPlaying), (iCurrentWave != 0)), bTransition)) {
+            while (bFading) {
+                if (!bPlaying) {
+                    bFading = 0;
+                }
+                bCancelFade = 1;
+                Sleep(0.05);
+            }
+            fFullVolume = fVolume;
+            fStartingVolume = fCurrentVolume;
+            if (fFullVolume > 0.0) {
+                fFraction = ((fFullVolume - fStartingVolume) / fFullVolume);
+            } else {
+                fFraction = 1.0;
+            }
+            fInTime = (fFadeIn * fFraction);
+            bTransition = 1;
+            bFadingIn = 1;
+            FadeVolume(fStartingVolume, fFullVolume, fInTime);
+            bFadingIn = 0;
+            bTransition = 0;
+        } else {
+            if (bPlaying) {
+                while (bFading) {
+                    if (!bPlaying) {
+                        bFading = 0;
+                    }
+                    bCancelFade = 1;
+                    Sleep(0.05);
+                }
+                fFullVolume = fVolume;
+                fStartingVolume = fCurrentVolume;
+                if (fFullVolume > 0.0) {
+                    fFraction = (1.0 - ((fFullVolume - fStartingVolume) / fFullVolume));
+                } else {
+                    fFraction = 1.0;
+                }
+                fOutTime = (fFadeOut * fFraction);
+                if (iCommand != 3) {
+                    if (iMode == iActionMode) {
+                        if (IsRegionalWave(iCurrentWave)) {
+                            fOutTime = (1.0 * fFraction);
+                        } else {
+                            fOutTime = (0.3 * fFraction);
+                        }
+                    }
+                    if (eagerAnd((iMode == iPreActionMode), IsAmbientWave(iNextWave))) {
+                        fOutTime = (1.0 * fFraction);
+                    }
+                    if (eagerAnd((iCurrentWave == iAmbient2), (iNextWave == iAmbient1))) {
+                        fOutTime = (0.2 * fFraction);
+                    }
+                }
+                bTransition = 1;
+                bProcessing = 0;
+                if (fOutTime > 0.0) {
+                    FadeVolume(fStartingVolume, 0.0, fOutTime);
+                }
+                StopCurrent();
+                bAllowFade = 1;
+                bTransition = 0;
+            }
+            if (iNextWave) {
+                bProcessing = 1;
+                while (bFading) {
+                    if (!bPlaying) {
+                        bFading = 0;
+                    }
+                    bCancelFade = 1;
+                    Sleep(0.05);
+                }
+                if (eagerAnd(eagerAnd(eagerAnd(eagerAnd(
+                        iCurrentWave == iAmbientActionWave, iNextWave != iAmbient1),
+                        iNextWave != iAmbient2), iNextWave != iExploration), iMode == 0)) {
+                    Sleep(5.0);
+                }
+                if (eagerAnd(eagerAnd((iNextWave == iExploration), IsRegionalWave(iNextWave)), (iMode == 0))) {
+                    Sleep(5.0);
+                }
+                fFullVolume = fVolume;
+                fInTime = fFadeIn;
+                if (eagerAnd(!bPlaying, !(IsAmbientWave(iNextWave)))) {
+                    fInTime = 0.5;
+                    fFadeIn = 0.5;
+                }
+                if (iMode == iActionMode) {
+                    if (bPlaying) {
+                        fInTime = 0.2;
+                    } else {
+                        fInTime = 0.0;
+                        fFadeIn = 0.0;
+                    }
+                }
+                if (iMode == iPreActionMode) {
+                    bAllowFade = 0;
+                } else {
+                    bAllowFade = 1;
+                }
+                if (iNextWave == iAmbient1) {
+                    bAllowFade = 0;
+                }
+                if (!bAllowFade) {
+                    fInTime = 0.0;
+                    fFadeIn = 0.0;
+                }
+                PlayWave(iNextWave);
+                bProcessing = 0;
+                bFadingIn = 1;
+                bTransition = 1;
+                if (iCurrentWave == iAmbient2) {
+                    fFullVolume = 40.0;
+                }
+                if (iCurrentWave == iExploration) {
+                    fFullVolume = 43.0;
+                }
+                if (iCurrentWave == iAmbientActionWave) {
+                    fFullVolume = 80.0;
+                }
+                bProcessing = 0;
+                if (fInTime > 0.0) {
+                    FadeVolume(0.0, fFullVolume, fInTime);
+                } else {
+                    Sound.SetVolume(rPlayingSound, ReadInt(fVolume));
+                    fCurrentVolume = fVolume;
+                }
+                bFadingIn = 0;
+                bTransition = 0;
+            }
+        }
+        bProcessing = 0;
+        iTasks--;
+        Terminate();
+    }
+
+    // The counter and its early exit are intentionally kept in this order.
+    state MusicCheck() {
+        bModeChanged = 0;
+        while (iMusicCheckCount < 600) {
+            iMusicCheckCount++;
+            if (bModeChanged) {
+                bModeChanged = 0;
+                Terminate();
+            }
+        }
+        if (bModeChanged) {
+            iMusicCheckCount++;
+            if (iMusicCheckCount > 600) {
+                bModeChanged = 1;
+                ChangeMode(iAmbientMode);
+                Terminate();
+            }
+            Sleep(1.0);
+        } else {
+            Terminate();
+        }
+    }
+
+    state ActionCheck() {
+        if (!bEnabled) {
+            Terminate();
+        }
+        if (!bAction) {
+            iQuietSeconds++;
+            if (eagerAnd(eagerAnd(!iAmbientAction, (iMode == iActionMode)), !bTransition)) {
+                bAction = 0;
+                iQuietSeconds = 0;
+                if (iMode == iActionMode) {
+                    if (iPreviousMode != iActionMode) {
+                        ChangeMode(iPreviousMode);
+                    } else {
+                        if (iEarlierMode != iActionMode) {
+                            ChangeMode(iEarlierMode);
+                        } else {
+                            ChangeMode(iAmbientMode);
+                        }
+                    }
+                }
+                bActionCheck = 0;
+                Terminate();
+            }
+            if (iQuietSeconds > iQuietLimit) {
+                bAction = 0;
+                iQuietSeconds = 0;
+                if (eagerAnd((iMode == iActionMode), iAmbientAction)) {
+                    if (iPreviousMode != iActionMode) {
+                        ChangeMode(iPreviousMode);
+                    } else {
+                        if (iEarlierMode != iActionMode) {
+                            ChangeMode(iEarlierMode);
+                        } else {
+                            ChangeMode(iAmbientMode);
+                        }
+                    }
+                }
+                bActionCheck = 0;
+                Terminate();
+            }
+        } else {
+            iQuietSeconds = 0;
+        }
+        Sleep(1.0);
+    }
+
+    state MusicChangeDelayed() {
+        Sleep(0.5);
+        ProcessRequest();
+    }
+
+    state MusicChange() {
+        ProcessRequest();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        MusicChange: {
+            if (ev.Value == 50) {
+                if (!bAction) {
+                    UpdateAction(1);
+                    if (iMode != iActionMode) {
+                        ChangeMode(iActionMode);
+                    }
+                }
+            } else {
+                bMusicChange = 0;
+                UpdateAction(0);
+            }
+        }
+        MSG_SOUNDNOTIFYSTOPPED: {
+            iStoppedWave = Sound.CastToIdx2(ev.Sound);
+            if (ev.Sound == iNotifyWave) {
+                UseEntryInterrupt(1);
+                iNotifyWave = 0;
+            }
+            if (eagerAnd((ev.Sound == iCurrentWave), !bTransition)) {
+                bAllowFade = 0;
+                ResetEntry();
+                bPlaying = 0;
+                iCurrentWave = 0;
+            }
+            if (bAdvance) {
+                bAllowFade = 1;
+                QueueNext();
+            } else {
+                bAllowFade = 0;
+            }
+        }
+        MusicEnter: {
+            if (bUseEntryInterrupt == 1) {
+                bInterruptible = 1;
+            }
+            iNewWave = Sound.CastToIdx2(ev.Wave);
+            iEntryFadeIn = ev.FadeIn;
+            if (iEntryFadeIn == 0) {
+                iEntryFadeIn = 1;
+            }
+            iEntryVolume = ev.Volume;
+            if (iEntryVolume == 0) {
+                iEntryVolume = 60;
+            }
+            iEntryFadeOut = ev.FadeOut;
+            if (iEntryFadeOut == 0) {
+                iEntryFadeOut = 2;
+            }
+            switch (ev.Mode) {
+                case 0: {
+                    iAmbientWave[(ev.Entry - 1)] = stacked(iNewWave);
+                    iAmbientLoop[(ev.Entry - 1)] = ev.LoopFlag;
+                    iAmbientInterrupt[(ev.Entry - 1)] = ev.Interruptible;
+                    fAmbientFadeIn[(ev.Entry - 1)] = Float(iEntryFadeIn);
+                    fAmbientVolume[(ev.Entry - 1)] = Float(iEntryVolume);
+                    fAmbientFadeOut[(ev.Entry - 1)] = Float(iEntryFadeOut);
+                }
+                case 1: {
+                    iPreActionWave[(ev.Entry - 1)] = stacked(iNewWave);
+                    iPreActionLoop[(ev.Entry - 1)] = ev.LoopFlag;
+                    iPreActionInterrupt[(ev.Entry - 1)] = ev.Interruptible;
+                    fPreActionFadeIn[(ev.Entry - 1)] = Float(iEntryFadeIn);
+                    fPreActionVolume[(ev.Entry - 1)] = Float(iEntryVolume);
+                    fPreActionFadeOut[(ev.Entry - 1)] = Float(iEntryFadeOut);
+                }
+                case 2: {
+                    iActionWave[(ev.Entry - 1)] = stacked(iNewWave);
+                    iActionLoop[(ev.Entry - 1)] = ev.LoopFlag;
+                    iActionInterrupt[(ev.Entry - 1)] = ev.Interruptible;
+                    fActionFadeIn[(ev.Entry - 1)] = Float(iEntryFadeIn);
+                    fActionVolume[(ev.Entry - 1)] = Float(iEntryVolume);
+                    fActionFadeOut[(ev.Entry - 1)] = Float(iEntryFadeOut);
+                }
+            }
+        }
+        MusicLeave: {
+        }
+        MusicStackSize: {
+            iAmbientCount = ev.Ambient;
+            iPreActionCount = ev.PreAction;
+            iActionCount = ev.Action;
+            if (eagerAnd(bEnabled, (bUseEntryInterrupt == 1))) {
+                RefreshMode();
+            } else {
+            }
+        }
+        HITMAN_DEAD: {
+            StopCurrent();
+            ResetPlayback();
+        }
+        dialog_playing: {
+            if (ev.Playing == 1) {
+                ChangeVolume(25.0, 0.1);
+            } else {
+                ChangeVolume(fVolume, 0.1);
+            }
+        }
+        SetMusicPreAction: {
+            ChangeMode(iPreActionMode);
+        }
+        SetMusicCustom: {
+            ChangeMode(iCustomMode);
+        }
+        UnknownEvent: {
+        }
+    }
+}

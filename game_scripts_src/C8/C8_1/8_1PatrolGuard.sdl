@@ -1,0 +1,136 @@
+InEvent GoToChurch {}
+
+Script _8_1PatrolGuard extends PatrolGuard
+{
+    NativeImport
+    {
+        int RelaxedPatrol = 0;
+        SceneRef rChurchWP1;
+        ConditionList_If WayPointsChurch;
+    }
+
+    int aWalk;
+    bool bChurch;
+
+    constructor()
+    {
+        aWalk = TrackLinkObj.getAnimHandle("Walk");
+        bChurch = 0;
+        switchDist (Engine.random())
+        {
+            upto 0.5: { EnableWhistling(); }
+            upto 1.0: { EnableHumming(); }
+        }
+        if (RelaxedPatrol == 1)
+            Actor.ReplaceMove("Walk", "Forward", aPatrolRelaxed);
+        SetStartState(Patrol);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        fXenophobia = 1.0;
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    // Retail slot 115 has a different frame in the parent. No adapter is emitted.
+    function int IsChurchSuspicious() rebinds IsSuspicious
+    {
+        return 1;
+    }
+
+    function OnEndStandDown()
+    {
+        iAlertMode = 0;
+        if (RelaxedPatrol == 1)
+            Actor.ReplaceMove("Walk", "Forward", aPatrolRelaxed);
+        WalkToRefLocationWait(rPatrolPoint);
+        FinishGoal();
+    }
+
+    function OnAttackTarget()
+    {
+        if (RelaxedPatrol == 1)
+            Actor.ReplaceMove("Walk", "Forward", aWalk);
+        bChurch = 1;
+    }
+
+    function OnPathRequest()
+    {
+        if (eagerAnd(bContinuePath && !iAlertMode, !bWaiting))
+        {
+            if (bChurch)
+            {
+                if (IsWaitPoint(rPatrolPoint))
+                    bWaitAtPoint = 1;
+                else
+                {
+                    rPatrolPoint = WayPointsChurch.GetSeqLocation(rPatrolPoint);
+                    RunToRefLocation(rPatrolPoint);
+                }
+            }
+            else
+            {
+                if (IsWaitPoint(rPatrolPoint))
+                    bWaitAtPoint = 1;
+                else
+                {
+                    rPatrolPoint = WayPoints.GetSeqLocation(rPatrolPoint);
+                    WalkToRefLocation(rPatrolPoint);
+                }
+            }
+        }
+    }
+
+    state RunToChurch()
+    {
+        RunToRefLocationWait(rChurchWP1);
+        SwitchState(Patrol);
+    }
+
+    state Patrol()
+    {
+        if (bChurch)
+            SwitchState(PatrolChurch);
+        else
+            SwitchState(PatrolGarden);
+    }
+
+    state PatrolGarden()
+    {
+        String sFailedPoint;
+        WalkToRefLocationWait(rPatrolPoint);
+        if (bWaitAtPoint)
+            SwitchAbsDerivedState(WaitAtPoint);
+        PlayAnim(aStandRelaxedMan);
+        if (IsPathError())
+            sFailedPoint = Scene.NameForObject(rPatrolPoint);
+        rPatrolPoint = WayPoints.GetSeqLocation(rPatrolPoint);
+    }
+
+    state PatrolChurch()
+    {
+        String sFailedPoint;
+        RunToRefLocationWait(rPatrolPoint);
+        if (bWaitAtPoint)
+            SwitchAbsDerivedState(WaitAtPoint);
+        PlayAnim(aStandTenseArmed);
+        if (IsPathError())
+            sFailedPoint = Scene.NameForObject(rPatrolPoint);
+        rPatrolPoint = WayPointsChurch.GetSeqLocation(rPatrolPoint);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        GoToChurch:
+        {
+            if (RelaxedPatrol == 1)
+                Actor.ReplaceMove("Walk", "Forward", aWalk);
+            RelaxedPatrol = 0;
+            bChurch = 1;
+            SwitchState(RunToChurch);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

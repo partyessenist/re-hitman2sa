@@ -1,0 +1,33 @@
+Script CastleNinja extends SimpleSniper
+{
+    constructor()
+    {
+        TrackLinkObj.SetVisLightMultiplier(25.0);
+        fWarningDelay = 2.0;
+        fSecondShotDelay = 0.0;
+        fReaimDelay = 0.125;
+        bNinja = 1;
+        EnableBreathing(1);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        return 0;
+    }
+
+    state ShootTarget()
+    {
+        float fBurstTime;
+
+        fAccumulatedAnger = 10.0;
+        TrackLinkObj.shootIntoGround(0);
+        if (Bool(TrackLinkObj.IsAimingAtTarget(rTarget)))
+        {
+            fBurstTime = 0.25 + Engine.random();
+            FireAutomatic(fBurstTime, rTarget);
+            SwitchAbsDerivedState(AimForTarget);
+        }
+        else
+            Sleep(0.1);
+    }
+}

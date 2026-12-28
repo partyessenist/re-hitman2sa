@@ -1,0 +1,80 @@
+InEvent suitcaseInSafe, openSafe;
+
+Script safe
+{
+    NativeImport
+    {
+        SceneRef rSafeCombination;
+        SceneRef rSafeDoor;
+        SceneRef rSuitCase;
+        SceneRef m_rHitman;
+        SoundRef rOpenSound;
+    }
+
+    Geom_If GeomObj;
+    Engine_If Engine;
+    Item_If Item;
+    Scene_If Scene;
+    GUI_if GUI;
+    Sound_If Sound;
+    SceneRef rSafe;
+    int bSuitcaseInSafe;
+
+    constructor()
+    {
+        bSuitcaseInSafe = 0;
+        rSafe = GeomObj.GetSceneRef();
+        SetStartState(idle);
+    }
+
+    function ActivateFrames(SceneRef rObject, int iStart, int iEnd)
+    {
+        GeomObj.SendCommand_i(rObject, "FrameStart", iStart);
+        GeomObj.SendCommand_i(rObject, "FrameEnd", iEnd);
+        GeomObj.SendCommand(rObject, "Activate");
+    }
+
+    function PlayOpenSound()
+    {
+        Sound.Play3DSound(rOpenSound, rSafe);
+    }
+
+    state idle()
+    {
+        Sleep(1000.0);
+    }
+
+    state openSafe()
+    {
+        SceneRef rOwner = Item.getOwner(rSafeCombination);
+        if (rOwner == m_rHitman)
+        {
+            PlayOpenSound();
+            if (bSuitcaseInSafe)
+            {
+                Scene.makeActive(rSuitCase);
+            }
+            GeomObj.SendCommand(rSafe, "ActionHide");
+            ActivateFrames(rSafeDoor, 192, 241);
+        }
+        else
+        {
+            GUI.DisplayInfo("C2-4/Info/NoCombination");
+        }
+        SwitchState(idle);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        suitcaseInSafe:
+        {
+            bSuitcaseInSafe = 1;
+        }
+
+        openSafe:
+        {
+            SwitchState(openSafe);
+        }
+        UnknownEvent: {}
+    }
+}

@@ -1,0 +1,68 @@
+Script NinjaWatchingTV extends NinjaGuard
+{
+    NativeImport
+    {
+        SceneRef rIgnoreBox;
+    }
+
+    int aSleeping;
+    int aBored;
+    int aImpatient;
+
+    constructor()
+    {
+        aSleeping = TrackLinkObj.getAnimHandle("Sit_On_Chair_Sleeping");
+        aBored = TrackLinkObj.getAnimHandle("UB_Sit_On_chair_Bored");
+        aImpatient = TrackLinkObj.getAnimHandle("UB_Sit_on_chair_Impatient");
+        Actor.shootIntoGround(0);
+        PopGoal();
+        SetStartState(WatchingTV);
+    }
+
+    state WatchingTV()
+    {
+        float fTVRoll;
+
+        Actor.shootIntoGround(0);
+        PlayAnim(aSleeping);
+        while (1)
+        {
+            fTVRoll = Engine.random();
+            switchDist (fTVRoll)
+            {
+                upto 0.5:
+                {
+                    Actor.PlayAnimLoop(aBored);
+                    fTVRoll = Engine.random() * 10.0;
+                    Sleep(fTVRoll);
+                }
+                upto 1.0:
+                {
+                    Actor.PlayAnimLoop(aImpatient);
+                    fTVRoll = Engine.random() * 10.0;
+                    Sleep(fTVRoll);
+                }
+            }
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            HM2_ProjectileHit:
+            {
+                NewTarget(iRefHitman);
+                SwitchState(AttackTarget);
+                ParentHandler(HANDLED);
+            }
+
+            Msg_Sound_FootStep: { ParentHandler(HANDLED); }
+            Msg_Sound_Shot: { ParentHandler(); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state GreetNinja()
+    {
+        PlayAnimWait(aScratchHead);
+        SwitchState(WatchingTV);
+    }
+}

@@ -1,0 +1,54 @@
+Script CultMemberDockGuard extends CultMemberPatrol
+{
+    int bCheckingNoise;
+
+    constructor()
+    {
+        bCheckingNoise = 0;
+        switchDist (Engine.random())
+        {
+            upto 0.4: { EnableWhistling(); }
+            upto 0.8: { EnableHumming(); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef iTarget)
+    {
+        switch (iGoal)
+        {
+            case 50: { SwitchState(TurnAroundNoise); }
+            default: { DispatchPatrolGoal(iGoal, iTarget); }
+        }
+    }
+
+    function WaitAtPatrolPoint()
+    {
+        PlayAnimLoop(aStandRelaxedMan);
+        Sleep(WaitTime);
+    }
+
+    state TurnAroundNoise()
+    {
+        bCheckingNoise = 1;
+        PlayAnimWait(aTurn180Slow);
+        PlayAnimWait(aGrumble);
+        PlayAnimWait(aScratchHead);
+        PlayAnimWait(aShrugShoulders);
+        PlayAnimWait(aTurn180Slow);
+        bCheckingNoise = 0;
+        FinishGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Msg_Sound_FootStep:
+        {
+            if (!bCheckingNoise)
+                PushGoalNow(200, 50, rNoTarget);
+            else
+                InheritedHandler();
+        }
+
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

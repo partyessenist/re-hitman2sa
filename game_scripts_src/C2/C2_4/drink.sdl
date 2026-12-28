@@ -1,0 +1,48 @@
+InEvent KGBPoisoned;
+
+Script drink
+{
+    NativeImport
+    {
+        SceneRef rKGBAgent;
+    }
+
+    Geom_If Geom;
+    Engine_If Engine;
+    float fPoisonedAt;
+
+    constructor()
+    {
+        SetStartState(idle);
+    }
+
+    state idle()
+    {
+        Sleep(1000.0);
+    }
+
+    state timePoisoning()
+    {
+        float fNow;
+        while (1)
+        {
+            Sleep(1.0);
+            fNow = Engine.getTime();
+            if (fNow - fPoisonedAt > 30.0)
+            {
+                Geom.sendScriptCommand(rKGBAgent, "DieByPoison");
+                SwitchState(idle);
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        KGBPoisoned:
+        {
+            fPoisonedAt = Engine.getTime();
+            SwitchState(timePoisoning);
+        }
+        UnknownEvent: {}
+    }
+}

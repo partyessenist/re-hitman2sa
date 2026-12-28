@@ -1,0 +1,683 @@
+InEvent spetsnazThreat {}
+InEvent openThesafe {}
+InEvent NowYouDie {}
+InEvent spetsnazShot {}
+InEvent WaitForHijackNextTime {}
+InEvent CheckOnTable {}
+InEvent HitmanStoleSuitcase {}
+InEvent MsgInsideEmbassy {}
+InEvent MsgOutsideEmbassy {}
+
+Script Ambassador extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef rLevelControl;
+        SceneRef rCheque;
+        SceneRef rChequePos;
+        SceneRef rSuitcase;
+        ConditionList_If safeLocations;
+        ConditionList_If safetriggers;
+        SceneRef rSpetsnaz;
+        ConditionList_If guestList;
+        ConditionList_If rantGuards;
+        SceneRef rCheckTable;
+        SceneRef rSafeCombination;
+    }
+
+    int aOpenSafe, aDeny, aListen, aScared, aPutRight;
+    int aDeny2, aDeny3, aDeny4, aLookUp;
+    SceneRef rDoor, rDial, rHandle, rCheck, rOpenPosition, rCasePosition, rHide;
+    SceneRef rStart, rTrigger;
+    int iSafeCount;
+    SceneRef rSafe;
+    int iSafeNumber;
+    float fNextVisit;
+    bool bVisit, bChequeReady;
+    StateRef stResume;
+    bool bMonitoring, bInside, bNoGuests, bUnlocking;
+    int iChoice;
+    SceneRef rActiveTrigger;
+    String sBase, sPath;
+    SceneRef rOwner;
+    int iGuests, iSelected;
+    SceneRef rGuest;
+    int iGuestIndex;
+    String sGuest;
+    SceneRef rNewOwner;
+    float fDialogTime, fDelay;
+
+    constructor()
+    {
+        aOpenSafe = TrackLinkObj.getAnimHandle("Open_Safe");
+        aDeny = TrackLinkObj.getAnimHandle("Deny_Access");
+        aListen = TrackLinkObj.getAnimHandle("UB_Listening02");
+        aScared = TrackLinkObj.getAnimHandle("Stand_Scared");
+        aPutRight = TrackLinkObj.getAnimHandle("UB_Put_Item_Right");
+        aDeny2 = TrackLinkObj.getAnimHandle("Deny_Access02");
+        aDeny3 = TrackLinkObj.getAnimHandle("Deny_Access03");
+        aDeny4 = TrackLinkObj.getAnimHandle("Deny_Access04");
+        aLookUp = TrackLinkObj.getAnimHandle("ub_lookUp");
+        bVisit = 1;
+        bChequeReady = 1;
+        stResume = StateRef(DoStuff);
+        bMonitoring = 0;
+        bInside = 0;
+        bNoGuests = 0;
+        bUnlocking = 0;
+        iSafeCount = safeLocations.getCount();
+        iChoice = Int((Engine.random() * Float(iSafeCount)));
+        rSafe = safeLocations.getRefNr(iChoice);
+        Geom.sendScriptCommand_i(rLevelControl, "safeNr", iChoice);
+        iSafeNumber = iChoice;
+        ResolveSafe(rSafe);
+        rTrigger = safetriggers.getRefNr(iChoice);
+        Scene.CopyObjectPosDir(rSuitcase, rCasePosition);
+        Scene.makeInactive(rSuitcase);
+        rStart = Actor.GetInitialRefPos();
+        fNextVisit = ((Engine.getTime() + (30.0 * Engine.random())) + 30.0);
+        rActiveTrigger = safetriggers.getRefNr(iSafeNumber);
+        Geom.sendScriptCommand(rActiveTrigger, "suitcaseInSafe");
+        fProximityAnnoyance = 0.0;
+    }
+
+    function ResolveSafe(SceneRef rGroup)
+    {
+        sBase = Scene.FullNameForObject(rGroup);
+        sPath = sBase # "\Pos_OpenSafe";
+        rOpenPosition = Scene.findGeom(sPath);
+        sPath = sBase # "\Check_Matpos";
+        rCheck = Scene.findGeom(sPath);
+        sPath = sBase # "\Safe_Body\Safe_Door_MatPos";
+        rDoor = Scene.findGeom(sPath);
+        sPath = sBase # "\Safe_Body\Safe_Door_MatPos\Dial_Matpos";
+        rDial = Scene.findGeom(sPath);
+        sPath = sBase # "\Safe_Body\Safe_Door_MatPos\Handle_Matpos";
+        rHandle = Scene.findGeom(sPath);
+        sPath = sBase # "\Safe_Body\SuitCase_pos";
+        rCasePosition = Scene.findGeom(sPath);
+        sPath = sBase # "\Hide_pos";
+        rHide = Scene.findGeom(sPath);
+    }
+
+    function PlayFrames(SceneRef rNode, int iStart, int iEnd)
+    {
+        Geom.SendCommand_i(rNode, "FrameStart", iStart);
+        Geom.SendCommand_i(rNode, "FrameEnd", iEnd);
+        Geom.SendCommand(rNode, "Activate");
+    }
+
+    function UnlockSafe()
+    {
+        PlayFrames(rDial, 0, 191);
+        PlayFrames(rHandle, 0, 191);
+        PlayAnimSegmentWait(aOpenSafe, 1, 0.0, 191.0, 1.0);
+    }
+
+    function OpenSafe()
+    {
+        Geom.SendCommand(rTrigger, "ActionHide");
+        if (bInside) {
+            Gui.displayInfo("C2-4/Info/AmbassadorOpenedSafe");
+        }
+        PlayFrames(rDoor, 192, 241);
+        PlayFrames(rDial, 192, 241);
+        PlayFrames(rHandle, 192, 241);
+        rOwner = Item.GetOwner(rSuitcase);
+        if (eagerAnd((rOwner != iRefHitman), (rOwner != rSpetsnaz))) {
+            Scene.makeActive(rSuitcase);
+        }
+        Geom.SendCommand_i(rSpetsnaz, "safeStatus", 1);
+        PlayAnimSegmentWait(aOpenSafe, 1, 192.0, 241.0, 1.0);
+    }
+
+    function PlaceCheque()
+    {
+        PlayFrames(rCheck, 242, 300);
+        PlayAnimSegmentWait(aOpenSafe, 1, 242.0, 300.0, 1.0);
+    }
+
+    function AssignCheque()
+    {
+        iGuests = guestList.getCount();
+        iSelected = Int((Engine.random() * Float(iGuests)));
+        rGuest = guestList.getRefNr(iSelected);
+        iGuestIndex = -1;
+        while (eagerAnd((iGuestIndex < iGuests), LevelControl.isDeadBody(rGuest))) {
+            iGuestIndex++;
+            rGuest = guestList.getRefNr(iGuestIndex);
+        }
+        if ((iGuestIndex >= iGuests)) {
+            bNoGuests = 1;
+        }
+        sGuest = Scene.NameForParentObject(rGuest);
+        sGuest = "giving check to " # sGuest;
+        TrackLinkObj.sendScriptCommand(rGuest, "ownsCheque");
+    }
+
+    function CloseSafe()
+    {
+        PlayFrames(rDoor, 301, 335);
+        PlayFrames(rDial, 301, 335);
+        PlayFrames(rHandle, 301, 335);
+        PlayAnimSegmentWait(aOpenSafe, 1, 301.0, 335.0, 1.0);
+        rNewOwner = Item.GetOwner(rSuitcase);
+        if (eagerAnd((rNewOwner != iRefHitman), (rNewOwner != rSpetsnaz))) {
+            Scene.makeInactive(rSuitcase);
+        }
+        Geom.SendCommand_i(rSpetsnaz, "safeStatus", 0);
+        Geom.SendCommand(rTrigger, "ActionShow");
+        AssignCheque();
+    }
+
+    function StoreCheque()
+    {
+        bUnlocking = 1;
+        UnlockSafe();
+        bUnlocking = 0;
+        OpenSafe();
+        PlaceCheque();
+        CloseSafe();
+    }
+
+    function OnDeathCleanup()
+    {
+        Dialog.RemoveText();
+    }
+
+    function WarnVisitor(String sText)
+    {
+        fDialogTime = Dialog.ShowText3D(sText, iRefThis, 100.0, 2.5);
+        WaitUntilTextHidden();
+        Dialog.RemoveText();
+    }
+
+    function IdleGesture()
+    {
+        fDelay = Engine.random();
+        switchDist (fDelay) {
+            upto 0.4: {
+                SmokeOnce();
+            }
+            upto 0.6: {
+                TrackLinkObj.PlayAnimLoop(aListening01);
+                fDelay = (Engine.random() * 10.0);
+                Sleep(fDelay);
+            }
+            upto 0.8: {
+                TrackLinkObj.PlayAnimLoop(aLookUp);
+                fDelay = (Engine.random() * 10.0);
+                Sleep(fDelay);
+            }
+            upto 1.0: {
+                TrackLinkObj.PlayAnimLoop(aListen);
+                fDelay = (Engine.random() * 10.0);
+                Sleep(fDelay);
+            }
+        }
+    }
+
+    function WaitScared()
+    {
+        PlayAnimWait(aScared);
+    }
+
+    function CollectCheque()
+    {
+        bChequeReady = 0;
+        Scene.hideObject(rCheque);
+        PlayAnim(aPutRight);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit == "EmbassySecurity_HMas") {
+            fRecognitionRadius = Float(iValue320);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        if (sSuit == "Waiter_HMas") {
+            fRecognitionRadius = Float(iValue320);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        if (sSuit == "Chef_HMas") {
+            fRecognitionRadius = Float(iValue600);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        if ((sSuit == "RegularMalePartydress_HMas" || sSuit == "DriverLimo_HMas")) {
+            fRecognitionRadius = Float(iValueMinus500);
+            fSuitFamiliarity = 0.0;
+            return 0;
+        }
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    state normal()
+    {
+        TrackLinkObj.sendScriptCommand_r(rSpetsnaz, "SafeOfficeMSG", rOpenPosition);
+        SwitchVarState(stResume);
+    }
+
+    state runToSafeLocation()
+    {
+        Bool bRunningToSafety;
+        Bool bAccepted;
+        Position tCurrent;
+        stResume = CurrentState();
+        if (bUnlocking) {
+            Geom.SendCommand(rDial, "ForceStopAnim");
+            Geom.SendCommand(rHandle, "ForceStopAnim");
+        }
+        bRunningToSafety = 1;
+        bAccepted = 0;
+        PlaySoundFromSet("*Scared*", 3);
+        PlayAnim(aPanic);
+        PlayAnimLoop(aLookAround);
+        RunToRefLocation(rHide);
+        Sleep(1.0);
+        while (bRunningToSafety) {
+            tCurrent = Geom.getPosition();
+            Sleep(0.5);
+            if ((iRefThreat == iRefHitman)) {
+                TrackLinkObj.BroadcastHelpRequest(tThreatPos.fX, tThreatPos.fY, tThreatPos.fZ, iHelpType, sThreatSuit, iRefThreat);
+            }
+            if (eagerOr(IsPathDone(), !(IsAwayFromPosition(tCurrent.fX, tCurrent.fY, tCurrent.fZ)))) {
+                bRunningToSafety = 0;
+            }
+        }
+        WaitForCondition(iPathResult);
+        while ((Geom.GetDistanceToObject(rHide) > 100.0)) {
+            RunToRefLocationWait(rHide);
+        }
+        TrackLinkObj.sendScriptCommand(rSpetsnaz, "AtSafe");
+        PlayAnim(aHideCrouch);
+        SwitchState(atSafe);
+
+        HandleEvent(InEvent ev)
+        {
+            HelpRequest:
+            {
+                ParentHandler(HANDLED);
+            }
+            HelpRequestAccepted:
+            {
+                StopPath();
+                bRunningToSafety = 0;
+                bAccepted = 1;
+            }
+            HM2_ProjectileHit:
+            {
+                if ((ev.Source == iRefHitman)) {
+                    RememberHitman();
+                    SafePoints.FreeSafePoint(iRefThis);
+                    SwitchState(PanicRunForHelp);
+                }
+                ParentHandler(HANDLED);
+            }
+            Msg_Sound_Shot: {}
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state DoStuff()
+    {
+        stResume = CurrentState();
+        if ((Geom.GetDistanceToObject(rStart) > 50.0)) {
+            WalkToRefLocationWait(rStart);
+        }
+        IdleGesture();
+        if (eagerAnd(eagerAnd((Engine.getTime() > fNextVisit), bVisit), eagerOr(bChequeReady, bNoGuests))) {
+            SwitchState(pickUpCheck);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            spetsnazThreat:
+            {
+                SwitchState(goToSafe);
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state pickUpCheck()
+    {
+        stResume = CurrentState();
+        WalkToRefLocationWait(rCheckTable);
+        CollectCheque();
+        TrackLinkObj.sendScriptCommand(rSpetsnaz, "AmbassadorNotInBallroom");
+        SwitchState(gotosafeNormal);
+    }
+
+    state gotosafeNormal()
+    {
+        String sSuit;
+        stResume = CurrentState();
+        WalkToRefLocationWait(rOpenPosition);
+        Scene.CopyObjectPosDir(iRefThis, rOpenPosition);
+        SwitchState(UnlockSafeNormal);
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                sSuit = LevelControl.getSuitName(ev.rObject);
+                if (((ev.rObject == iRefHitman) && Scene.getSceneBool("bHitmanInOffice"))) {
+                    SwitchState(tellHitmanToLeave);
+                    ParentHandler(HANDLED);
+                }
+                ParentHandler();
+            }
+            Thread_TurnAround: {}
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state UnlockSafeNormal()
+    {
+        String sSuit;
+        if (!(bMonitoring)) {
+            bMonitoring = 1;
+            Fork(monitorHitman);
+        }
+        while ((bHitmanVisible && !(Scene.getSceneBool("bHitmanInOffice")))) {
+            Sleep(1.0);
+        }
+        StoreCheque();
+        bMonitoring = 0;
+        WalkToRefLocationWait(rStart);
+        TrackLinkObj.sendScriptCommand(rSpetsnaz, "AmbassadorInBallroom");
+        fNextVisit = ((Engine.getTime() + (30.0 * Engine.random())) + 30.0);
+        SwitchState(DoStuff);
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                sSuit = LevelControl.getSuitName(ev.rObject);
+                if (((ev.rObject == iRefHitman) && Scene.getSceneBool("bHitmanInOffice"))) {
+                    SwitchState(tellHitmanToLeave);
+                    ParentHandler(HANDLED);
+                }
+                ParentHandler();
+            }
+            Thread_TurnAround: {}
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state monitorHitman()
+    {
+        SceneRef rRight;
+        SceneRef rLeft;
+        while (bMonitoring) {
+            if (eagerOr((m_iHitpoints < 0), (fUnconsciousTime != 0.0))) {
+                Terminate();
+            }
+            Sleep(0.5);
+            rRight = Item.GetRHandItem(iRefHitman);
+            rLeft = Item.GetLHandItem(iRefHitman);
+            if (eagerAnd(eagerOr((rRight == rSuitcase), (rLeft == rSuitcase)), bHitmanVisible)) {
+                TrackLinkObj.sendScriptCommand(iRefThis, "HitmanStoleSuitcase");
+                bMonitoring = 0;
+            }
+        }
+        Terminate();
+    }
+
+    state tellHitmanToLeave()
+    {
+        float fStep;
+        int bLeft;
+        if (bUnlocking) {
+            Geom.SendCommand(rDial, "ForceStopAnim");
+            Geom.SendCommand(rHandle, "ForceStopAnim");
+        }
+        TurnToObject(iRefHitman, 1);
+        fStep = 1.0;
+        WarnVisitor("/C2-4/Guards/Aggressive4");
+        while (((fStep < 5.0) && !(bLeft))) {
+            TurnToObject(iRefHitman, 1);
+            switchDist (fStep) {
+                upto 1.1: {
+                    PlayAnimWait(aDeny);
+                }
+                upto 2.1: {
+                    PlayAnimWait(aDeny2);
+                }
+                upto 3.1: {
+                    PlayAnimWait(aDeny3);
+                }
+                upto 4.1: {
+                    PlayAnimWait(aDeny4);
+                }
+            }
+            Sleep(Engine.random());
+            fStep = (fStep + 1.0);
+            bLeft = !(Scene.getSceneBool("bHitmanInOffice"));
+        }
+        if (bLeft) {
+            SwitchVarState(stResume);
+        } else {
+            SwitchState(tellGuardHitmanInOffice);
+        }
+    }
+
+    state tellGuardHitmanInOffice()
+    {
+        int iCount;
+        int iIndex;
+        SceneRef rGuard;
+        stResume = CurrentState();
+        tThreatPos = Scene.GetObjectPos(iRefHitman);
+        sThreatSuit = LevelControl.getSuitName(iRefHitman);
+        iHelpType = 0;
+        iRefThreat = iRefHitman;
+        iCount = rantGuards.getCount();
+        iIndex = 0;
+        while ((iIndex < iCount)) {
+            rGuard = rantGuards.getRefNr(iIndex);
+            Actor.setStopDistance(1.0);
+            RunToRefLocationWait(rGuard);
+            TrackLinkObj.BroadcastHelpRequest(tThreatPos.fX, tThreatPos.fY, tThreatPos.fZ, iHelpType, sThreatSuit, iRefThreat);
+            Sleep(1.0);
+            iIndex++;
+        }
+        WalkToRefLocation(rStart);
+        IdleGesture();
+        SwitchState(gotosafeNormal);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state goToSafe()
+    {
+        stResume = CurrentState();
+        TurnToObject(rSpetsnaz, 1);
+        PlayAnimWait(aLookAround);
+        TrackLinkObj.sendScriptCommand(rSpetsnaz, "AmbassadorMoving");
+        WalkToRefLocationWait(rOpenPosition);
+        TrackLinkObj.sendScriptCommand(rSpetsnaz, "AtSafe");
+        SwitchState(atSafe);
+
+        HandleEvent(InEvent ev)
+        {
+            HelpRequest: {}
+            HelpRequestAccepted: {}
+            Thread_TurnAround: {}
+            Thread_TooClose: {}
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state begDialog()
+    {
+        stResume = CurrentState();
+        switchDist ((Engine.random() * 5.0)) {
+            upto 1.0: {
+                Dialog.OneLiner("/C2-4/Ambassador/To_Spetznaz1", iRefThis, 100.0, 1.5);
+            }
+            upto 2.0: {
+                Dialog.OneLiner("/C2-4/Ambassador/To_Spetznaz2", iRefThis, 100.0, 1.5);
+            }
+            upto 3.0: {
+                SpeakLine("/C2-4/Ambassador/To_Spetznaz3", 100.0, 2.0);
+                Dialog.OneLiner("/C2-4/Ambassador/To_Spetznaz3", iRefThis, 100.0, 1.5);
+            }
+            upto 4.0: {
+                SpeakLine("/C2-4/Ambassador/To_Spetznaz4", 100.0, 2.0);
+                Dialog.OneLiner("/C2-4/Ambassador/To_Spetznaz4", iRefThis, 100.0, 1.5);
+            }
+            upto 5.0: {
+                SpeakLine("/C2-4/Ambassador/To_Spetznaz5", 100.0, 2.0);
+                Dialog.OneLiner("/C2-4/Ambassador/To_Spetznaz5", iRefThis, 100.0, 1.5);
+            }
+        }
+        Terminate();
+    }
+
+    state atSafe()
+    {
+        Bool bOpen;
+        stResume = CurrentState();
+        bOpen = 0;
+        while (!(bOpen)) {
+            WaitScared();
+        }
+        WalkToRefLocationWait(rOpenPosition);
+        UnlockSafe();
+        Fork(begDialog);
+        OpenSafe();
+        SwitchState(crouchPanic);
+
+        HandleEvent(InEvent ev)
+        {
+            openThesafe:
+            {
+                bOpen = 1;
+            }
+            HelpRequest: {}
+            HelpRequestAccepted: {}
+            Thread_TurnAround: {}
+            NowYouDie:
+            {
+                SwitchState(begForMercie);
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state crouchPanic()
+    {
+        stResume = CurrentState();
+        RunToRefLocationWait(rHide);
+        PlayAnimWait(aHideCrouch);
+        TrackLinkObj.sendScriptCommand(rSpetsnaz, "Safeopen");
+        while (1) {
+            switchDist (Engine.random()) {
+                upto 0.75: {
+                    PlayAnimWait(aPanic);
+                }
+                upto 1.0: {
+                    PlayAnimWait(aLookAround);
+                }
+            }
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            NowYouDie:
+            {
+                SwitchState(begForMercie);
+            }
+            HelpRequest: {}
+            HelpRequestAccepted: {}
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state begForMercie()
+    {
+        stResume = CurrentState();
+        Dialog.OneLiner("/C2-4/Ambassador/To_Spetznaz6", iRefThis, 100.0, 1.5);
+        Dialog.OneLiner("/C2-4/Ambassador/To_Spetznaz7", iRefThis, 100.0, 1.5);
+        TrackLinkObj.sendScriptCommand_r(rSpetsnaz, "ShootAmbassador", rOpenPosition);
+        while (1) {
+            PlayAnimWait(aPanic);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            spetsnazShot:
+            {
+                Gui.displayInfo("C2-4/Info/AmbassadorKilled");
+                ProcessDeath();
+                SwitchState(Dead);
+            }
+            HelpRequest: {}
+            HelpRequestAccepted: {}
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HitmanStoleSuitcase:
+        {
+            SwitchState(tellGuardHitmanInOffice);
+        }
+        WaitForHijackNextTime:
+        {
+            bVisit = 0;
+        }
+        CheckOnTable:
+        {
+            bChequeReady = 1;
+        }
+        MsgInsideEmbassy:
+        {
+            bInside = 1;
+        }
+        MsgOutsideEmbassy:
+        {
+            bInside = 0;
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

@@ -1,0 +1,162 @@
+InEvent alarm;
+InEvent alarmEnd;
+InEvent levelEnd;
+
+Script CharlieSidjan2 extends Being2
+{
+    NativeImport
+    {
+        SceneRef lvlControl;
+        SceneRef jacuzzi;
+        SceneRef sitPos;
+        SceneRef bodyGuard1;
+        SceneRef bodyGuard2;
+        SceneRef bodyGuard3;
+    }
+
+    int aTalk1, aTalk2, aTalk3, aTalk4;
+    int aHide, aHideLoop, aHideBreath, aJacuzzi;
+    bool bTalking;
+    float fStartTime, fGuardBreak, fDialogDuration;
+
+    constructor()
+    {
+        aTalk1 = TrackLinkObj.getAnimHandle("UB_Talking01");
+        aTalk2 = TrackLinkObj.getAnimHandle("UB_Talking02");
+        aTalk3 = TrackLinkObj.getAnimHandle("UB_Talking03");
+        aTalk4 = TrackLinkObj.getAnimHandle("UB_Talking04");
+        aHide = TrackLinkObj.getAnimHandle("Charlie_Hide");
+        aHideLoop = TrackLinkObj.getAnimHandle("Charlie_Hide_Loop");
+        aHideBreath = TrackLinkObj.getAnimHandle("Charlie_Hide_Breath");
+        aJacuzzi = TrackLinkObj.getAnimHandle("Charlie_In_Jacuzzi");
+        bTalking = 0;
+        fStartTime = Engine.getTime();
+        fGuardBreak = Engine.getTime() + 80.0;
+        Scene.copyObjectPosDir(iRefThis, sitPos);
+        SetStartState(bathing);
+        iDNACode = 0;
+        Link.SetFootWear("Barefoot");
+    }
+
+    function PlayDialog(String line, float delay)
+    {
+        fDialogDuration = Dialog.ShowText(line);
+        WaitUntilTextHidden();
+        Dialog.RemoveText();
+    }
+
+    function AttackLine()
+    {
+        SwitchDist(Engine.random() * 6.0)
+        {
+            Upto 1.0: { Dialog.OneLiner("/C4-3/Charly/Being_Attacked1", iRefThis, 100.0, 1.5); }
+            Upto 2.0: { Dialog.OneLiner("/C4-3/Charly/Being_Attacked2", iRefThis, 100.0, 1.5); }
+            Upto 3.0: { Dialog.OneLiner("/C4-3/Charly/Being_Attacked3", iRefThis, 100.0, 1.5); }
+            Upto 4.0: { Dialog.OneLiner("/C4-3/Charly/Being_Attacked4", iRefThis, 100.0, 1.5); }
+            Upto 5.0: { Dialog.OneLiner("/C4-3/Charly/Being_Attacked5", iRefThis, 100.0, 1.5); }
+            Upto 6.0: { Dialog.OneLiner("/C4-3/Charly/Being_Attacked6", iRefThis, 100.0, 1.5); }
+        }
+        SwitchState(hideInJacuzzi);
+    }
+
+    function JacuzziLine()
+    {
+        SwitchDist(Engine.random() * 5.0)
+        {
+            Upto 1.0: { Dialog.OneLiner("/C4-3/Charly/In_Jacuzzi1", iRefThis, 80.0, 1.0); }
+            Upto 2.0: { Dialog.OneLiner("/C4-3/Charly/In_Jacuzzi2", iRefThis, 80.0, 1.0); }
+            Upto 3.0: { Dialog.OneLiner("/C4-3/Charly/In_Jacuzzi3", iRefThis, 80.0, 1.0); }
+            Upto 4.0: { Dialog.OneLiner("/C4-3/Charly/In_Jacuzzi4", iRefThis, 80.0, 1.0); }
+            Upto 5.0: { Dialog.OneLiner("/C4-3/Charly/In_Jacuzzi5", iRefThis, 80.0, 1.0); }
+        }
+    }
+
+    function OnDeathCleanup()
+    {
+        TrackLinkObj.sendScriptCommand(lvlControl, "CharlieDead");
+        Dialog.RemoveText();
+    }
+
+    function TalkInJacuzzi(int repeats)
+    {
+        while (repeats)
+        {
+            SwitchDist(Engine.random())
+            {
+                Upto 0.25: { PlayAnim(aTalk1); }
+                Upto 0.5:  { PlayAnim(aTalk2); }
+                Upto 0.75: { PlayAnim(aTalk3); }
+                Upto 1.0:  { PlayAnim(aTalk4); }
+            }
+            repeats--;
+        }
+    }
+
+    state hideInJacuzzi()
+    {
+        TrackLinkObj.shootIntoGround(0);
+        PlayAnimWait(aHide);
+        while (1)
+        {
+            PlayAnimWait(aHideLoop);
+            PlayAnimWait(aHideLoop);
+            PlayAnimWait(aHideBreath);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_Shot: {}
+            Msg_Sound_Impact: {}
+            Msg_Sound_Pain: {}
+            Msg_Sound_SilentShot: {}
+            alarm: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state bathing()
+    {
+        TrackLinkObj.shootIntoGround(0);
+        Scene.copyObjectPosDir(iRefThis, sitPos);
+        PlayAnim(aJacuzzi);
+        if (bTalking)
+        {
+            TalkInJacuzzi(1);
+            JacuzziLine();
+        }
+        if (eagerAnd(!bTalking, Engine.getTime() - fStartTime > 50.0))
+            bTalking = 1;
+        Sleep(Engine.random() * 20.0);
+        if (Engine.getTime() > fGuardBreak)
+        {
+            TrackLinkObj.sendScriptCommand(bodyGuard1, "gotoToilet");
+            TrackLinkObj.sendScriptCommand(bodyGuard2, "gotoToilet");
+            TrackLinkObj.sendScriptCommand(bodyGuard3, "gotoToilet");
+            fGuardBreak = Engine.getTime() + 180.0;
+        }
+    }
+
+    state doNothing()
+    {
+        Sleep(10000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: {}
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        levelEnd: { SwitchState(doNothing); }
+        CutSequence_End: { SwitchState(bathing); }
+        ObjectVisible: { SwitchState(hideInJacuzzi); InheritedHandler(); }
+        Msg_Sound_Shot: { SwitchState(hideInJacuzzi); InheritedHandler(); }
+        Msg_Sound_Impact: { SwitchState(hideInJacuzzi); InheritedHandler(); }
+        Msg_Sound_Pain: { SwitchState(hideInJacuzzi); InheritedHandler(); }
+        Msg_Sound_SilentShot: { SwitchState(hideInJacuzzi); InheritedHandler(); }
+        alarm: { SwitchState(hideInJacuzzi); }
+        alarmEnd: { SwitchState(bathing); }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

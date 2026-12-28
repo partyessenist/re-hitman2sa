@@ -1,0 +1,171 @@
+Script DoctorAnaesthetics extends HospitalPersonelBase
+{
+    NativeImport
+    {
+        SceneRef rMedicine1;
+        SceneRef rMedicine2;
+    }
+
+    int aPutRight, aSmile, aGlanceUp, aGlanceDown;
+    int aSitLeft, aRiseRight, aLookWatch, aSeatSleep;
+    bool bSeated;
+    SceneRef rChair;
+    float fDoctorPause;
+
+    constructor()
+    {
+        aPutRight = TrackLinkObj.getAnimHandle("UB_Put_Item_Right");
+        aSmile = TrackLinkObj.getAnimHandle("UB_Smile");
+        aGlanceUp = TrackLinkObj.getAnimHandle("Ub_LookUp");
+        aGlanceDown = TrackLinkObj.getAnimHandle("Ub_LookDown");
+        aSitLeft = TrackLinkObj.getAnimHandle("Sit_On_Chair_Left");
+        aRiseRight = TrackLinkObj.getAnimHandle("Get_Up_Chair_Right");
+        aLookWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        aSeatSleep = TrackLinkObj.getAnimHandle("Sit_On_Chair_Sleeping");
+        bSeated = 0;
+        rChair = Actor.GetInitialRefPos();
+        PushGoal(399, 1, rNoTarget);
+        PushGoal(50, 3, rNoTarget);
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 1: { SwitchState(SitDownChair); }
+            case 2: { SwitchState(GetUpChair); }
+            case 3: { SwitchState(PaperWork); }
+            case 4: { SwitchState(GoCheckOnMedicine); }
+            case 5: { SwitchState(LookaroundSuspicious); }
+            default: { DispatchHospitalGoal(iGoal, rTarget); }
+        }
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit == "Patient_HMas")
+        {
+            fRecognitionRadius = Float(iValue250);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        else if (sSuit == "BodyguardIndia_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue250);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        else if (sSuit == "CultMemberMale_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue250);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        else if (sSuit == "Doctor_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue450);
+            fSuitFamiliarity = 1.0;
+            return 1;
+        }
+        fRecognitionRadius = Float(iValue600);
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function RandomPause()
+    {
+        fDoctorPause = Engine.random() * 10.0;
+        Sleep(fDoctorPause);
+    }
+
+    function InspectMedicine()
+    {
+        PlayAnimWait(aPutRight);
+        PlayAnimWait(aSmile);
+        PlayAnimWait(aYawn);
+        PlayAnimWait(aGlanceUp);
+        PlayAnimWait(aGlanceDown);
+        PlayAnimWait(aScratchNose);
+        PlayAnimWait(aCough);
+        PlayAnimWait(aLookAround);
+    }
+
+    state SitDownChair()
+    {
+        if (!bSeated)
+        {
+            Actor.shootIntoGround(0);
+            PlayAnimWait(aSitLeft);
+            bSeated = 1;
+        }
+        FinishGoal();
+    }
+
+    state GetUpChair()
+    {
+        if (bSeated)
+        {
+            PlayAnimWait(aRiseRight);
+            Actor.shootIntoGround(1);
+            bSeated = 0;
+        }
+        FinishGoal();
+    }
+
+    state GoCheckOnMedicine()
+    {
+        WalkToRefLocationWait(rMedicine1);
+        InspectMedicine();
+        WalkToRefLocationWait(rMedicine2);
+        InspectMedicine();
+        WalkToRefLocationWait(rChair);
+        PopGoal();
+        PushGoal(400, 1, rNoTarget);
+        ProcessGoal();
+    }
+
+    state PaperWork()
+    {
+        PlayAnimWait(aShrugShoulders);
+        PlayAnimWait(aTalking01);
+        PlayAnimWait(aTalking03);
+        PlayAnimWait(aTalking04);
+        PlayAnimWait(aGlanceDown);
+        PlayAnimWait(aScratchNose);
+        PlayAnimWait(aCough);
+        PlayAnimWait(aLookAround);
+        PlayAnimWait(aLookWatch);
+        PlayAnimWait(aSeatSleep);
+        PushGoal(199, 2, rNoTarget);
+        PushGoalNow(100, 4, rNoTarget);
+    }
+
+    state LookaroundSuspicious()
+    {
+        if (Engine.random() > 0.5)
+            PlayAnimWait(aTurn180QuickLeft);
+        else
+            PlayAnimWait(aTurn180QuickRight);
+        PlayAnimWait(aLookAround);
+        PlayAnimWait(aLookWatch);
+        PlayAnimWait(aYawn);
+        PlayAnimWait(aTurn180Slow);
+        PlayAnimWait(aLookAround);
+        LookAt(rNoTarget);
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep: { LookAt(ev.rSource); }
+            Msg_Sound_Door: { LookAt(ev.rSource); }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Msg_Sound_Door: { PushGoalNow(400, 5, rNoTarget); }
+        Msg_Sound_FootStep: { PushGoalNow(400, 5, rNoTarget); }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

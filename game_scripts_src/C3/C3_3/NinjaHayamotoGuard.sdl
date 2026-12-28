@@ -1,0 +1,276 @@
+InEvent AmbushHitman;
+InEvent GuardWaypoint
+{
+    SceneRef rLocation;
+}
+InEvent EscortHayamoto;
+InEvent EscortHayamotoHeli;
+InEvent msg_escortlocation
+{
+    SceneRef rLocation;
+}
+InEvent msg_escortlocationheli
+{
+    SceneRef rLocation;
+}
+InEvent HayamotoKilled;
+
+Script NinjaHyamotoGuard extends NinjaGuardCloseCombat
+{
+    NativeImport
+    {
+        SceneRef rAmbushPos;
+        int iAnimationType;
+    }
+
+    int aSitBored, aJumpDown, aRollDown;
+    bool bReserved;
+
+    constructor()
+    {
+        aSitBored = TrackLinkObj.getAnimHandle("UB_Sit_On_chair_Bored");
+        aJumpDown = TrackLinkObj.getAnimHandle("Ninja_Jumpdown");
+        aRollDown = TrackLinkObj.getAnimHandle("ninja_rolldown");
+        bReserved = 0;
+        Actor.shootIntoGround(0);
+        Scene.CopyObjectPosDir(iRefThis, rAmbushPos);
+        SetStartState(StartupHayamotoGuard);
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 10:
+            {
+                SwitchState(Jumpdown);
+            }
+            case 11:
+            {
+                SwitchState(GuardingHayamoto);
+            }
+            case 12:
+            {
+                PlayAnimLoop(aStandAlert);
+                SwitchState(EscortHayamotoMuseum);
+            }
+            case 13:
+            {
+                PlayAnimLoop(aStandAlert);
+                SwitchState(EscortHayamotoHelicopter);
+            }
+            default:
+            {
+                StartNinjaGoal(goal, target);
+            }
+        }
+    }
+
+    function ChooseSeatedAnim()
+    {
+        SwitchDist(Engine.random())
+        {
+            Upto 0.1:
+            {
+                PlayAnimLoop(aSitBored);
+            }
+            Upto 0.3:
+            {
+                PlayAnimWait(aLookAround);
+                PlayAnimLoop(aSitBored);
+            }
+            Upto 1.0:
+            {
+                PlayAnimWait(aLookAround);
+                PlayAnimLoop(aSitBored);
+            }
+        }
+    }
+
+    function StartAmbush()
+    {
+        FinishGoal();
+        NewTarget(iRefHitman);
+    }
+
+    function StartMuseumEscort()
+    {
+        PushGoal(500, 12, rNoTarget);
+        PopGoal();
+        ProcessGoal();
+    }
+
+    function StartHelicopterEscort()
+    {
+        PushGoal(500, 13, rNoTarget);
+        PopGoal();
+        ProcessGoal();
+    }
+
+    state StartupHayamotoGuard()
+    {
+        PushGoal(2002, 3, rNoTarget);
+        PushGoal(2001, 11, rNoTarget);
+        PushGoal(2000, 10, rNoTarget);
+        ProcessGoal();
+    }
+
+    state GuardingHayamoto()
+    {
+        ChooseSeatedAnim();
+        Sleep(1.0);
+        ProcessGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep:
+            {
+            }
+
+            AmbushHitman:
+            {
+                StartAmbush();
+            }
+
+            HayamotoKilled:
+            {
+                StartAmbush();
+            }
+
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state Jumpdown()
+    {
+        Actor.shootIntoGround(0);
+        iAlertMode = 1;
+        if (iAnimationType == 0)
+        {
+            PlayAnimWait(aJumpDown);
+        }
+        else
+        {
+            PlayAnimWait(aRollDown);
+        }
+        Actor.shootIntoGround(1);
+        iAlertMode = 0;
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep: {}
+            Msg_Sound_Impact: {}
+            Msg_Sound_Pain: {}
+            Msg_Sound_Shot: {}
+            Msg_Sound_Die: {}
+            Msg_Sound_Empty: {}
+            Msg_Sound_SilentShot: {}
+            Msg_Sound_Strangulated: {}
+            ReportNewTarget: {}
+
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state EscortHayamotoMuseum()
+    {
+        if (bHitmanVisible)
+        {
+            NewTarget(iRefHitman);
+            SwitchState(NinjaGuardCloseCombat.AttackTarget);
+        }
+        Sleep(1.0);
+
+        HandleEvent(InEvent ev)
+        {
+            msg_escortlocation:
+            {
+                RunToRefLocation(ev.rLocation);
+            }
+
+            PATHFINISHED:
+            {
+                PlayAnimLoop(aStandAlert);
+                ParentHandler();
+            }
+
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state EscortHayamotoHelicopter()
+    {
+        Sleep(1.0);
+
+        HandleEvent(InEvent ev)
+        {
+            msg_escortlocationheli:
+            {
+                RunToRefLocation(ev.rLocation);
+            }
+
+            PATHFINISHED:
+            {
+                PlayAnimLoop(aStandAlert);
+                ParentHandler();
+            }
+
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        EnterAlarmState:
+        {
+        }
+
+        EscortHayamoto:
+        {
+            StartMuseumEscort();
+        }
+
+        EscortHayamotoHeli:
+        {
+            if (iAlertMode != 1)
+            {
+                StartHelicopterEscort();
+            }
+        }
+
+        GuardWaypoint:
+        {
+            if (iAlertMode != 1)
+            {
+                PopGoal();
+                PushGoal(300, 403, ev.rLocation);
+                PushGoal(299, 1, rNoTarget);
+                ProcessGoal();
+            }
+        }
+
+        HayamotoKilled:
+        {
+            NewTarget(iRefHitman);
+            SwitchState(Guard2.Alert.HuntTarget);
+        }
+
+        UnknownEvent:
+        {
+            ParentHandler();
+        }
+    }
+}

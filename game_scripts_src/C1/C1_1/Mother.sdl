@@ -1,0 +1,152 @@
+InEvent Greetings {}
+
+Script Mother extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef Knife;
+        SceneRef Spoon;
+        SceneRef StartPos;
+    }
+
+    int aAlarm, aCook;
+    bool bAlarmed;
+    int iSound;
+    Position start;
+
+    constructor()
+    {
+        aAlarm = TrackLinkObj.getAnimHandle("UB_Alarm");
+        aCook = TrackLinkObj.getAnimHandle("C1-1_TheCookingMama");
+        bAlarmed = 0;
+        iSound = 0;
+        start = Scene.GetObjectPos(StartPos);
+        Item.SetOwner(iRefThis, Knife);
+        Item.AttachLHand(iRefThis, Knife);
+        Item.SetOwner(iRefThis, Spoon);
+        Item.AttachRHand(iRefThis, Spoon);
+        PushGoal(1, 1, rNoTarget);
+        TrackLinkObj.SetFuzzyMode(2);
+        TrackLinkObj.SetPosition(start.fx, start.fy, start.fz);
+        fRunAnnoyance = 1.0;
+        fSneakAnnoyance = 1.0;
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 1:
+            {
+                SwitchState(CookAndRant);
+            }
+        }
+    }
+
+    function LeaveGoal(int goal)
+    {
+        if (goal == 1)
+        {
+            TrackLinkObj.shootIntoGround(1);
+        }
+    }
+
+    function int AcceptSuit(String suit)
+    {
+        if (suit == "BodyguardMafia_01_HMas")
+        {
+            fTrespassAnnoyance = 0.0;
+            return 1;
+        }
+        if (suit == "DeliveryBoy_01_HMas")
+        {
+            fTrespassAnnoyance = 0.0;
+            return 0;
+        }
+        fTrespassAnnoyance = 1.0;
+        return 0;
+    }
+
+    function OnAngry()
+    {
+        SwitchAbsDerivedState(Protective);
+    }
+
+    function OnRunToSafeLocation()
+    {
+        bAlarmed = 1;
+    }
+
+    function OnRunToHelpLocation()
+    {
+        bAlarmed = 1;
+    }
+
+    state Protective()
+    {
+        int iLine;
+        PopGoal();
+        if (!bAlarmed)
+        {
+            bAlarmed = 1;
+            TrackLinkObj.SlipLeftHandItem();
+            TrackLinkObj.SlipRightHandItem();
+            TurnToObject(iRefHitman, 0);
+            LookAt(iRefHitman);
+            PlayAnimLoop(aAlarm);
+            iLine = Dialog.OneLiner("C1-1/Mamakitchentalk/ToHitman", iRefThis, 100.0, 3.5);
+            WaitForSound(iLine);
+        }
+        RememberHitman();
+        ActivateRunToHelpLocation();
+    }
+
+    state CookAndRant()
+    {
+        int iCount;
+        String sSuit;
+        WalkToRefLocationWait(StartPos);
+        iCount = 0;
+        while (1)
+        {
+            iCount++;
+            if (iCount > 6)
+            {
+                iSound = Dialog.OneLiner("C1-1/Mamakitchentalk/Mamachitchat", iRefThis, 100.0, 1.0);
+                WaitForSound(iSound);
+                iSound = 0;
+                iCount = 0;
+            }
+            Scene.CopyObjectPosDir(iRefThis, StartPos);
+            TrackLinkObj.shootIntoGround(0);
+            PlayAnimWait(aCook);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            Msg_Sound_FootStep:
+            {
+                sSuit = LevelControl.getSuitName(iRefHitman);
+                if (eagerAnd((ev.rSource == iRefHitman), (ev.fDistance < 15.0)))
+                {
+                    if ((sSuit != "Postman_HMas" && sSuit != "Postman_HMas"))
+                    {
+                        OnTurnAround();
+                    }
+                }
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

@@ -1,0 +1,190 @@
+InEvent DoorProtectOpen {}
+InEvent LimosStarted {}
+
+Script PatrolGuard22 extends Guard22
+{
+    NativeImport
+    {
+        float fPerimeterCheckInterval = 0;
+        float fMinPerimeterPosStandTime = 0;
+        float fMaxPerimeterPosStandTime = 0;
+        SceneRef rPosPerimeter1;
+        SceneRef rPosPerimeter2;
+        SceneRef rPosPerimeter3;
+        SceneRef rDoor;
+        int bWaitForLimos = 0;
+        int bAlwaysWhistle = 0;
+    }
+
+    int iPerimeterPriority;
+    float fLastPerimeterCheck;
+    bool bPerimeterEnabled;
+    int iPerimeterIndex;
+    int rLoop, iStreams, iSoundIndex;
+    float fGuardDistance, fDuration, fWaitUntil;
+    int iAlertTicks, iRelaxedTicks;
+    String sVisitorSuit;
+
+    constructor()
+    {
+        iPerimeterPriority = 50;
+        if ((rDoor != rNoTarget)) {
+            ProtectDoor(rDoor);
+        }
+        fLastPerimeterCheck = ((Engine.getTime() + 3.0) - fPerimeterCheckInterval);
+        bPerimeterEnabled = !(bWaitForLimos);
+        iPerimeterIndex = 0;
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTargetRef)
+    {
+        switch (iGoal) {
+            case 100: {
+                SwitchState(CheckPerimeter);
+            }
+        }
+    }
+
+    function int PlayLoop(String sName, bool bLoop, int iVolume, float fMinDistance)
+    {
+        rLoop = Sound.CastToRef2(0);
+        if (Bool(!(Mute))) {
+            iStreams = Scene.GetSceneInt("SoundStreamsRunning");
+            rLoop = PlaySoundFromSet(sName, 0);
+            if (rLoop) {
+                if (bLoop) {
+                    Sound.SetLoop(rLoop, bLoop);
+                } else {
+                    Sound.SetNotifyTarget(rLoop, iRefThis);
+                }
+                Sound.SetVolume(rLoop, iVolume);
+                Sound.SetMinDist(rLoop, fMinDistance);
+                iStreams = (iStreams + 1);
+                Scene.SetSceneInt("SoundStreamsRunning", iStreams);
+                iSoundIndex = Sound.CastToIdx2(rLoop);
+            }
+        }
+        rLastSound = rLoop;
+        return rLoop;
+    }
+
+    function WhistleOrHum()
+    {
+        if (bAlwaysWhistle) {
+            StopWhistling();
+            StopHumming();
+            if ((Engine.random() < 0.5)) {
+                rWhistle = PlayLoop("*Whistle*", 1, 50, 0.75);
+            } else {
+                rHumming = PlayLoop("*Humming*", 1, 40, 0.75);
+            }
+        }
+    }
+
+    function OnDeathExtra()
+    {
+        bAlwaysWhistle = 0;
+        StopWhistling();
+        StopHumming();
+    }
+
+    function int TimeForPatrol()
+    {
+        return eagerAnd(eagerAnd(bPerimeterEnabled, ((Engine.getTime() - fLastPerimeterCheck) > fPerimeterCheckInterval)), !(bHitmanVisible));
+    }
+
+    function ReturnToGuardPoint()
+    {
+        WhistleOrHum();
+        if (TimeForPatrol()) {
+            PushGoalNow(iPerimeterPriority, 100, rNoTarget);
+        } else {
+            fGuardDistance = Geom.GetDistanceToObject(GuardPoint);
+            if ((Geom.GetDistanceToObject(GuardPoint) > 60.0)) {
+                GoToGuardPoint();
+            }
+        }
+    }
+
+    function AdvancePatrol()
+    {
+        iPerimeterIndex++;
+        if ((iPerimeterIndex > 2)) {
+            iPerimeterIndex = 0;
+        }
+    }
+
+    function VisitPoint(SceneRef rPoint)
+    {
+        if ((rPoint != rNoTarget)) {
+            WalkToRefLocationWait(rPoint);
+            AdvancePatrol();
+            fDuration = (fMinPerimeterPosStandTime + (Engine.random() * (fMaxPerimeterPosStandTime - fMinPerimeterPosStandTime)));
+            fWaitUntil = (Engine.getTime() + fDuration);
+            WhistleOrHum();
+            while ((Engine.getTime() < fWaitUntil)) {
+                IdleStanding();
+            }
+        } else {
+            AdvancePatrol();
+        }
+    }
+
+    function AlertLookout()
+    {
+        PlayAnimWait(aDefaultTense);
+        iAlertTicks = 5;
+        while (eagerAnd((iAlertTicks && (tFuzzyOut.fAlert > 0.2)), !(TimeForPatrol()))) {
+            AlertLookout_Var();
+            iAlertTicks--;
+        }
+    }
+
+    function RelaxedLookout()
+    {
+        PlayAnimLoop(aDefaultRelaxed);
+        iRelaxedTicks = 5;
+        while (eagerAnd((iRelaxedTicks && !(TestProbability(tFuzzyOut.fAlert))), !(TimeForPatrol()))) {
+            RelaxedLookout_Var();
+            iRelaxedTicks--;
+        }
+    }
+
+    state CheckPerimeter()
+    {
+        if ((iPerimeterIndex == 0)) {
+            VisitPoint(rPosPerimeter1);
+        }
+        if ((iPerimeterIndex == 1)) {
+            VisitPoint(rPosPerimeter2);
+        }
+        if ((iPerimeterIndex == 2)) {
+            VisitPoint(rPosPerimeter3);
+        }
+        fLastPerimeterCheck = Engine.getTime();
+        FinishGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        DoorProtectOpen:
+        {
+            if (bHitmanVisible) {
+                sVisitorSuit = LevelControl.getSuitName(iRefHitman);
+                if (!(AcceptRadioSuit(sVisitorSuit))) {
+                    NewTarget(iRefHitman);
+                    ProcessGoal();
+                }
+            }
+        }
+        LimosStarted:
+        {
+            if (!bPerimeterEnabled) {}
+            bPerimeterEnabled = 1;
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

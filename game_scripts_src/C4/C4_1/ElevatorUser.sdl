@@ -1,0 +1,355 @@
+InEvent fireAlarmOn { SceneRef ExitPoint; }
+InEvent fireAlarmOff;
+
+Script ElevatorUser extends Neutral2
+{
+    NativeImport
+    {
+        ConditionList_If startPointList;
+        ConditionList_If elevatorList;
+        ConditionList_If insideElevatorList;
+    }
+
+    int iElevators, iStartPoints;
+    SceneRef rElevator, rInside;
+    int iElevator;
+    SceneRef rStart;
+    int iStart;
+    bool bFireAlarm;
+    SceneRef rExitPoint;
+    int iOpenState, iClosedState;
+    SceneRef rItem;
+    String sItem, sObject;
+    Vector tPosition;
+
+    constructor()
+    {
+        bFireAlarm = 0;
+        iElevators = elevatorList.getCount();
+        iStartPoints = startPointList.getCount();
+        SetStartState(StartUp);
+    }
+
+    function int AcceptSuit(String suit)
+    {
+        if (Bool(suit.contains("firemen")))
+        {
+            fRecognitionRadius = Float(iValueMinus500);
+            fRunAnnoyance = 0.2;
+            fXenophobia = 0.0;
+            fTrespassAnnoyance = 0.0;
+            fSuitFamiliarity = 0.0;
+            fProximityAnnoyance = 0.0;
+            return 1;
+        }
+        else if (suit.contains("Guard") || suit.contains("Staff") || suit.contains("pizza"))
+        {
+            fRecognitionRadius = Float(iValue250);
+            fRunAnnoyance = 0.5;
+            fXenophobia = 0.0;
+            fTrespassAnnoyance = 0.0;
+            fSuitFamiliarity = 1.0;
+            fProximityAnnoyance = 0.0;
+            return 1;
+        }
+        else
+        {
+            fTrespassAnnoyance = 1.0;
+            fSuitFamiliarity = 0.0;
+            fProximityAnnoyance = 0.2;
+            return 0;
+        }
+    }
+
+    function HandleElevatorGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 1: { SwitchAbsDerivedState(GoToElevatorSeq); }
+            case 2: { SwitchAbsDerivedState(InitGoToElevator); }
+            case 3: { SwitchAbsDerivedState(GoToElevator); }
+            case 4: { SwitchAbsDerivedState(WaitForElevator); }
+            case 5: { SwitchAbsDerivedState(EnterElevator); }
+            case 6: { SwitchAbsDerivedState(WaitElevatorDoor); }
+            case 7: { SwitchAbsDerivedState(Idle); }
+            case 8: { SwitchAbsDerivedState(LeaveElevator); }
+            case 9: { SwitchAbsDerivedState(GoToStartPoint); }
+            case 10: { SwitchAbsDerivedState(FireAlarm); }
+            default: { HandleNeutralGoal(goal, target); }
+        }
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        HandleElevatorGoal(goal, target);
+    }
+
+    function ChooseElevator()
+    {
+        iElevator = Int(Engine.random() * Float(iElevators));
+        rElevator = elevatorList.getRefNr(iElevator);
+    }
+
+    function ChooseStartPoint()
+    {
+        iStart = Int(Engine.random() * Float(iStartPoints));
+        rStart = startPointList.getRefNr(iStart);
+    }
+
+    function OnReachElevator() {}
+    function BeforeEntering() {}
+    function OnDoorClosed() {}
+    function InsideElevator() {}
+    function BeforeLeaving() {}
+    function OnReachStartPoint() {}
+
+    function int IsDoorOpen(SceneRef door)
+    {
+        iOpenState = LevelControl.GetDoorState(door);
+        if (eagerOr(eagerOr(iOpenState == 0, iOpenState == 4), iOpenState == 2))
+        {
+            return 1;
+        }
+        return 0;
+    }
+
+    function int IsDoorClosed(SceneRef door)
+    {
+        iClosedState = LevelControl.GetDoorState(door);
+        if (iClosedState == 1)
+        {
+            return 1;
+        }
+        return 0;
+    }
+
+    function int HasSmoke()
+    {
+        rItem = Item.GetRHandItem(iRefHitman);
+        if (rItem)
+        {
+            sItem = Item.GetName(rItem);
+            if (Bool(sItem.contains("smoke")))
+            {
+                return 1;
+            }
+        }
+        rItem = Item.GetLHandItem(iRefHitman);
+        if (rItem)
+        {
+            sItem = Item.GetName(rItem);
+            if (Bool(sItem.contains("smoke")))
+            {
+                return 1;
+            }
+        }
+        return 0;
+    }
+
+    state StartUp()
+    {
+        PushGoalNow(120, 1, rNoTarget);
+    }
+
+    state Normal()
+    {
+        PushGoalNow(120, 1, rNoTarget);
+        ProcessGoal();
+    }
+
+    state GoToElevatorSeq()
+    {
+        PushGoal(110, 2, rNoTarget);
+        PushGoal(109, 3, rNoTarget);
+        FinishGoal();
+    }
+
+    state InitGoToElevator()
+    {
+        ChooseElevator();
+        TrackLinkObj.setStopDistance(2.5);
+        FinishGoal();
+    }
+
+    state GoToElevator()
+    {
+        WalkToRefLocationWait(rElevator);
+        OnReachElevator();
+        PopGoal();
+        TrackLinkObj.SendCommand_r(rElevator, "DoorOpen", iRefThis);
+        PushGoalNow(110, 4, rNoTarget);
+    }
+
+    state WaitForElevator()
+    {
+        int open;
+        open = IsDoorOpen(rElevator);
+        while (open == 0)
+        {
+            sleep(0.5);
+            open = IsDoorOpen(rElevator);
+        }
+        BeforeEntering();
+        PopGoal();
+        PushGoalNow(110, 5, rNoTarget);
+    }
+
+    state EnterElevator()
+    {
+        rInside = insideElevatorList.getRefNr(iElevator);
+        WalkToRefLocationWait(rInside);
+        PopGoal();
+        PushGoalNow(110, 6, rNoTarget);
+    }
+
+    state WaitElevatorDoor()
+    {
+        int closed;
+        sleep(2.0);
+        TrackLinkObj.SendCommand_r(rElevator, "DoorForceClose", iRefThis);
+        closed = IsDoorClosed(rElevator);
+        while (closed != 1)
+        {
+            sleep(0.5);
+            closed = IsDoorClosed(rElevator);
+        }
+        OnDoorClosed();
+        PopGoal();
+        PushGoalNow(110, 7, rNoTarget);
+    }
+
+    state Idle()
+    {
+        InsideElevator();
+        TrackLinkObj.SendCommand_r(rElevator, "DoorOpen", iRefThis);
+        PopGoal();
+        PushGoalNow(110, 8, rNoTarget);
+    }
+
+    state LeaveElevator()
+    {
+        int open;
+        open = IsDoorOpen(rElevator);
+        while (open != 1)
+        {
+            sleep(0.5);
+            open = IsDoorOpen(rElevator);
+        }
+        BeforeLeaving();
+        PopGoal();
+        PushGoalNow(110, 9, rNoTarget);
+    }
+
+    state GoToStartPoint()
+    {
+        ChooseStartPoint();
+        WalkToRefLocationWait(rStart);
+        OnReachStartPoint();
+        PopGoal();
+        PushGoalNow(120, 1, rNoTarget);
+    }
+
+    state FireAlarm()
+    {
+        RunToRefLocationWait(rExitPoint);
+        while (bFireAlarm)
+        {
+            sleep(10.0);
+        }
+        ClearGoals();
+        SwitchAbsDerivedState(StartUp);
+
+        HandleEvent(InEvent ev)
+        {
+            fireAlarmOff: { bFireAlarm = 0; }
+            LNKANIMEND: { ParentHandler(); }
+            PATHERROR: { ParentHandler(); }
+            PATHFINISHED: { ParentHandler(); }
+            PATHCANCELED: { ParentHandler(); }
+            PATHREQUEST: { ParentHandler(); }
+            UnknownEvent: {}
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        fireAlarmOn:
+        {
+            TrackLinkObj.AllowDisable(0);
+            bFireAlarm = 1;
+            rExitPoint = ev.ExitPoint;
+            PushGoalNow(1000, 10, rNoTarget);
+        }
+        ObjectVisible:
+        {
+            sObject = Scene.NameForObject(ev.rObject);
+            if (Bool(sObject.contains("smoke"))) {}
+            if (eagerAnd(eagerAnd(ev.rObject == iRefHitman, HasSmoke()), TrackLinkObj.GetDistanceToObject(iRefHitman) < fCheckHitmanRange))
+            {
+                RememberHitman();
+                TrackLinkObj.EraseGoal(1);
+                TrackLinkObj.EraseGoal(2);
+                TrackLinkObj.EraseGoal(3);
+                TrackLinkObj.EraseGoal(4);
+                TrackLinkObj.EraseGoal(5);
+                TrackLinkObj.EraseGoal(6);
+                TrackLinkObj.EraseGoal(7);
+                TrackLinkObj.EraseGoal(8);
+                TrackLinkObj.EraseGoal(9);
+                TrackLinkObj.EraseGoal(10);
+                PushGoal(120, 1, rNoTarget);
+                PushGoalNow(1000, 503, rNoTarget);
+            }
+            InheritedHandler();
+        }
+        Msg_Sound_Shot:
+        {
+            tPosition = Scene.GetObjectPos(iRefThis);
+            if (ev.PosY + 150.0 >= tPosition.fY)
+            {
+                InheritedHandler();
+            }
+        }
+        Msg_Sound_SilentShot:
+        {
+            tPosition = Scene.GetObjectPos(iRefThis);
+            if (ev.PosY + 150.0 >= tPosition.fY)
+            {
+                InheritedHandler();
+            }
+        }
+        Msg_Sound_Empty:
+        {
+            tPosition = Scene.GetObjectPos(iRefThis);
+            if (ev.PosY + 150.0 >= tPosition.fY)
+            {
+                InheritedHandler();
+            }
+        }
+        Msg_Sound_Pain:
+        {
+            tPosition = Scene.GetObjectPos(iRefThis);
+            if (ev.PosY + 150.0 >= tPosition.fY)
+            {
+                InheritedHandler();
+            }
+        }
+        Msg_Sound_Impact:
+        {
+            tPosition = Scene.GetObjectPos(iRefThis);
+            if (ev.PosY + 150.0 >= tPosition.fY)
+            {
+                InheritedHandler();
+            }
+        }
+        Msg_Sound_Die:
+        {
+            tPosition = Scene.GetObjectPos(iRefThis);
+            if (ev.PosY + 150.0 >= tPosition.fY)
+            {
+                InheritedHandler();
+            }
+        }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

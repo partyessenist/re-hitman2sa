@@ -1,0 +1,56 @@
+InEvent Activate;
+
+Script loverator
+{
+    NativeImport
+    {
+        SoundSetRef m_SoundSet;
+        SceneRef bed, pillow;
+        float runtime;
+    }
+
+    Geom_If GeomObj;
+    Sound_If Sound;
+    SceneRef rThis;
+    int iPlaying, iWave, iSound;
+
+    constructor()
+    {
+        rThis = GeomObj.getSceneRef();
+        SetStartState(idle);
+    }
+
+    function int PlaySound(String pattern)
+    {
+        iWave = Sound.FindInSoundSet(m_SoundSet, pattern);
+        iSound = Sound.CastToIdx(iWave);
+        iPlaying = Sound.Play3DSound2(iSound, rThis, 0, 0.0);
+        return iPlaying;
+    }
+
+    state idle()
+    {
+        Sleep(1410065400.0);
+    }
+
+    state loverating()
+    {
+        PlaySound(String());
+        GeomObj.sendCommand(bed, "Activate");
+        GeomObj.sendCommand(pillow, "Activate");
+        Sleep(runtime);
+        GeomObj.sendCommand(rThis, "ActionShow");
+        GeomObj.sendCommand(bed, "StopAnim");
+        GeomObj.sendCommand(pillow, "StopAnim");
+        SwitchState(idle);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Activate:
+        {
+            GeomObj.sendCommand(rThis, "ActionHide");
+            SwitchState(loverating);
+        }
+    }
+}

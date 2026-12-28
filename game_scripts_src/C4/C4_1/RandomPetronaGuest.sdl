@@ -1,0 +1,280 @@
+InEvent talk { int Action; }
+
+Script RandomPetronaGuest extends ElevatorUser
+{
+    NativeImport
+    {
+        SceneRef rIntermediatePoint;
+        ConditionList_If DeskPositions;
+        ConditionList_If DeskClerks;
+    }
+
+    int aTense, aLook, aPose;
+    int iDesks, iDesk;
+    SceneRef rDesk, rClerk;
+    float fSent, fInside;
+    int iOpen;
+    float fLeaving, fAtStart;
+    int iStartDoorOpen;
+    float fTalking, fListening;
+
+    constructor()
+    {
+        aTense = TrackLinkObj.getAnimHandle("Stand_Tense");
+        aLook = TrackLinkObj.getAnimHandle("UB_lookaround");
+        aPose = TrackLinkObj.getAnimHandle("Std_Pose");
+        Scene.CopyObjectPosDir(iRefThis, rIntermediatePoint);
+        iDesks = DeskPositions.getCount();
+        SetStartState(ElevatorUser.Idle);
+    }
+
+    function InsideElevator()
+    {
+        fInside = Engine.random();
+        SwitchDist(fInside)
+        {
+            upto 0.5:
+            {
+                ChooseElevator();
+                iOpen = IsDoorOpen(rElevator);
+                while (iOpen != 0)
+                {
+                    ChooseElevator();
+                    iOpen = IsDoorOpen(rElevator);
+                }
+                rInside = insideElevatorList.getRefNr(iElevator);
+                Scene.CopyObjectPosDir(iRefThis, rInside);
+            }
+            upto 1.0:
+            {
+                ChooseStartPoint();
+                Scene.CopyObjectPosDir(iRefThis, rStart);
+                SwitchState(ElevatorUser.GoToElevator);
+            }
+        }
+    }
+
+    function BeforeLeaving()
+    {
+        fLeaving = Engine.random();
+        PlayAnim(aStandRelaxedMan);
+        sleep(fLeaving * 5.0);
+        SwitchDist(fLeaving)
+        {
+            upto 0.5: {}
+            upto 1.0: { SwitchState(goToDesk); }
+        }
+    }
+
+    function OnReachStartPoint()
+    {
+        fAtStart = Engine.random();
+        SwitchDist(fAtStart)
+        {
+            upto 0.5:
+            {
+                ChooseElevator();
+                iStartDoorOpen = IsDoorOpen(rElevator);
+                while (iStartDoorOpen != 0)
+                {
+                    ChooseElevator();
+                    iStartDoorOpen = IsDoorOpen(rElevator);
+                }
+                rInside = insideElevatorList.getRefNr(iElevator);
+                Scene.CopyObjectPosDir(iRefThis, rInside);
+                SwitchState(ElevatorUser.LeaveElevator);
+            }
+            upto 1.0:
+            {
+                ChooseStartPoint();
+                Scene.CopyObjectPosDir(iRefThis, rStart);
+            }
+        }
+        sleep(10.0 * Engine.random());
+    }
+
+    function OnDoorClosed()
+    {
+        Scene.CopyObjectPosDir(iRefThis, rIntermediatePoint);
+        sleep(10.0 * Engine.random());
+    }
+
+    function TalkAnim()
+    {
+        fTalking = Engine.random();
+        SwitchDist(fTalking)
+        {
+            upto 0.25:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking01);
+                fTalking = Engine.random() * 10.0;
+                sleep(fTalking);
+            }
+            upto 0.5:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking02);
+                fTalking = Engine.random() * 10.0;
+                sleep(fTalking);
+            }
+            upto 0.75:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking03);
+                fTalking = Engine.random() * 10.0;
+                sleep(fTalking);
+            }
+            upto 1.0:
+            {
+                TrackLinkObj.PlayAnimLoop(aTalking04);
+                fTalking = Engine.random() * 10.0;
+                sleep(fTalking);
+            }
+        }
+    }
+
+    function ListenAnim()
+    {
+        fListening = Engine.random();
+        SwitchDist(fListening)
+        {
+            upto 0.33:
+            {
+                TrackLinkObj.PlayAnimLoop(aListening01);
+                fListening = Engine.random() * 10.0;
+                sleep(fListening);
+            }
+            upto 0.66:
+            {
+                TrackLinkObj.PlayAnimLoop(aListening02);
+                fListening = Engine.random() * 10.0;
+                sleep(fListening);
+            }
+            upto 1.0:
+            {
+                TrackLinkObj.PlayAnimLoop(aListening04);
+                fListening = Engine.random() * 10.0;
+                sleep(fListening);
+            }
+        }
+    }
+
+    function ChooseDesk()
+    {
+        iDesk = Int(Engine.random() * Float(iDesks));
+        rDesk = DeskPositions.getRefNr(iDesk);
+        rClerk = DeskClerks.getRefNr(iDesk);
+    }
+
+    function WaitAtDesk()
+    {
+        SwitchDist(Engine.random())
+        {
+            upto 0.3: { PlayAnimLoop(aStandRelaxedMan); }
+            upto 0.6: { PlayAnimLoop(aGrumble); }
+            upto 0.9: { PlayAnimLoop(aYawn); }
+            upto 1.0:
+            {
+                if (Bool(!TrackLinkObj.PlayAnimLoop(aTense)))
+                {
+                    PlayAnimLoop(aLook);
+                }
+            }
+        }
+        sleep(Engine.random() * 5.0 + 2.0);
+    }
+
+    state goToDesk()
+    {
+        ChooseDesk();
+        WalkToRefLocationWait(rDesk);
+        TrackLinkObj.sendScriptCommand_r(rClerk, "GuestAtDesk", iRefThis);
+        SwitchState(waitForClerk);
+    }
+
+    state waitForClerk()
+    {
+        FaceObject(rClerk);
+        WaitAtDesk();
+        sleep(10.0);
+        SwitchState(endTalk);
+    }
+
+    state talkToClerk()
+    {
+        FaceObject(rClerk);
+        TalkAnim();
+        SwitchDist(Engine.random())
+        {
+            upto 0.8:
+            {
+                TrackLinkObj.sendScriptCommand_i(rClerk, "talk", 1);
+                fSent = Engine.getTime();
+                SwitchState(listenToClerk);
+            }
+            upto 1.0:
+            {
+                TrackLinkObj.sendScriptCommand_i(rClerk, "talk", 2);
+                SwitchState(endTalk);
+            }
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state listenToClerk()
+    {
+        FaceObject(rClerk);
+        ListenAnim();
+        if (Engine.getTime() - fSent > 10.0)
+        {
+            TrackLinkObj.sendScriptCommand_i(rClerk, "talk", 2);
+            SwitchState(endTalk);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state endTalk()
+    {
+        float choice;
+        PlayAnim(aPose);
+        choice = Engine.random();
+        SwitchDist(choice)
+        {
+            upto 0.5: { SwitchState(ElevatorUser.GoToElevator); }
+            upto 1.0: { SwitchState(ElevatorUser.GoToStartPoint); }
+        }
+    }
+
+    state ResumeWhatever()
+    {
+        float choice;
+        choice = Engine.random();
+        SwitchDist(choice)
+        {
+            upto 0.5: { SwitchState(ElevatorUser.GoToElevator); }
+            upto 1.0: { SwitchState(ElevatorUser.GoToStartPoint); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        talk:
+        {
+            switch (ev.Action)
+            {
+                case 0: { SwitchState(waitForClerk); }
+                case 1: { SwitchState(talkToClerk); }
+                case 2: { SwitchState(endTalk); }
+            }
+        }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

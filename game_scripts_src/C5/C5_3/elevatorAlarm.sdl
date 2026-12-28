@@ -1,0 +1,90 @@
+InEvent MSG_ELEVATOR_MOVING;
+InEvent MSG_ELEVATOR_LOCATION
+{
+    int iRefElevatorTarget;
+}
+InEvent LevelControlRegister
+{
+    SceneRef rLevelControl;
+}
+
+Script ElevatorAlarm
+{
+    NativeImport
+    {
+        SceneRef rLift;
+        SceneRef rLightGroup;
+        SceneRef rLightBulbOn;
+        SceneRef rStripThingie;
+        SceneRef rLightBulbOff;
+        SceneRef rSound;
+    }
+
+    Geom_If GeomObj;
+    Scene_If Scene;
+    Engine_If Engine;
+    SceneRef rAlarm;
+    SceneRef rLevelControl;
+
+    constructor()
+    {
+        SetStartState(idle);
+        rAlarm = GeomObj.getSceneRef();
+        GeomObj.sendCommand_r(rLift, "MSG_ADDOBSERVER", rAlarm);
+    }
+
+    function TurnLightOn()
+    {
+        Scene.MakeinActive(rLightBulbOff);
+        Scene.makeActive(rLightBulbOn);
+        Scene.makeActive(rStripThingie);
+        GeomObj.sendCommand(rAlarm, "ActivateLight");
+        GeomObj.sendCommand(rLightGroup, "Activate");
+        GeomObj.sendCommand(rLevelControl, "elevatorAlarm");
+    }
+
+    function TurnLightOff()
+    {
+        GeomObj.sendCommand(rLightGroup, "StopAnim");
+        Scene.MakeinActive(rLightBulbOn);
+        Scene.MakeinActive(rStripThingie);
+        GeomObj.sendCommand(rAlarm, "DeactivateLight");
+        Scene.makeActive(rLightBulbOff);
+    }
+
+    function StartSound()
+    {
+        GeomObj.sendCommand(rSound, "MSG_SOUNDSEGMENTSTART");
+    }
+
+    function StopSound()
+    {
+        GeomObj.sendCommand(rSound, "MSG_SOUNDSEGMENTSTOP");
+    }
+
+    state idle()
+    {
+        Sleep(10000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        MSG_ELEVATOR_MOVING:
+        {
+            TurnLightOn();
+            StartSound();
+        }
+
+        MSG_ELEVATOR_LOCATION:
+        {
+            TurnLightOff();
+            StopSound();
+        }
+
+        LevelControlRegister:
+        {
+            rLevelControl = ev.rLevelControl;
+        }
+        UnknownEvent: {}
+    }
+}

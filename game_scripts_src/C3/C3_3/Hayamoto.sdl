@@ -1,0 +1,714 @@
+InEvent GuidanceRemoved;
+InEvent AlarmActive;
+InEvent DieSucker;
+InEvent HelicopterExploded;
+
+Script Hayamoto extends NinjaGuardCloseCombat
+{
+    NativeImport
+    {
+        SceneRef rGuidanceLocation;
+        SceneRef rGuidance;
+        SceneRef rHelicopterLocation;
+        List_If m_PersonalGuards;
+        GuardArbiter_if m_AllGuards;
+        SceneRef rLookOutWindowPos;
+        SceneRef rChairPos;
+        SceneRef rEscapeMiddleWaypoint;
+        SceneRef rEscapeMiddle2Waypoint;
+        SceneRef rEscapeDoorPos;
+    }
+
+    int aListen01, aListen02, aSitPillow, aGetUpPillow, aPutItem, aLookUp;
+    bool bGuidanceRemoved, bReserved, bAtChair, bReserved2;
+    SceneRef rReserved;
+    int iReserved1, iReserved2;
+    bool bRun;
+    int iEscapeStage;
+    bool bHelicopterExploded, bAnnouncedEscape;
+    Position tHayamotoHelpPosition;
+    String sHayamotoHelpSuit;
+    Position tHayamotoSecondHelpPosition;
+    String sHayamotoSecondHelpSuit, sActionLine;
+    float fLineRoll;
+    int iActionLine;
+    Vector tSoundCheckPos;
+
+    constructor()
+    {
+        aListen01 = TrackLinkObj.getAnimHandle("UB_Listening01");
+        aListen02 = TrackLinkObj.getAnimHandle("UB_Listening02");
+        aSitPillow = TrackLinkObj.getAnimHandle("Sit_On_Pillow_Right");
+        aGetUpPillow = TrackLinkObj.getAnimHandle("Get_Up_Pillow_Right");
+        aPutItem = TrackLinkObj.getAnimHandle("UB_Put_Item_Left");
+        aLookUp = TrackLinkObj.getAnimHandle("ub_lookup");
+        bRun = 0;
+        iEscapeStage = 0;
+        bHelicopterExploded = 0;
+        bAnnouncedEscape = 0;
+        bGuidanceRemoved = 0;
+        bReserved = 0;
+        bReserved2 = 0;
+        bAtChair = 1;
+        rReserved = rNoTarget;
+        iReserved1 = 0;
+        iReserved2 = 0;
+        Scene.SetSceneRef("rHayamoto", iRefThis);
+        SetStartState(Start);
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 10:
+            {
+                SwitchState(IdleBehavior);
+            }
+        }
+    }
+
+    function OnAngry()
+    {
+        sTargetSuit = LevelControl.getSuitName(iRefHitman);
+        m_Arbiter.AttackingTarget(iRefThis, iRefHitman, sTargetSuit);
+        m_AllGuards.AttackingTarget(iRefThis, iRefHitman, sTargetSuit);
+        bRun = 1;
+        SwitchState(GoPickupGuidance);
+    }
+
+    function ApplyDamage(int damage)
+    {
+        BeforeDamage();
+        if (m_iHitpoints < 0)
+            return;
+
+        if (tLastHit.iType == 2)
+        {
+            m_iHitpoints = m_iHitpoints - iDamageStep;
+            iStoredDamage += iDamageStep;
+        }
+        else
+            m_iHitpoints = m_iHitpoints - damage;
+
+        if (m_iHitpoints <= 0)
+        {
+            if (tLastHit.iType == 2)
+            {
+                BeforeUnconscious();
+                m_iHitpoints = iStoredDamage;
+                iStoredDamage = 0;
+                fUnconsciousTime = 0.02;
+                iKnockouts = iKnockouts + 1;
+                tHayamotoHelpPosition = TrackLinkObj.GetPosition();
+                sHayamotoHelpSuit = LevelControl.GetSuitName(iRefHitman);
+                TrackLinkObj.BroadCastHelpRequestRanged(tHayamotoHelpPosition.fX, tHayamotoHelpPosition.fY,
+                    tHayamotoHelpPosition.fZ, 0, sHayamotoHelpSuit, iRefHitman, 1000.0);
+                SwitchAbsDerivedState(Being2.Unconscious);
+                return;
+            }
+
+            bBreathing = 0;
+            ProcessDeath();
+            SwitchAbsDerivedState(Being2.Dead);
+        }
+        else
+        {
+            if (tLastHit.sAnimation != String())
+            {
+                LookAt(rNoTarget);
+                CheckPlayAnim(TrackLinkObj.GetAnimHandle(tLastHit.sAnimation));
+            }
+
+            if (tLastHit.iRefSource == iRefHitman)
+                LevelControl.CharacterHarmed(iRefThis, iDNACode);
+            else
+                LevelControl.CharacterHarmed(iRefThis, 0);
+
+            PlaySoundFromSet("*Pain*", 3);
+            if (tLastHit.iType == 2)
+            {
+                tHayamotoSecondHelpPosition = TrackLinkObj.GetPosition();
+                sHayamotoSecondHelpSuit = LevelControl.GetSuitName(iRefHitman);
+                TrackLinkObj.BroadCastHelpRequestRanged(tHayamotoSecondHelpPosition.fX, tHayamotoSecondHelpPosition.fY,
+                    tHayamotoSecondHelpPosition.fZ, 0, sHayamotoSecondHelpSuit, iRefHitman, 1000.0);
+            }
+
+            if (eagerAnd(tLastHit.iRefSource == iRefHitman, (!tLastHit.iType) == 2))
+            {
+                if (eagerOr(tLastHit.iBone == 17, tLastHit.iBone == 21))
+                {
+                    if (tLastHit.iBone == 17)
+                        OnHitLocation17(damage);
+                    else
+                        OnHitLocation21(damage);
+                }
+            }
+
+            if (Float(m_iHitpoints) < 10.0)
+            {
+                NewTarget(iRefHitman);
+                SwitchState(NinjaGuardCloseCombat.AttackTarget);
+            }
+        }
+    }
+
+    function OnAttackTarget()
+    {
+        PlayActionLine();
+    }
+
+    function CallAmbush()
+    {
+        m_Arbiter.BroadcastMessage(iRefThis, "AmbushHitman");
+    }
+
+    function PlayActionLine()
+    {
+        sActionLine = "/C3-3/Hayamoto/ActionMode";
+        fLineRoll = Engine.random() * 2.0;
+        iActionLine = Int(fLineRoll + 2.0);
+        if (iActionLine >= 3)
+        {
+            iActionLine = 2;
+        }
+        sActionLine = sActionLine # iActionLine;
+        Dialog.OneLiner(sActionLine, iRefThis, 100.0, 2.5);
+    }
+
+    function int CheckHayamotoSoundHeight(float y)
+    {
+        tSoundCheckPos = Scene.GetObjectPos(iRefThis);
+        if (eagerOr(y - 150.0 >= tSoundCheckPos.fY, y + 150.0 >= tSoundCheckPos.fY))
+        {
+            return 1;
+        }
+        else
+        {
+            return 0;
+        }
+    }
+
+    state Start()
+    {
+        PopGoal();
+        PushGoalNow(50, 10, rNoTarget);
+    }
+
+    state IdleBehavior()
+    {
+        SwitchState(SitDownChair);
+
+        HandleEvent(InEvent ev)
+        {
+            AlarmActive:
+            {
+                PopGoal();
+                SwitchState(GoPickupGuidance);
+            }
+
+            hitmanAiming:
+            {
+                bRun = 1;
+                PopGoal();
+                SwitchState(GoPickupGuidance);
+            }
+
+            Msg_Sound_FootStep:
+            {
+                if (CheckHayamotoSoundHeight(ev.PosY))
+                {
+                    ParentHandler(HANDLED);
+                }
+            }
+
+            Msg_Sound_Impact:
+            {
+                if (CheckHayamotoSoundHeight(ev.PosY))
+                {
+                    PopGoal();
+                    SwitchState(GoPickupGuidance);
+                    ParentHandler(HANDLED);
+                }
+            }
+
+            Msg_Sound_Pain:
+            {
+                if (CheckHayamotoSoundHeight(ev.PosY))
+                {
+                    PopGoal();
+                    SwitchState(GoPickupGuidance);
+                    ParentHandler(HANDLED);
+                }
+            }
+
+            Msg_Sound_Shot:
+            {
+                if (CheckHayamotoSoundHeight(ev.PosY))
+                {
+                    MessageHook("ShotEvent valid");
+                    PopGoal();
+                    bRun = 1;
+                    SwitchState(GoPickupGuidance);
+                    ParentHandler(HANDLED);
+                }
+                else
+                {
+                    MessageHook("Shot event not valid");
+                }
+            }
+
+            HM2_ProjectileHit:
+            {
+                PopGoal();
+                bRun = 1;
+                SwitchState(GoPickupGuidance);
+                ParentHandler(HANDLED);
+            }
+
+            ObjectVisible:
+            {
+                if (eagerAnd(ev.rObject == iRefHitman, AcceptSuit(LevelControl.getSuitName(iRefHitman))))
+                {
+                    SwitchState(CheckHitmanOut);
+                    ParentHandler(HANDLED);
+                }
+                else
+                {
+                    ParentHandler();
+                }
+            }
+
+            Thread_TurnAround:
+            {
+            }
+
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+
+        state GoLookoutWindow()
+        {
+            int repeats;
+            float roll;
+            WalkToRefLocationWait(rLookOutWindowPos);
+            repeats = 5;
+            while (repeats > 0)
+            {
+                roll = Engine.random();
+                SwitchDist(roll)
+                {
+                    Upto 0.5:
+                    {
+                        PlayAnimLoop(aListen01);
+                        roll = Engine.random() * 10.0;
+                        Sleep(roll);
+                    }
+                    Upto 1.0:
+                    {
+                        PlayAnimWait(aLookAround);
+                        PlayAnimLoop(aStandRelaxedMan);
+                        roll = Engine.random() * 10.0;
+                        Sleep(roll);
+                    }
+                }
+                repeats--;
+            }
+            SwitchState(SitDownChair);
+        }
+
+        state SitDownChair()
+        {
+            int repeats;
+            float roll;
+            WalkToRefLocationWait(rChairPos);
+            Scene.CopyObjectPosDir(iRefThis, rChairPos);
+            bAtChair = 1;
+            Actor.shootIntoGround(0);
+            PlayAnimWait(aSitPillow);
+            repeats = 5;
+            while (repeats > 0)
+            {
+                roll = Engine.random();
+                SwitchDist(roll)
+                {
+                    Upto 0.6:
+                    {
+                        PlayAnimLoop(aListen01);
+                        roll = Engine.random() * 10.0;
+                        Sleep(roll);
+                    }
+                    Upto 0.8:
+                    {
+                        PlayAnimWait(aCough);
+                        PlayAnimLoop(aListen02);
+                        roll = Engine.random() * 10.0;
+                        Sleep(roll);
+                    }
+                    Upto 1.0:
+                    {
+                        PlayAnimWait(aLookAround);
+                        PlayAnimLoop(aGuardListening04);
+                        roll = Engine.random() * 10.0;
+                        Sleep(roll);
+                    }
+                }
+                repeats--;
+            }
+            bAtChair = 0;
+            PlayAnimWait(aGetUpPillow);
+            Actor.shootIntoGround(1);
+            SwitchState(GoLookoutWindow);
+        }
+
+        state CheckHitmanOut()
+        {
+            TurnToObject(iRefHitman, 0);
+            Dialog.OneLiner("C3-3/Guards/ActionMode5", iRefThis, 100.0, 2.5);
+            PlayAnimWait(aTalking01);
+            Dialog.OneLiner("C3-3/Guards/ActionMode5", iRefThis, 100.0, 2.5);
+            PlayAnimWait(aTalking02);
+            sTargetSuit = LevelControl.getSuitName(iRefHitman);
+            m_Arbiter.AttackingTarget(iRefThis, iRefHitman, sTargetSuit);
+            m_AllGuards.AttackingTarget(iRefThis, iRefHitman, sTargetSuit);
+            PopGoal();
+            bRun = 1;
+            SwitchState(GoPickupGuidance);
+        }
+    }
+
+    state GoPickupGuidance()
+    {
+        if (!bAnnouncedEscape)
+        {
+            GUI.DisplayInfo("C3-3/Info/HayamotoFleeing");
+            bAnnouncedEscape = 1;
+        }
+        m_PersonalGuards.SendCommandList("EscortHayamoto");
+        TrackLinkObj.setStopDistance(0.0);
+        SwitchState(Decide);
+
+        HandleEvent(InEvent ev)
+        {
+            hitmanAiming: {}
+            Msg_Sound_FootStep: {}
+            Msg_Sound_Impact: {}
+            Msg_Sound_Pain: {}
+            Msg_Sound_Shot: {}
+            Msg_Sound_Die: {}
+            Msg_Sound_Empty: {}
+            Msg_Sound_SilentShot: {}
+            Msg_Sound_Strangulated: {}
+
+            ObjectVisible:
+            {
+                iAlertMode = 1;
+                bRun = 1;
+                if (iEscapeStage < 4)
+                {
+                    SwitchState(EscapeToHelicopter);
+                }
+                else
+                {
+                    SwitchState(Decide);
+                }
+                ParentHandler(HANDLED);
+            }
+
+            ObjectNotVisible:
+            {
+                ParentHandler(HANDLED);
+            }
+
+            HM2_ProjectileHit:
+            {
+                Handler
+                {
+                    bRun = 1;
+                    if (iEscapeStage < 4)
+                    {
+                        SwitchState(EscapeToHelicopter);
+                    }
+                    else
+                    {
+                        SwitchState(Decide);
+                    }
+                }
+                ParentHandler(HANDLED);
+            }
+
+            Thread_TurnAround: {}
+            Thread_Angry: {}
+            Thread_ExamineHitman: {}
+            Thread_ActingStrange: {}
+            Thread_TooClose: {}
+            ReportNewTarget: {}
+
+            PATHERROR:
+            {
+                MessageHook("PATHERROR");
+                if (iEscapeStage < 4)
+                {
+                    SwitchState(EscapeToHelicopter);
+                    ParentHandler(HANDLED);
+                }
+                else
+                {
+                    ParentHandler();
+                }
+            }
+
+            PATHFINISHED:
+            {
+                MessageHook("PATHFINISHED");
+                ParentHandler();
+            }
+
+            PATHCANCELED:
+            {
+                MessageHook("PATHCANCELED");
+                ParentHandler();
+            }
+
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+
+        state Decide()
+        {
+            if (iEscapeStage == 0)
+                SwitchState(MoveToMiddleWaypoint);
+            if (iEscapeStage == 1)
+                SwitchState(MoveToMiddleWaypoint2);
+            if (iEscapeStage == 2)
+                SwitchState(MoveToMuseum);
+            if (iEscapeStage == 3)
+                SwitchState(PickupGuidance);
+            if (iEscapeStage == 4)
+                SwitchState(MoveToHelicopter);
+            if (iEscapeStage == 5)
+                SwitchState(TakeOffInHelicopter);
+            if (iEscapeStage == 6)
+                SwitchState(EscapeAlternatePosition);
+        }
+
+        state MoveToMiddleWaypoint()
+        {
+            iEscapeStage = 0;
+            if (!bRun)
+                WalkToRefLocationWait(rEscapeMiddleWaypoint);
+            else
+                RunToRefLocationWait(rEscapeMiddleWaypoint);
+            PlayAnimLoop(aStandRelaxedMan);
+            SwitchState(MoveToMiddleWaypoint2);
+        }
+
+        state MoveToMiddleWaypoint2()
+        {
+            iEscapeStage = 1;
+            if (!bRun)
+                WalkToRefLocationWait(rEscapeMiddle2Waypoint);
+            else
+                RunToRefLocationWait(rEscapeMiddle2Waypoint);
+            PlayAnimLoop(aStandRelaxedMan);
+            SwitchState(MoveToMuseum);
+        }
+
+        state MoveToMuseum()
+        {
+            iEscapeStage = 2;
+            if (!bRun)
+                WalkToRefLocationWait(rGuidanceLocation);
+            else
+                RunToRefLocationWait(rGuidanceLocation);
+            SwitchState(PickupGuidance);
+        }
+
+        state PickupGuidance()
+        {
+            float distance;
+            distance = Geom.GetDistanceToObject(rGuidanceLocation);
+            if (distance > 500.0)
+            {
+                SwitchState(MoveToMuseum);
+            }
+            iEscapeStage = 3;
+            if (!bGuidanceRemoved)
+            {
+                PlayAnimWait(aPutItem);
+                Item.setOwner(iRefThis, rGuidance);
+                bGuidanceRemoved = 1;
+                GUI.DisplayInfo("C3-3/Info/HayamotoGuidanceSystem");
+            }
+            else
+            {
+                bRun = 1;
+            }
+            m_PersonalGuards.SendCommandList("EscortHayamotoHeli");
+            SwitchState(MoveToHelicopter);
+
+            HandleEvent(InEvent ev)
+            {
+                HM2_ProjectileHit:
+                {
+                    Engine.print("Prut");
+                    bRun = 1;
+                    m_PersonalGuards.SendCommandList("EscortHayamotoHeli");
+                    SwitchState(MoveToHelicopter);
+                    ParentHandler(HANDLED);
+                }
+
+                UnknownEvent:
+                {
+                    ParentHandler();
+                }
+            }
+        }
+
+        state EscapeToHelicopter()
+        {
+            m_PersonalGuards.SendCommandList("EscortHayamotoHeli");
+            if (iEscapeStage < 1)
+                RunToRefLocationWait(rEscapeMiddleWaypoint);
+            if (iEscapeStage < 2)
+                RunToRefLocationWait(rEscapeMiddle2Waypoint);
+            SwitchState(MoveToHelicopter);
+
+            HandleEvent(InEvent ev)
+            {
+                HM2_ProjectileHit:
+                {
+                    ParentHandler(HANDLED);
+                }
+
+                UnknownEvent:
+                {
+                    ParentHandler();
+                }
+            }
+        }
+
+        state MoveToHelicopter()
+        {
+            iEscapeStage = 4;
+            if (!bRun)
+                WalkToRefLocationWait(rHelicopterLocation);
+            else
+                RunToRefLocationWait(rHelicopterLocation);
+
+            if (bHelicopterExploded)
+                SwitchState(EscapeAlternatePosition);
+            else
+                SwitchState(TakeOffInHelicopter);
+
+            HandleEvent(InEvent ev)
+            {
+                PATHERROR:
+                {
+                    SwitchState(Decide);
+                    ParentHandler();
+                }
+
+                UnknownEvent:
+                {
+                    ParentHandler();
+                }
+            }
+        }
+
+        state TakeOffInHelicopter()
+        {
+            float distance;
+            distance = Geom.GetDistanceToObject(rHelicopterLocation);
+            if (distance > 300.0)
+            {
+                SwitchState(MoveToHelicopter);
+            }
+            iEscapeStage = 5;
+            LevelControl.SendCommand("HayamotoReachedHelicopter");
+            Sleep(10000000.0);
+        }
+
+        state EscapeAlternatePosition()
+        {
+            iEscapeStage = 6;
+            RunToRefLocationWait(rEscapeDoorPos);
+            Sleep(1e+12);
+
+            HandleEvent(InEvent ev)
+            {
+                HM2_ProjectileHit:
+                {
+                    ParentHandler();
+                }
+
+                GuidanceRemoved:
+                {
+                    ParentHandler();
+                }
+
+                DieSucker:
+                {
+                    ParentHandler();
+                }
+
+                HelicopterExploded:
+                {
+                    ParentHandler();
+                }
+
+                UnknownEvent:
+                {
+                }
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        GuidanceRemoved:
+        {
+            bGuidanceRemoved = 1;
+        }
+
+        AlarmActive: {}
+        EnterAlarmState: {}
+
+        Msg_Sound_Impact:
+        {
+            InheritedHandler(HANDLED);
+        }
+
+        Msg_Sound_FootStep:
+        {
+            InheritedHandler(HANDLED);
+        }
+
+        DieSucker:
+        {
+            Die();
+        }
+
+        HelpRequest: {}
+        ReportNewTarget: {}
+
+        HelicopterExploded:
+        {
+            bHelicopterExploded = 1;
+        }
+
+        HM2_ProjectileHit:
+        {
+            InheritedHandler(HANDLED);
+        }
+
+        UnknownEvent:
+        {
+            ParentHandler();
+        }
+    }
+}

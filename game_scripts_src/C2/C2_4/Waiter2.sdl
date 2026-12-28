@@ -1,0 +1,115 @@
+Script Waiter2 extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef rKitchen, rBallroom, rLeftStair, rRightStair, rChokolate;
+        ConditionList_If GuestList;
+    }
+
+    int iGuestCount;
+    SceneRef rGuest;
+    StateRef stResume;
+
+    constructor()
+    {
+        stResume = StateRef(initialize);
+        fProximityAnnoyance = 0.0;
+        iGuestCount = GuestList.getCount();
+    }
+
+    state normal()
+    {
+        SwitchVarState(stResume);
+    }
+
+    state initialize()
+    {
+        stResume = CurrentState();
+        Item.setOwner(iRefThis, rChokolate);
+        Item.AttachRHand(iRefThis, rChokolate);
+        Sleep(Engine.random() * 30.0);
+        SwitchState(walkToKitchen);
+    }
+
+    state walkToKitchen()
+    {
+        stResume = CurrentState();
+        WalkToRefLocationWait(rKitchen);
+        SwitchState(walkToRightStair);
+    }
+
+    state walkToBallroom()
+    {
+        stResume = CurrentState();
+        WalkToRefLocationWait(rBallroom);
+        SwitchState(serveGuests);
+    }
+
+    state serveGuests()
+    {
+        int iIndex, iRemaining, iPrevious;
+        String sName;
+        stResume = CurrentState();
+        iPrevious = -1;
+        iRemaining = 5;
+        while (iRemaining > 0)
+        {
+            iIndex = Int(Engine.random() * Float(iGuestCount));
+            rGuest = GuestList.getRefNr(iIndex);
+            if (!LevelControl.isDeadBody(rGuest))
+            {
+                if (iIndex != iPrevious)
+                {
+                    iPrevious = iIndex;
+                    TrackLinkObj.setStopDistance(1.0);
+                    WalkToRefLocationWait(rGuest);
+                    PlayAnim(aStandRelaxedMan);
+                    TrackLinkObj.LookAt(rGuest);
+                    sName = Scene.NameForObject(rGuest);
+                    if (Bool(sName.contains("female")))
+                    {
+                        switchDist (Engine.random())
+                        {
+                            upto 0.2: { Dialog.OneLiner("/C2-4/Guests/female/Remark2", iRefThis, 100.0, 1.5); }
+                            upto 0.4: { Dialog.OneLiner("/C2-4/Guests/female/Remark3", iRefThis, 100.0, 1.5); }
+                            upto 0.6: { Dialog.OneLiner("/C2-4/Guests/female/Remark4", iRefThis, 100.0, 1.5); }
+                            upto 1.0: {}
+                        }
+                    }
+                    else
+                    {
+                        switchDist (Engine.random())
+                        {
+                            upto 0.2: { Dialog.OneLiner("/C2-4/Guests/male/Remark2", iRefThis, 100.0, 1.5); }
+                            upto 0.4: { Dialog.OneLiner("/C2-4/Guests/male/Remark3", iRefThis, 100.0, 1.5); }
+                            upto 0.6: { Dialog.OneLiner("/C2-4/Guests/male/Remark4", iRefThis, 100.0, 1.5); }
+                            upto 1.0: {}
+                        }
+                    }
+                    Sleep(4.0 * Engine.random());
+                    iRemaining--;
+                }
+            }
+        }
+        SwitchState(walkToLeftStair);
+    }
+
+    state walkToLeftStair()
+    {
+        stResume = CurrentState();
+        WalkToRefLocationWait(rLeftStair);
+        SwitchState(walkToKitchen);
+    }
+
+    state walkToRightStair()
+    {
+        stResume = CurrentState();
+        WalkToRefLocationWait(rRightStair);
+        SwitchState(walkToBallroom);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

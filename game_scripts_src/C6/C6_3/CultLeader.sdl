@@ -1,0 +1,97 @@
+InEvent PatientKilled;
+InEvent ProjectileHit
+{
+    int iValue;
+}
+InEvent MSG_DAMAGE;
+InEvent CheckInsideEnter
+{
+    String name;
+}
+
+Script CultLeader
+{
+    NativeImport
+    {
+        SceneRef rLevelControl;
+    }
+
+    Geom_If GeomObj;
+    GUI_if GUI;
+    Engine_If Engine;
+    LevelControl_if LevelControl;
+    int bAlive;
+    int bTimerStarted;
+    SceneRef rPatient;
+
+    constructor()
+    {
+        bAlive = 1;
+        bTimerStarted = 0;
+        rPatient = GeomObj.GetSceneRef();
+        SetStartState(UnderTheKnife);
+    }
+
+    function StartOperationTimer()
+    {
+        Fork(ReadyForOperation);
+    }
+
+    state UnderTheKnife()
+    {
+        Sleep(100000.0);
+    }
+
+    state ReadyForOperation()
+    {
+        Sleep(30.0);
+        if (bAlive)
+        {
+            GUI.DisplayInfo("/C6-3/Info/CultLeaderReady");
+        }
+        Terminate();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        PatientKilled:
+        {
+            if (bAlive)
+            {
+                bAlive = 0;
+                GeomObj.SendCommand_r(rLevelControl, "CultLeaderKilled", rPatient);
+                GeomObj.SendCommand_r(rLevelControl, "PatientKilled", rPatient);
+            }
+        }
+
+        ProjectileHit:
+        {
+            if (bAlive)
+            {
+                bAlive = 0;
+                LevelControl.SendCommand_r("CultLeaderKilled", rPatient);
+                LevelControl.SendCommand_r("PatientKilled", rPatient);
+            }
+        }
+
+        MSG_DAMAGE:
+        {
+            if (bAlive)
+            {
+                bAlive = 0;
+                LevelControl.SendCommand_r("CultLeaderKilled", rPatient);
+                LevelControl.SendCommand_r("PatientKilled", rPatient);
+            }
+        }
+
+        CheckInsideEnter:
+        {
+            if (eagerAnd(bAlive, !bTimerStarted))
+            {
+                bTimerStarted = 1;
+                StartOperationTimer();
+            }
+        }
+        UnknownEvent: {}
+    }
+}

@@ -1,0 +1,195 @@
+InEvent DefCon1;
+InEvent DefCon2;
+InEvent DefCon3;
+
+Script PetronaDoorGuard extends PetronaGuard
+{
+    NativeImport
+    {
+        SceneRef rSidjanPizza;
+    }
+
+    int aUpperRelaxed, aGreeting1, aGreeting2, aGreeting3, aGreeting4, aGreeting5, aGreeting6;
+    int iRefusals;
+    String sDoorSuit;
+
+    constructor()
+    {
+        aUpperRelaxed = TrackLinkObj.getAnimHandle("UB_Stand_Relaxed");
+        aGreeting1 = TrackLinkObj.getAnimHandle("UB_Greeting01");
+        aGreeting2 = TrackLinkObj.getAnimHandle("UB_Greeting02");
+        aGreeting3 = TrackLinkObj.getAnimHandle("UB_Greeting03");
+        aGreeting4 = TrackLinkObj.getAnimHandle("UB_Greeting04");
+        aGreeting5 = TrackLinkObj.getAnimHandle("UB_Greeting05");
+        aGreeting6 = TrackLinkObj.getAnimHandle("UB_Greeting06");
+        iRefusals = 0;
+        SetStartState(Startup);
+    }
+
+    function int AcceptSuit(String suit)
+    {
+        if (suit.contains("firemen") || suit.contains("Delivery"))
+        {
+            if (Bool(suit.contains("firemen")))
+            {
+                fRunAnnoyance = 0.2;
+                fRecognitionRadius = Float(iValueMinus500);
+                fSuitFamiliarity = 0.0;
+            }
+            else
+            {
+                fRecognitionRadius = 150.0;
+                fRunAnnoyance = 0.5;
+                fSuitFamiliarity = 1.0;
+            }
+            fXenophobia = 0.0;
+            fTrespassAnnoyance = 0.0;
+            return 1;
+        }
+        fTrespassAnnoyance = 1.0;
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    function HandleDoorGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 5: { SwitchState(WaveOffHitman); }
+            case 6: { SwitchState(ThreatenHitman); }
+            case 7: { SwitchState(GreetHitman); }
+            default: { HandlePetronaGoal(goal, target); }
+        }
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        HandleDoorGoal(goal, target);
+    }
+
+    state Startup()
+    {
+        PushGoalNow(100, 500, rNoTarget);
+        ProcessGoal();
+    }
+
+    state WaveOffHitman()
+    {
+        FaceObject(iRefHitman);
+        LookAt(iRefHitman);
+        if (iRefusals == 0)
+        {
+            if (Engine.random() > 0.5)
+            {
+                Dialog.OneLiner("C4-1/Staff/Male/Reply_Second_Time2", iRefThis, 100.0, 4.0);
+            }
+            else
+            {
+                Dialog.OneLiner("C4-1/Staff/Male/Reply_Second_Time3", iRefThis, 100.0, 4.0);
+            }
+        }
+        else if (Engine.random() > 0.5)
+        {
+            Dialog.OneLiner("C4-1/Staff/Male/Reply_Third_Time1", iRefThis, 100.0, 4.0);
+        }
+        else
+        {
+            Dialog.OneLiner("C4-1/Staff/Male/Reply_Third_Time3", iRefThis, 100.0, 4.0);
+        }
+        iRefusals++;
+        SwitchDist(Engine.random())
+        {
+            upto 0.5:  { PlayAnimWait(aDenyAccess); }
+            upto 0.75: { PlayAnimWait(aDenyAccess02); }
+            upto 1.0:  { PlayAnimWait(aDenyAccess03); }
+        }
+        Dialog.RemoveText();
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state ThreatenHitman()
+    {
+        Dialog.OneLiner("C4-1/Staff/Male/Reply_Third_Time3", iRefThis, 100.0, 4.0);
+        drawWeapon();
+        LockAim(iRefHitman);
+        sleep(1.0);
+        ScaredLookout_var();
+        HolsterWeapon();
+        PlayAnim(aUpperRelaxed);
+        sleep(0.1);
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state GreetHitman()
+    {
+        SwitchDist(Engine.random())
+        {
+            upto 0.2: { PlayAnimWait(aGreeting1); }
+            upto 0.3: { PlayAnimWait(aGreeting2); }
+            upto 0.4: { PlayAnimWait(aGreeting3); }
+            upto 0.6: { PlayAnimWait(aGreeting4); }
+            upto 0.8: { PlayAnimWait(aGreeting5); }
+            upto 1.0: { PlayAnimWait(aGreeting6); }
+        }
+        FinishGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        DefCon1:
+        {
+            sDoorSuit = LevelControl.getSuitName(iRefHitman);
+            if (AcceptSuit(sDoorSuit))
+            {
+                PushGoalNow(320, 7, rNoTarget);
+            }
+            else
+            {
+                PushGoalNow(1000, 502, iRefHitman);
+            }
+        }
+        DefCon2:
+        {
+            sDoorSuit = LevelControl.getSuitName(iRefHitman);
+            if (AcceptSuit(sDoorSuit))
+            {
+                PushGoalNow(320, 7, rNoTarget);
+            }
+            else
+            {
+                TryPushGoal(950, 6, rNoTarget);
+            }
+        }
+        DefCon3:
+        {
+            sDoorSuit = LevelControl.getSuitName(iRefHitman);
+            if (AcceptSuit(sDoorSuit))
+            {
+                PushGoalNow(320, 7, rNoTarget);
+            }
+            else
+            {
+                TryPushGoal(950, 5, rNoTarget);
+            }
+        }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

@@ -1,0 +1,276 @@
+InEvent HMStepsInIt { SceneRef Trigger; }
+
+Script CharlieSidjan extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef rChair;
+        SceneRef rLevelControl;
+        SceneRef rChairMatPos;
+        SoundRef rAlarmSound;
+        SceneRef rAlarmPos;
+        SceneRef rPizzaPoint;
+        SceneRef rAlarmButton;
+    }
+
+    int aWork, aGlasses, aGetUp, aWalk, aRun, aSit, aOpenDoor;
+    int aSlowRun, aCheckSound, aAlarm, aScratchButt;
+    bool bSpotted, bAlarmRaised;
+    int iAlarmSound;
+    String sVisitorSuit;
+    Vector tPosition;
+
+    constructor()
+    {
+        aWork = TrackLinkObj.getAnimHandle("C4-1_Charlie_Works");
+        aGlasses = TrackLinkObj.getAnimHandle("C4-1_Charlie_Glasses");
+        aGetUp = TrackLinkObj.getAnimHandle("C4-1_Charlie_GetUp");
+        aWalk = TrackLinkObj.getAnimHandle("Walk_Fat");
+        aRun = TrackLinkObj.getAnimHandle("Run_Fat_Fast");
+        aSit = TrackLinkObj.getAnimHandle("Sit_On_Chair_Left");
+        aOpenDoor = TrackLinkObj.getAnimHandle("UB_Open_Door");
+        aSlowRun = TrackLinkObj.getAnimHandle("Run_Fat_Slow");
+        aCheckSound = TrackLinkObj.getAnimHandle("Charlie_Check_Sound");
+        aAlarm = TrackLinkObj.getAnimHandle("Charlie_Getup_Alarm");
+        aScratchButt = TrackLinkObj.getAnimHandle("Scratch_Butt");
+        bAlarmRaised = 0;
+        iDNACode = 0;
+        Actor.ReplaceMove("Walk", "Forward", aWalk);
+        Actor.ReplaceMove("Run", "Forward", aRun);
+        SetStartState(sitDown);
+    }
+
+    function OnDeathCleanup()
+    {
+        Dialog.RemoveText();
+        TrackLinkObj.sendScriptCommand(rLevelControl, "CharlieDead");
+        if (iAlarmSound)
+        {
+            Sound.StopSound(iAlarmSound);
+        }
+    }
+
+    function int IsDeliveryBoy()
+    {
+        sVisitorSuit = LevelControl.getSuitName(iRefHitman);
+        if (Bool(sVisitorSuit.contains("Delivery")))
+        {
+            return 1;
+        }
+        return 0;
+    }
+
+    function AnimateChair(int first, int last)
+    {
+        Geom.SendCommandRecursive_i(rChairMatPos, "FrameStart", first);
+        Geom.SendCommandRecursive_i(rChairMatPos, "FrameEnd", last);
+        Geom.SendCommandRecursive_i(rChairMatPos, "Activate", 0);
+    }
+
+    function RaiseAlarm()
+    {
+        LevelControl.IncAlerts();
+        iAlarmSound = Sound.Play3dSound(rAlarmSound, rAlarmPos);
+        Geom.sendScriptCommand(rLevelControl, "HelpSidjan");
+    }
+
+    state resumeWhatever()
+    {
+        SwitchState(sitDown);
+    }
+
+    state sitDown()
+    {
+        WalkToRefLocationWait(rChair);
+        TrackLinkObj.shootIntoGround(0);
+        PlayAnimWait(aSit);
+        SwitchState(sitting);
+    }
+
+    state sitting()
+    {
+        int repeats;
+        repeats = Int(Engine.random() * 4.0);
+        while (repeats)
+        {
+            AnimateChair(0, 150);
+            PlayAnimWait(aWork);
+            repeats--;
+        }
+        PlayAnimWait(aGlasses);
+    }
+
+    state RunToHelpLocation()
+    {
+        if (!bAlarmRaised)
+        {
+            Engine.print("Sidjan! RunToHelpLocation!");
+            RunToRefLocationWait(rAlarmButton);
+            RaiseAlarm();
+            bAlarmRaised = 1;
+        }
+        rHelpPoint = HelpPoints.GetBestSafePoint(iRefThis, iRefHitman);
+        RunToRefLocationWait(rHelpPoint);
+
+        HandleEvent(InEvent ev)
+        {
+            PATHREQUEST: { SwitchState(RunToHelpLocation); }
+            HMStepsInIt: {}
+            Msg_Sound_FootStep: {}
+            Thread_TurnAround: {}
+            Thread_TooClose: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state RunToSafeLocation()
+    {
+        SwitchState(RunToHelpLocation);
+    }
+
+    state flee()
+    {
+        LookAt(iRefHitman);
+        TrackLinkObj.shootIntoGround(1);
+        Dialog.OneLiner("C4-1/Charly/Basement1", iRefThis, 100.0, 2.5);
+        PlayAnimWait(aAlarm);
+        RaiseAlarm();
+        bAlarmRaised = 1;
+        Actor.ReplaceMove("Run", "Forward", aSlowRun);
+        Dialog.OneLiner("C4-1/Charly/Basement2", iRefThis, 100.0, 2.5);
+        SwitchState(RunToHelpLocation);
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible: {}
+            HMStepsInIt: {}
+            Msg_Sound_FootStep: {}
+            Thread_TurnAround: {}
+            Thread_TooClose: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state getupslow()
+    {
+        PlayAnimWait(aCheckSound);
+        SwitchState(sitting);
+
+        HandleEvent(InEvent ev)
+        {
+            HMStepsInIt: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    state getUpForPizza()
+    {
+        AnimateChair(150, 325);
+        PlayAnimWait(aGetUp);
+        WalkToRefLocationWait(rPizzaPoint);
+        SwitchState(lookGoofy);
+    }
+
+    state lookGoofy()
+    {
+        TurnToObject(iRefHitman, 1);
+        TrackLinkObj.LookAt(iRefHitman);
+        PlayAnimWait(aStandRelaxedMan);
+        if (Engine.random() > 0.8)
+        {
+            PlayAnimWait(aScratchButt);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectNotVisible:
+            {
+                if (ev.rObject == iRefHitman)
+                {
+                    SwitchState(lookGoofy);
+                }
+                ParentHandler();
+            }
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ObjectVisible:
+        {
+            if (!bSpotted)
+            {
+                if (ev.rObject == iRefHitman)
+                {
+                    bSpotted = 1;
+                    if (!IsDeliveryBoy())
+                    {
+                        SwitchState(flee);
+                    }
+                    else
+                    {
+                        SwitchState(getUpForPizza);
+                    }
+                }
+            }
+            InheritedHandler();
+        }
+        HMStepsInIt:
+        {
+            if (!bSpotted)
+            {
+                SwitchState(getupslow);
+            }
+        }
+        Msg_Sound_Shot:
+        {
+            tPosition = Scene.GetObjectPos(iRefThis);
+            if (eagerAnd(ev.PosY - 200.0 <= tPosition.fY, ev.PosY + 200.0 >= tPosition.fY))
+            {
+                InheritedHandler();
+            }
+        }
+        Msg_Sound_SilentShot:
+        {
+            tPosition = Scene.GetObjectPos(iRefThis);
+            if (eagerAnd(ev.PosY - 200.0 <= tPosition.fY, ev.PosY + 200.0 >= tPosition.fY))
+            {
+                InheritedHandler();
+            }
+        }
+        Msg_Sound_Empty:
+        {
+            tPosition = Scene.GetObjectPos(iRefThis);
+            if (eagerAnd(ev.PosY - 200.0 <= tPosition.fY, ev.PosY + 200.0 >= tPosition.fY))
+            {
+                InheritedHandler();
+            }
+        }
+        Msg_Sound_Pain:
+        {
+            tPosition = Scene.GetObjectPos(iRefThis);
+            if (eagerAnd(ev.PosY - 200.0 <= tPosition.fY, ev.PosY + 200.0 >= tPosition.fY))
+            {
+                InheritedHandler();
+            }
+        }
+        Msg_Sound_Impact:
+        {
+            tPosition = Scene.GetObjectPos(iRefThis);
+            if (eagerAnd(ev.PosY - 200.0 <= tPosition.fY, ev.PosY + 200.0 >= tPosition.fY))
+            {
+                InheritedHandler();
+            }
+        }
+        Msg_Sound_Die:
+        {
+            tPosition = Scene.GetObjectPos(iRefThis);
+            if (eagerAnd(ev.PosY - 200.0 <= tPosition.fY, ev.PosY + 200.0 >= tPosition.fY))
+            {
+                InheritedHandler();
+            }
+        }
+        UnknownEvent: { ParentHandler(); }
+    }
+}

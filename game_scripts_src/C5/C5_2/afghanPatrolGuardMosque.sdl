@@ -1,0 +1,105 @@
+InEvent ALLAAAAAH {}
+InEvent HAAAAALLA {}
+
+Script afghanPatrolGuardMosque extends afghanPatrolGuard
+{
+    NativeImport
+    {
+        SceneRef intermediatePathPoint1, intermediatePathPoint2, prayPos;
+    }
+
+    int aBowDown, aBowUp, aSitRelaxed, aSitDown, aGetUp;
+    bool bWeaponSetAside;
+    float fPrayerChoice;
+
+    constructor()
+    {
+        aBowDown = TrackLinkObj.getAnimHandle("Afghan_Male_BowDown");
+        aBowUp = TrackLinkObj.getAnimHandle("Aghan_Male_Bowup");
+        aSitRelaxed = TrackLinkObj.getAnimHandle("sitRelaxed");
+        aSitDown = TrackLinkObj.getAnimHandle("Afghan_Male_Sitdown");
+        aGetUp = TrackLinkObj.getAnimHandle("Afghan_Male_Getup");
+        bWeaponSetAside = 0;
+    }
+
+    function PrayerGesture()
+    {
+        fPrayerChoice = Engine.random() * 2.0;
+        switchDist (fPrayerChoice)
+        {
+            upto 1.0:
+            {
+                PlayAnimWait(aBowDown);
+                PlayAnimWait(aBowUp);
+            }
+            upto 2.0: { PlayAnimWait(aSitRelaxed); }
+        }
+    }
+
+    function OnAttackTarget()
+    {
+        if (bWeaponSetAside)
+        {
+            PickUpRightHandItem(rDroppedWeapon, 1);
+            bDroppedWeapon = 0;
+            bWeaponSetAside = 0;
+        }
+    }
+
+    function PrepareForPrayer()
+    {
+        iAlertMode = 4;
+        if (intermediatePathPoint1)
+            WalkToRefLocationWait(intermediatePathPoint1);
+        if (intermediatePathPoint2)
+            WalkToRefLocationWait(intermediatePathPoint2);
+        WalkToRefLocationWait(prayPos);
+        rDroppedWeapon = SlipRightHandItem();
+        if (rDroppedWeapon != rNoTarget)
+        {
+            Item.setOwner(rDroppedWeapon, rNoTarget);
+            bDroppedWeapon = 1;
+            bWeaponSetAside = 1;
+        }
+        iAlertMode = 0;
+        PlayAnimWait(aSitDown);
+    }
+
+    state gotoPrayer()
+    {
+        Actor.Stop();
+        Actor.ReplaceMove("Walk", "Forward", aWalk);
+        SetWalk();
+        PrepareForPrayer();
+        SwitchState(pray);
+    }
+
+    state pray()
+    {
+        while (1)
+            PrayerGesture();
+    }
+
+    state endPrayer()
+    {
+        PlayAnimWait(aGetUp);
+        iAlertMode = 4;
+        if (bWeaponSetAside)
+        {
+            PickUpRightHandItem(rDroppedWeapon, 0);
+            bDroppedWeapon = 0;
+            bWeaponSetAside = 0;
+        }
+        Actor.ReplaceMove("Walk", "Forward", aPatrolRelaxed);
+        SetWalk();
+        iAlertMode = 0;
+        SwitchState(Patrol);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        ALLAAAAAH: { SwitchState(gotoPrayer); }
+        HAAAAALLA: { SwitchState(endPrayer); }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

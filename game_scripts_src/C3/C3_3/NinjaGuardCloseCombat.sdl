@@ -1,0 +1,795 @@
+Script NinjaGuardCloseCombat extends NinjaGuard
+{
+    int aCombatJumpBack, aRollLeft, aRollRight;
+    int aJumpLeft, aJumpRight, aWalkLeftCombat, aWalkRightCombat;
+    int aAttackNear, aAttackMedium, aAttackFar;
+    int aWalkCombat, aRunStart, aRunCombat, aRunStopShort, aCombatStandTense;
+    int iSlashResult;
+    bool bReady;
+    int iLastMovement;
+    bool bBack, bLeft, bRight;
+    int iChoiceCount;
+    String sMovement;
+    int iChoice;
+    bool bChooseAgain;
+    int aMove;
+    float fTargetDistance;
+    bool bPassHit;
+
+    constructor()
+    {
+        aCombatJumpBack = TrackLinkObj.getAnimHandle("Ninja_Jump_Back");
+        aRollLeft = TrackLinkObj.getAnimHandle("ninjasit_roll_left");
+        aRollRight = TrackLinkObj.getAnimHandle("ninjasit_roll_right");
+        aJumpLeft = TrackLinkObj.getAnimHandle("Jump_left");
+        aJumpRight = TrackLinkObj.getAnimHandle("Jump_right");
+        aWalkLeftCombat = TrackLinkObj.getAnimHandle("Walk_Left");
+        aWalkRightCombat = TrackLinkObj.getAnimHandle("Walk_Right");
+        aAttackNear = TrackLinkObj.getAnimHandle("Ninja_Attack_1,6mtr");
+        aAttackMedium = TrackLinkObj.getAnimHandle("Ninja_Attack_3mtr");
+        aAttackFar = TrackLinkObj.getAnimHandle("Ninja_Attack_7,5mtr");
+        aWalkCombat = TrackLinkObj.getAnimHandle("Walk");
+        aRunStart = TrackLinkObj.getAnimHandle("Run_Start");
+        aRunCombat = TrackLinkObj.getAnimHandle("Run");
+        aRunStopShort = TrackLinkObj.getAnimHandle("Run_Stop_Short");
+        aCombatStandTense = TrackLinkObj.getAnimHandle("Stand_Tense_Alt01");
+        iLastMovement = 0;
+        iSlashResult = 0;
+        bReady = 1;
+        tHitmanPos = Scene.GetObjectPos(GuardPoint);
+        SetStartState(Startup);
+    }
+
+    function ChooseMovement(bool allowBack)
+    {
+        bBack = 0;
+        bLeft = 0;
+        bRight = 0;
+        iChoiceCount = 0;
+        sMovement = "Lastmovement : " # iLastMovement # "," # bBack # "," # bLeft # "," # bRight;
+
+        if (Bool(Actor.CanPlayAnim(aCombatJumpBack)))
+        {
+            bBack = allowBack;
+            if (bBack)
+            {
+                iChoiceCount++;
+            }
+        }
+        if (Bool(!TrackLinkObj.IsThereAnything(200.0, 0.0, 0.0)))
+        {
+            bLeft = 1;
+            iChoiceCount++;
+        }
+        if (Bool(!TrackLinkObj.IsThereAnything(-200.0, 0.0, 0.0)))
+        {
+            bRight = 1;
+            iChoiceCount++;
+        }
+
+        iChoice = Int(Engine.random() * Float(iChoiceCount));
+        bChooseAgain = 1;
+        if (eagerAnd(iLastMovement == 1, bLeft))
+        {
+            bChooseAgain = 0;
+        }
+        if (eagerAnd(iLastMovement == 2, bRight))
+        {
+            bChooseAgain = 0;
+        }
+        if (bChooseAgain)
+        {
+            iLastMovement = 1000;
+            if (bBack)
+            {
+                if (iChoice < 1)
+                {
+                    iLastMovement = 0;
+                }
+                iChoice--;
+            }
+            if (iChoice >= 0)
+            {
+                if (bLeft)
+                {
+                    if (iChoice < 1)
+                    {
+                        iLastMovement = 1;
+                    }
+                    iChoice--;
+                }
+                if (iChoice >= 0)
+                {
+                    if (bRight)
+                    {
+                        if (iChoice < 1)
+                        {
+                            iLastMovement = 2;
+                        }
+                        iChoice--;
+                    }
+                }
+            }
+        }
+
+        switch (iLastMovement)
+        {
+            case 0:
+            {
+                if (Bool(Actor.CanPlayAnim(aCombatJumpBack)))
+                {
+                    PlayAnimWait(aCombatJumpBack);
+                }
+            }
+            case 1:
+            {
+                aMove = aJumpLeft;
+                if (Engine.random() > 0.5)
+                {
+                    aMove = aRollLeft;
+                }
+                if (Bool(Actor.CanPlayAnim(aMove)))
+                {
+                    PlayAnimWait(aMove);
+                }
+                else if (Bool(!TrackLinkObj.IsThereAnything(200.0, 0.0, 0.0)))
+                {
+                    PlayAnimWait(aWalkLeftCombat);
+                }
+            }
+            case 2:
+            {
+                aMove = aJumpRight;
+                if (Engine.random() > 0.5)
+                {
+                    aMove = aRollRight;
+                }
+                if (Bool(Actor.CanPlayAnim(aMove)))
+                {
+                    PlayAnimWait(aMove);
+                }
+                else if (Bool(!TrackLinkObj.IsThereAnything(-200.0, 0.0, 0.0)))
+                {
+                    PlayAnimWait(aWalkRightCombat);
+                }
+            }
+            case 1000:
+            {
+                Sleep(0.25);
+            }
+        }
+    }
+
+    function SelectAttackRange()
+    {
+        fTargetDistance = TrackLinkObj.GetDistanceToObject(rTarget);
+        SwitchDist(fTargetDistance)
+        {
+            Upto 150.0:
+            {
+                SwitchAbsDerivedState(AttackTarget.Dist1Meters);
+            }
+            Upto 250.0:
+            {
+                SwitchAbsDerivedState(AttackTarget.Dist2Meters);
+            }
+            Upto 550.0:
+            {
+                SwitchAbsDerivedState(AttackTarget.Dist3Meters);
+            }
+            Upto 850.0:
+            {
+                SwitchAbsDerivedState(AttackTarget.Dist7Meters);
+            }
+            Upto 1000000.0:
+            {
+                SwitchAbsDerivedState(AttackTarget.Dist8Meters);
+            }
+        }
+    }
+
+    function SlashNear()
+    {
+        if (Bool(Actor.CanPlayAnim(aAttackNear)))
+        {
+            iSlashResult = TrackLinkObj.SlashFromTo(aAttackNear, 7.0, 11.0, 10.0);
+            if (iSlashResult == 0)
+            {
+                bReady = 1;
+            }
+            else
+            {
+                bReady = 0;
+            }
+        }
+        else
+        {
+            ChooseMovement(1);
+            bReady = 1;
+        }
+    }
+
+    function SlashMedium()
+    {
+        if (Bool(Actor.CanPlayAnim(aAttackMedium)))
+        {
+            iSlashResult = TrackLinkObj.Slash(aAttackMedium, 12.0, 10.0);
+            if (iSlashResult == 0)
+            {
+                bReady = 1;
+            }
+            else
+            {
+                bReady = 0;
+            }
+        }
+        else
+        {
+            if (Bool(Actor.CanPlayAnim(aWalkCombat)))
+            {
+                PlayAnimWait(aWalkAlt01);
+            }
+            else
+            {
+                ChooseMovement(1);
+            }
+            bReady = 1;
+        }
+    }
+
+    function SlashFar()
+    {
+        if (Bool(Actor.CanPlayAnim(aAttackFar)))
+        {
+            iSlashResult = TrackLinkObj.SlashFromTo(aAttackFar, 30.0, 40.0, 20.0);
+            if (iSlashResult == 0)
+            {
+                bReady = 1;
+            }
+            else
+            {
+                bReady = 0;
+            }
+        }
+        else
+        {
+            if (Bool(Actor.CanPlayAnim(aWalkCombat)))
+            {
+                PlayAnimWait(aWalkCombat);
+            }
+            else
+            {
+                ChooseMovement(1);
+            }
+            bReady = 1;
+        }
+    }
+
+    function SetAlarmPosture(int alarm)
+    {
+        TrackLinkObj.lockUbAnim(0);
+        SwitchState(AlarmStateAlarmPoint);
+    }
+
+    function CheckQuickGuardAttack()
+    {
+        SwitchState(AttackTarget);
+    }
+
+    function int CheckGuardAttack()
+    {
+        SwitchState(AttackTarget);
+        return 1;
+    }
+
+    function drawWeapon()
+    {
+    }
+
+    function LockAim(SceneRef target)
+    {
+    }
+
+    function OnHitLocation21(int damage)
+    {
+    }
+
+    state Startup()
+    {
+        PushGoalNow(300, 1, rNoTarget);
+        ProcessGoal();
+    }
+
+    state AttackTarget()
+    {
+        bool bStarted;
+        SceneRef rLost;
+        String sSuit;
+
+        bStarted = 0;
+        bReady = 1;
+        PlayAnimLoop(aAttack);
+        OnAttackTargetPlaySound();
+        rTarget = iRefHitman;
+        LookAt(rTarget);
+        LockFacing(rTarget);
+        OnAttackTarget();
+        iAlertMode = 1;
+        TrackLinkObj.SetVisRangeSpeed(fAlertVisRange * fVisibilityMultiplier, fAlertVisSpeed);
+        TrackLinkObj.Stop();
+        BroadcastAttack();
+        SelectAttackRange();
+
+        HandleEvent(InEvent ev)
+        {
+            PATHERROR:
+            {
+                SwitchAbsDerivedState(EvadeHitman);
+                ParentHandler(HANDLED);
+            }
+
+            Msg_Sound_Impact:
+            {
+                ParentHandler(HANDLED);
+            }
+
+            Msg_Sound_Shot:
+            {
+                ParentHandler(HANDLED);
+            }
+
+            Msg_Sound_Empty:
+            {
+                if (eagerAnd(ev.rSource == rTarget, ev.fDistance > 5.0))
+                {
+                    if (!bBusy)
+                    {
+                        SwitchAbsDerivedState(AttackTarget.DashForTarget);
+                    }
+                }
+                ParentHandler(HANDLED);
+            }
+
+            ObjectNotVisible:
+            {
+                if (bReady)
+                {
+                    Handler
+                    {
+                        rLost = ev.rObject;
+                        if (IsTarget(rLost))
+                        {
+                            tHitmanPos = Scene.GetObjectPos(ev.rObject);
+                            bReady = 1;
+                            SwitchAbsDerivedState(AttackTarget.TurnAroundQuickHuntTarget);
+                        }
+                    }
+                }
+                ParentHandler(HANDLED);
+            }
+
+            ObjectVisible:
+            {
+                if (bReady)
+                {
+                    ParentHandler();
+                }
+                else if (ev.rObject == iRefHitman)
+                {
+                    bHitmanVisible = 1;
+                    sSuit = LevelControl.getSuitName(iRefHitman);
+                }
+            }
+
+            MSG_RequestPointerOptions:
+            {
+                Handler
+                {
+                    if (bHitmanVisible)
+                    {
+                        SwitchState(Guard2.AttackTarget.EvadeLeftRight);
+                        ParentHandler(HANDLED);
+                    }
+                }
+            }
+
+            LNKANIMEND:
+            {
+                bReady = 1;
+                ParentHandler();
+            }
+
+            ReportNewTarget:
+            {
+            }
+
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+
+        state Dist1Meters()
+        {
+            ChooseMovement(1);
+            SelectAttackRange();
+            SwitchAbsDerivedState(AttackTarget);
+        }
+
+        state Dist2Meters()
+        {
+            float distance;
+            if (bHitmanVisible)
+            {
+                if (Bool(!TrackLinkObj.IsClearAtTarget(rTarget)))
+                {
+                    ChooseMovement(0);
+                }
+                else if (bReady)
+                {
+                    FaceObject(rTarget);
+                    distance = TrackLinkObj.GetDistanceToObject(rTarget);
+                    if (distance < 150.0)
+                    {
+                        SelectAttackRange();
+                    }
+                    if (distance > 250.0)
+                    {
+                        LockFacing(rNoTarget);
+                        SelectAttackRange();
+                    }
+                    SlashNear();
+                }
+                else
+                {
+                    Sleep(0.1);
+                }
+            }
+            else
+            {
+                SwitchAbsDerivedState(AttackTarget.TurnAroundQuickHuntTarget);
+            }
+        }
+
+        state Dist3Meters()
+        {
+            float distance;
+            if (bHitmanVisible)
+            {
+                if (Bool(!TrackLinkObj.IsClearAtTarget(rTarget)))
+                {
+                    ChooseMovement(0);
+                }
+                else if (bReady)
+                {
+                    FaceObject(rTarget);
+                    distance = TrackLinkObj.GetDistanceToObject(rTarget);
+                    if (distance < 250.0)
+                    {
+                        SelectAttackRange();
+                    }
+                    if (distance > 550.0)
+                    {
+                        SelectAttackRange();
+                    }
+                    SlashMedium();
+                }
+                else
+                {
+                    FaceObject(rTarget);
+                }
+            }
+            else
+            {
+                SwitchAbsDerivedState(AttackTarget.TurnAroundQuickHuntTarget);
+            }
+        }
+
+        state Dist7Meters()
+        {
+            float distance;
+            if (bHitmanVisible)
+            {
+                if (Bool(!TrackLinkObj.IsClearAtTarget(rTarget)))
+                {
+                    if (Bool(Actor.CanPlayAnim(aRunStart)))
+                    {
+                        PlayAnimWait(aRunStart);
+                        if (Bool(Actor.CanPlayAnim(aRunCombat)))
+                        {
+                            PlayAnimWait(aRunCombat);
+                        }
+                        if (Bool(Actor.CanPlayAnim(aRunStopShort)))
+                        {
+                            PlayAnimWait(aRunStopShort);
+                        }
+                    }
+                    else
+                    {
+                        ChooseMovement(0);
+                    }
+                }
+                else if (bReady)
+                {
+                    FaceObject(rTarget);
+                    distance = TrackLinkObj.GetDistanceToObject(rTarget);
+                    if (distance < 550.0)
+                    {
+                        LockFacing(rNoTarget);
+                        SelectAttackRange();
+                    }
+                    if (distance > 850.0)
+                    {
+                        LockFacing(rNoTarget);
+                        SelectAttackRange();
+                    }
+                    SlashFar();
+                }
+                else
+                {
+                    FaceObject(rTarget);
+                }
+            }
+            else
+            {
+                SwitchAbsDerivedState(AttackTarget.TurnAroundQuickHuntTarget);
+            }
+        }
+
+        state Dist8Meters()
+        {
+            float distance;
+            if (bHitmanVisible)
+            {
+                if (Bool(!TrackLinkObj.IsClearAtTarget(rTarget)))
+                {
+                    if (Bool(Actor.CanPlayAnim(aRunStart)))
+                    {
+                        PlayAnimWait(aRunStart);
+                        if (Bool(Actor.CanPlayAnim(aRunCombat)))
+                        {
+                            PlayAnimWait(aRunCombat);
+                        }
+                        if (Bool(Actor.CanPlayAnim(aRunCombat)))
+                        {
+                            PlayAnimWait(aRunCombat);
+                        }
+                        if (Bool(Actor.CanPlayAnim(aRunCombat)))
+                        {
+                            PlayAnimWait(aRunCombat);
+                        }
+                        if (Bool(Actor.CanPlayAnim(aRunStopShort)))
+                        {
+                            PlayAnimWait(aRunStopShort);
+                        }
+                    }
+                    else
+                    {
+                        ChooseMovement(0);
+                    }
+                }
+                else if (bReady)
+                {
+                    distance = TrackLinkObj.GetDistanceToObject(rTarget);
+                    if (distance < 850.0)
+                    {
+                        SelectAttackRange();
+                    }
+                    FaceObject(rNoTarget);
+                    SwitchAbsDerivedState(AttackTarget.DashForTarget);
+                }
+            }
+            else
+            {
+                SwitchAbsDerivedState(AttackTarget.TurnAroundQuickHuntTarget);
+            }
+        }
+
+        state DashForTarget()
+        {
+            float distance;
+            SceneRef rObject;
+            Actor.setStopDistance(6.0);
+            distance = Geom.GetDistanceToObject(rTarget);
+            while (distance > 750.0)
+            {
+                RunToRefLocationWait(rTarget);
+                distance = Geom.GetDistanceToObject(rTarget);
+            }
+            SelectAttackRange();
+
+            HandleEvent(InEvent ev)
+            {
+                ObjectNotVisible:
+                {
+                    rObject = ev.rObject;
+                    if (IsTarget(rObject))
+                    {
+                        tHitmanPos = Scene.GetObjectPos(ev.rObject);
+                        bReady = 1;
+                        SwitchAbsDerivedState(AttackTarget.TurnAroundQuickHuntTarget);
+                    }
+                    ParentHandler(HANDLED);
+                }
+
+                UnknownEvent:
+                {
+                    ParentHandler();
+                }
+            }
+        }
+
+        state TurnAroundQuickHuntTarget()
+        {
+            SceneRef rObject;
+            TurnToObject(rTarget, 1);
+            RunToAbsLocationWait(tHitmanPos.fX, tHitmanPos.fY, tHitmanPos.fZ);
+            TurnToObject(rTarget, 1);
+            Sleep(1.0);
+            RunToRefLocationWait(GuardPoint);
+            TurnToObject(rTarget, 1);
+            while (1)
+            {
+                if (Engine.random() > 0.5)
+                {
+                    PlayAnimWait(aTurn180QuickLeft);
+                }
+                else
+                {
+                    PlayAnimWait(aTurn180QuickRight);
+                }
+                PlayAnimWait(aTurn180Slow);
+                PlayAnimWait(aTurn45QuickLeft);
+                PlayAnimWait(aTurn180Slow);
+                PlayAnimWait(aTurn45QuickRight);
+                PlayAnimWait(aTurn180Slow);
+            }
+
+            HandleEvent(InEvent ev)
+            {
+                PATHERROR:
+                {
+                    SwitchAbsDerivedState(EvadeHitman);
+                    ParentHandler(HANDLED);
+                }
+
+                ObjectVisible:
+                {
+                    SelectAttackRange();
+                    ParentHandler(HANDLED);
+                }
+
+                ObjectNotVisible:
+                {
+                    rObject = ev.rObject;
+                    if (IsTarget(rObject))
+                    {
+                        tHitmanPos = Scene.GetObjectPos(ev.rObject);
+                        bReady = 1;
+                    }
+                    ParentHandler(HANDLED);
+                }
+
+                UnknownEvent:
+                {
+                    ParentHandler();
+                }
+            }
+        }
+    }
+
+    state EvadeHitman()
+    {
+        AnimHandle first, second;
+        bReady = 1;
+        TrackLinkObj.Stop();
+        if (Engine.random() < 0.5)
+        {
+            first = aJumpLeft;
+            second = aJumpRight;
+        }
+        else
+        {
+            first = aJumpRight;
+            second = aJumpLeft;
+        }
+
+        FaceObject(iRefHitman);
+        if (Bool(Actor.CanPlayAnim(first)))
+        {
+            PlayAnimWait(first);
+        }
+        else if (Bool(Actor.CanPlayAnim(second)))
+        {
+            PlayAnimWait(second);
+        }
+        else if (Bool(!TrackLinkObj.IsThereAnything(200.0, 0.0, 0.0)))
+        {
+            PlayAnimWait(aWalkLeftCombat);
+        }
+        else if (Bool(!TrackLinkObj.IsThereAnything(-200.0, 0.0, 0.0)))
+        {
+            PlayAnimWait(aWalkRightCombat);
+        }
+        SelectAttackRange();
+
+        HandleEvent(InEvent ev)
+        {
+            hitmanAiming:
+            {
+            }
+
+            HM2_ProjectileHit:
+            {
+                if (ev.Source == iRefHitman)
+                {
+                    if (m_iHitpoints - ev.Damage > 5)
+                    {
+                        m_iHitpoints = m_iHitpoints - ev.Damage;
+                    }
+                    else
+                    {
+                    }
+                }
+            }
+
+            LNKANIMEND:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state AlarmStateAlarmPoint()
+    {
+        float delay;
+        PlayAnimLoop(aCombatStandTense);
+        delay = AlarmDelay();
+        Sleep(delay);
+        SwitchState(AttackTarget.TurnAroundQuickHuntTarget);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        hitmanAiming:
+        {
+            if (eagerAnd(bHitmanVisible, Engine.random() < 0.25))
+            {
+                SwitchState(EvadeHitman);
+            }
+        }
+
+        HM2_ProjectileHit:
+        {
+            bPassHit = 1;
+            Handler
+            {
+                bPassHit = 0;
+                if (ev.Source == iRefHitman)
+                {
+                    if (eagerAnd(ev.Type == 1, m_iHitpoints - ev.Damage > 5))
+                    {
+                        m_iHitpoints = m_iHitpoints - ev.Damage;
+                        SwitchState(EvadeHitman);
+                    }
+                    else
+                    {
+                        InheritedHandler();
+                    }
+                }
+                else
+                {
+                }
+            }
+            if (bPassHit)
+            {
+                InheritedHandler();
+            }
+        }
+
+        UnknownEvent:
+        {
+            ParentHandler();
+        }
+    }
+}

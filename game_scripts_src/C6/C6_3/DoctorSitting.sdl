@@ -1,0 +1,83 @@
+Script DoctorSitting extends HospitalPersonelBase
+{
+    int aListen2, aListen4, aLookWatch, aSit, aRise;
+    int bSeated;
+
+    constructor()
+    {
+        aListen2 = TrackLinkObj.getAnimHandle("UB_Listening02");
+        aListen4 = TrackLinkObj.getAnimHandle("UB_Listening04");
+        aLookWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        aSit = TrackLinkObj.getAnimHandle("Sit_On_Chair_Right");
+        aRise = TrackLinkObj.getAnimHandle("Get_Up_Chair_Left");
+        bSeated = 0;
+        PopGoal();
+        TrackLinkObj.shootIntoGround(0);
+        PushGoal(399, 1, rNoTarget);
+        PushGoal(100, 3, rNoTarget);
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rTarget)
+    {
+        switch (iGoal)
+        {
+            case 1:  { SwitchState(SitDownChair); }
+            case 2:  { SwitchState(GetUpChair); }
+            case 3:  { SwitchState(Paperwork); }
+            case 4:  { SwitchState(Consultate); }
+            default: { DispatchHospitalGoal(iGoal, rTarget); }
+        }
+    }
+
+    function ListenOrType()
+    {
+        switchDist (Engine.random())
+        {
+            upto 0.3: { PlayAnimLoop(aListen2); }
+            upto 0.6: { PlayAnimLoop(aListen4); }
+            upto 1.0:
+            {
+                PlayAnimWait(aLookWatch);
+                PlayAnimLoop(aTyping);
+            }
+        }
+    }
+
+    state SitDownChair()
+    {
+        if (!bSeated)
+        {
+            Actor.shootIntoGround(0);
+            PlayAnimWait(aSit);
+            bSeated = 1;
+        }
+        FinishGoal();
+    }
+
+    state GetUpChair()
+    {
+        if (bSeated)
+        {
+            PlayAnimWait(aRise);
+            Actor.shootIntoGround(1);
+            bSeated = 0;
+        }
+        FinishGoal();
+    }
+
+    state Consultate()
+    {
+        ListenOrType();
+        RandomPause();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Msg_HitmanThroughWindow:
+        {
+            if (bHitmanVisible)
+                SwitchState(PanicRunForHelp);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

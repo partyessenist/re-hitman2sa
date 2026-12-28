@@ -1,0 +1,766 @@
+InEvent LimoArrivedAtMeeting {}
+InEvent CounterpartHasArrived {}
+InEvent CounterpartReadyToGreet {}
+InEvent CounterpartReadyToTalk {}
+InEvent CounterpartReadyToListen {}
+InEvent CounterpartFinishedTalking {}
+InEvent CounterpartFinishedListening {}
+InEvent FinishMeeting {}
+InEvent TeleportFromLimo {}
+InEvent LimoBombed { SceneRef rTarget; }
+InEvent AttackSniper { SceneRef rTarget; }
+InEvent AlarmRaised { SceneRef rTarget; }
+
+Script Boss extends Neutral2
+{
+    NativeImport
+    {
+        SceneRef rLimo;
+        SceneRef rCounterpart;
+        ConditionList_If PathToMeeting;
+        ConditionList_If PathFromMeeting;
+        SceneRef rPosGreeting;
+        SceneRef rPosTalk;
+        ConditionList_If PathToTalk;
+        ConditionList_If PathToListen;
+    }
+
+    int aLeave1, aLeave2, aLeave3, aLeave4, aLeave5, aLeave8;
+    int aEnter1, aEnter2, aEnter3, aEnter4, aEnter5, aEnter8;
+    int aScared, aGreetOne, aGreetTwo;
+    SceneRef rLevel;
+    int iWaitPriority, iExitPriority, iActionPriority, iMeetPriority;
+    int iGreetPriority, iWalkPriority, iAbortPriority, iIdlePriority, iBombPriority;
+    int iExitSeat, iEnterSeat;
+    bool bAlarm;
+    int iUnused1, iUnused2;
+    SceneRef rCurrent, rNext;
+    bool bMore, bDone, bFinished;
+    SceneRef rBomb;
+    int iStep;
+    String sPointName;
+    String sPosition;
+    SceneRef rPosition;
+    String sExit;
+    SceneRef rExit;
+    Vector tPosition;
+    String sPart;
+    SceneRef rPart, rCar;
+    String sFullName;
+    SceneRef rCarClosing;
+    String sClosingName;
+    int iFirst, iLast, iLeaveFrame;
+    int iDoorStart, iDoorMid, iDoorEnd;
+    bool bCorpse;
+    float fDistance;
+
+    constructor()
+    {
+        aLeave1 = TrackLinkObj.getAnimHandle("LeaveCar_01");
+        aLeave2 = TrackLinkObj.getAnimHandle("LeaveCar_02");
+        aLeave3 = TrackLinkObj.getAnimHandle("LeaveCar_03");
+        aLeave4 = TrackLinkObj.getAnimHandle("LeaveCar_04");
+        aLeave5 = TrackLinkObj.getAnimHandle("LeaveCar_05");
+        aLeave8 = TrackLinkObj.getAnimHandle("LeaveCar_08");
+        aEnter1 = TrackLinkObj.getAnimHandle("GetInCar_01");
+        aEnter2 = TrackLinkObj.getAnimHandle("GetInCar_02");
+        aEnter3 = TrackLinkObj.getAnimHandle("GetInCar_03");
+        aEnter4 = TrackLinkObj.getAnimHandle("GetInCar_04");
+        aEnter5 = TrackLinkObj.getAnimHandle("GetInCar_05");
+        aEnter8 = TrackLinkObj.getAnimHandle("GetInCar_08");
+        aScared = TrackLinkObj.getAnimHandle("Stand_Scared");
+        aGreetOne = TrackLinkObj.getAnimHandle("Greeting_Russian01");
+        aGreetTwo = TrackLinkObj.getAnimHandle("Greeting_Russian02");
+        iWaitPriority = 950;
+        iExitPriority = 940;
+        iActionPriority = 900;
+        iMeetPriority = 899;
+        iGreetPriority = 898;
+        iWalkPriority = 901;
+        iAbortPriority = 1100;
+        iIdlePriority = 700;
+        iBombPriority = 999;
+        iExitSeat = 3;
+        iEnterSeat = 8;
+        bAlarm = 0;
+        bFinished = 0;
+        rLevel = Scene.GetSceneRef("LevelControl");
+        iDNACode = 0;
+        EnableBreathing(1);
+        Scene.HideRecursive(iRefThis);
+        Geom.SendCommand_i(iRefThis, "ShowMapIcon", 0);
+        PushGoal(iWaitPriority, 100, rNoTarget);
+        PushGoal(iIdlePriority, 105, rNoTarget);
+    }
+
+    function OnDeathCleanup()
+    {
+        Scene.UnhideRecursive(iRefThis);
+        Geom.SendCommand_r(rLevel, "BossDead", rLimo);
+        LevelControl.CharacterKilled(iRefThis, 0);
+    }
+
+    function OnSurvivingHit()
+    {
+        Geom.SendCommand(rLevel, "BossAttacked");
+        RaiseAlarm();
+    }
+
+    function OnRunToHelpLocation()
+    {
+        PopGoal();
+        OnSurvivingHit();
+    }
+
+    function OnRunToSafeLocation()
+    {
+        PopGoal();
+        OnSurvivingHit();
+    }
+
+    function ActivateRunToSafeLocation()
+    {
+        OnSurvivingHit();
+    }
+
+    function ActivateRunToHelpLocation()
+    {
+        OnSurvivingHit();
+    }
+
+    function ReadWaypoint(int iPath, int iIndex)
+    {
+        if ((iPath == 1)) {
+            if ((iIndex == PathToMeeting.getCount())) {
+                bMore = 0;
+            } else {
+                bMore = 1;
+                rNext = PathToMeeting.getRefNr(iIndex);
+            }
+        } else {
+            if ((iPath == 2)) {
+                if ((iIndex == PathToTalk.getCount())) {
+                    bMore = 0;
+                } else {
+                    bMore = 1;
+                    rNext = PathToTalk.getRefNr(iIndex);
+                }
+            } else {
+                if ((iPath == 3)) {
+                    if ((iIndex == PathToListen.getCount())) {
+                        bMore = 0;
+                    } else {
+                        bMore = 1;
+                        rNext = PathToListen.getRefNr(iIndex);
+                    }
+                } else {
+                    if ((iPath == 4)) {
+                        if ((iIndex == PathFromMeeting.getCount())) {
+                            bMore = 0;
+                        } else {
+                            bMore = 1;
+                            rNext = PathFromMeeting.getRefNr(iIndex);
+                        }
+                    } else {
+                    }
+                }
+            }
+        }
+    }
+
+    function WaitForWaypoint()
+    {
+        while ((rNext != rNoTarget)) {
+            Sleep(0.5);
+        }
+    }
+
+    function FollowMeetingPath(int iPath)
+    {
+        iStep = 0;
+        bDone = 0;
+        ReadWaypoint(iPath, iStep);
+        OnPathRequest();
+        while (bMore) {
+            iStep++;
+            ReadWaypoint(iPath, iStep);
+            WaitForWaypoint();
+        }
+        while (!(bDone)) {
+            Sleep(0.5);
+        }
+        rCurrent = rNoTarget;
+    }
+
+    function ResetPath()
+    {
+        rNext = rNoTarget;
+    }
+
+    function OnPathRequest()
+    {
+        if ((rNext != rNoTarget)) {
+            sPointName = Scene.NameForObject(rNext);
+            WalkToRefLocation(rNext);
+            rCurrent = rNext;
+            rNext = rNoTarget;
+        } else {
+            bDone = 1;
+        }
+    }
+
+    function RaiseAlarm()
+    {
+        if (Bool(!(bAlarm))) {
+            ResetPath();
+            bAlarm = 1;
+            Fork(Alarmed);
+            PushGoalNow(iOtherPriority, 103, rNoTarget);
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef rGoal)
+    {
+        switch (iGoal) {
+            case 100: {
+                SwitchAbsDerivedState(WaitInLimo);
+            }
+            case 101: {
+                SwitchAbsDerivedState(LeaveLimo);
+            }
+            case 102: {
+                SwitchAbsDerivedState(FollowPath);
+            }
+            case 103: {
+                SwitchAbsDerivedState(RunToLimo);
+            }
+            case 104: {
+                SwitchAbsDerivedState(EnteredLimo);
+            }
+            case 105: {
+                SwitchAbsDerivedState(StandAround);
+            }
+            case 106: {
+                SwitchAbsDerivedState(WalkToGreetCounterPart);
+            }
+            case 107: {
+                SwitchAbsDerivedState(GreetCounterpart);
+            }
+            case 108: {
+                SwitchAbsDerivedState(WalkToListen);
+            }
+            case 109: {
+                SwitchAbsDerivedState(WalkToTalk);
+            }
+            case 110: {
+                SwitchAbsDerivedState(Talk);
+            }
+            case 111: {
+                SwitchAbsDerivedState(Listen);
+            }
+            case 112: {
+                SwitchAbsDerivedState(LeaveMeeting);
+            }
+            case 113: {
+                rBomb = rGoal;
+                SwitchAbsDerivedState(ReactToBomb);
+            }
+            case 114: {
+                SwitchAbsDerivedState(WalkToMeeting);
+            }
+            case 115: {
+                SwitchAbsDerivedState(EnterLimo);
+            }
+        }
+    }
+
+    function ApproachDoor(String sCar, String sPath, int bRun)
+    {
+        sPosition = sCar # "\" # sPath;
+        rPosition = Scene.findGeom(sPosition);
+        if (Bool(!(bRun))) {
+            WalkToRefLocationWait(rPosition);
+        } else {
+            RunToRefLocationWait(rPosition);
+        }
+        Scene.CopyObjectPosDir(iRefThis, rPosition);
+        Actor.shootIntoGround(0);
+    }
+
+    function PlaceAtExit(String sCar, int iSeat)
+    {
+        sExit = sCar # "\Pos_LeaveCar_0" # iSeat;
+        Actor.shootIntoGround(0);
+        rExit = Scene.findGeom(sExit);
+        if ((rExit == rNoTarget)) {
+            Engine.print("ERROR: Can't find seat position " # sExit);
+        }
+        tPosition = Actor.getPosition();
+        tPosition = Scene.GetObjectPos(rExit);
+        Scene.CopyObjectPosDir(iRefThis, rExit);
+        tPosition = Actor.getPosition();
+    }
+
+    function AnimatePart(String sCar, String sDoor, int iStart, int iEnd)
+    {
+        sPart = sCar # "\Car_Body\" # sDoor;
+        rPart = Scene.findGeom(sPart);
+        if ((rPart == rNoTarget)) {
+            sPart = sCar # "\" # sDoor;
+            rPart = Scene.findGeom(sPart);
+        }
+        Geom.SendCommand_i(rPart, "FrameStart", iStart);
+        Geom.SendCommand_i(rPart, "FrameEnd", iEnd);
+        Geom.SendCommand(rPart, "Activate");
+    }
+
+    function OpenDoor(String sCar, String sDoor)
+    {
+        rCar = Scene.findGeom(sCar);
+        if ((rCar != rNoTarget)) {
+            sFullName = Scene.FullNameForObject(rCar);
+            if (sDoor == "VDoor_FrontLeft") {
+                Geom.SendCommand_i(rCar, "OpenDoorStartFrameNo", 14);
+                Geom.SendCommand_i(rCar, "CloseDoorEndFrameNo", 108);
+            }
+            if (sDoor == "VDoor_FrontRight") {
+                Geom.SendCommand_i(rCar, "OpenDoorStartFrameNo", 4);
+                Geom.SendCommand_i(rCar, "CloseDoorEndFrameNo", 136);
+            }
+            if (sDoor == "VDoor_BackLeft") {
+                Geom.SendCommand_i(rCar, "OpenDoorStartFrameNo", 8);
+                Geom.SendCommand_i(rCar, "CloseDoorEndFrameNo", 227);
+            }
+            if (sDoor == "VDoor_BackRight") {
+                Geom.SendCommand_i(rCar, "OpenDoorStartFrameNo", 11);
+                Geom.SendCommand_i(rCar, "CloseDoorEndFrameNo", 243);
+            }
+            Geom.SendCommand_s(rCar, "OpenVehicleDoor", sDoor);
+        } else {
+            Engine.print("Unable to find car " # sCar);
+        }
+        AnimatePart(sCar, sDoor, 0, 299);
+    }
+
+    function CloseDoor(String sCar, String sDoor, int iStart, int iEnd, int iSeat)
+    {
+        rCarClosing = Scene.findGeom(sCar);
+        if ((rCarClosing != rNoTarget)) {
+            sClosingName = Scene.FullNameForObject(rCarClosing);
+            switch (iSeat) {
+                case 1: {
+                    Geom.SendCommand_i(rCarClosing, "OpenDoorStartFrameNo", 10);
+                    Geom.SendCommand_i(rCarClosing, "CloseDoorEndFrameNo", 86);
+                }
+                case 2: {
+                    Geom.SendCommand_i(rCarClosing, "OpenDoorStartFrameNo", 4);
+                    Geom.SendCommand_i(rCarClosing, "CloseDoorEndFrameNo", 67);
+                }
+                case 3: {
+                    Geom.SendCommand_i(rCarClosing, "OpenDoorStartFrameNo", 11);
+                    Geom.SendCommand_i(rCarClosing, "CloseDoorEndFrameNo", 0);
+                }
+                case 4: {
+                    Geom.SendCommand_i(rCarClosing, "OpenDoorStartFrameNo", 11);
+                    Geom.SendCommand_i(rCarClosing, "CloseDoorEndFrameNo", 0);
+                }
+                case 5: {
+                    Geom.SendCommand_i(rCarClosing, "OpenDoorStartFrameNo", 3);
+                    Geom.SendCommand_i(rCarClosing, "CloseDoorEndFrameNo", 69);
+                }
+                case 8: {
+                    Geom.SendCommand_i(rCarClosing, "OpenDoorStartFrameNo", 11);
+                    Geom.SendCommand_i(rCarClosing, "CloseDoorEndFrameNo", 90);
+                }
+            }
+            Geom.SendCommand_s(rCarClosing, "CloseVehicleDoor", sDoor);
+        } else {
+            Engine.print("Unable to find car " # sCar);
+        }
+        AnimatePart(sCar, sDoor, iStart, iEnd);
+    }
+
+    function LeaveSeat(String sCar, int iSeat)
+    {
+        iFirst = 0;
+        iLast = 400;
+        iLeaveFrame = 386;
+        switch (iSeat) {
+            case 1: {
+                PlaceAtExit(sCar, 1);
+                OpenDoor(sCar, "VDoor_FrontLeft");
+                PlayAnimWait(aLeave1);
+            }
+            case 2: {
+                PlaceAtExit(sCar, 2);
+                OpenDoor(sCar, "VDoor_BackLeft");
+                PlayAnimWait(aLeave2);
+            }
+            case 3: {
+                PlaceAtExit(sCar, 3);
+                PlayAnimWait(aLeave3);
+            }
+            case 4: {
+                PlaceAtExit(sCar, 4);
+                PlayAnimWait(aLeave4);
+            }
+            case 5: {
+                PlaceAtExit(sCar, 5);
+                OpenDoor(sCar, "VDoor_BackRight");
+                PlayAnimWait(aLeave5);
+            }
+            case 8: {
+                PlaceAtExit(sCar, 8);
+                OpenDoor(sCar, "VDoor_FrontRight");
+                PlayAnimWait(aLeave8);
+            }
+        }
+        Actor.shootIntoGround(1);
+    }
+
+    function EnterSeat(String sCar, int iSeat, int bRun)
+    {
+        iDoorStart = 299;
+        iDoorMid = 324;
+        iDoorEnd = 396;
+        switch (iSeat) {
+            case 1: {
+                ApproachDoor(sCar, "Pos_Open_Door_LeftFront", bRun);
+                CloseDoor(sCar, "VDoor_FrontLeft", iDoorStart, iDoorEnd, 1);
+                PlayAnimWait(aEnter1);
+            }
+            case 2: {
+                ApproachDoor(sCar, "Pos_Enter_Car_LeftBack", bRun);
+                CloseDoor(sCar, "VDoor_BackLeft", iDoorMid, iDoorEnd, 2);
+                PlayAnimWait(aEnter2);
+            }
+            case 3: {
+                ApproachDoor(sCar, "Pos_Open_Door_LeftBack", bRun);
+                CloseDoor(sCar, "VDoor_BackLeft", iDoorStart, iDoorMid, 3);
+                PlayAnimWait(aEnter3);
+            }
+            case 4: {
+                ApproachDoor(sCar, "Pos_Open_Door_RightBack", bRun);
+                CloseDoor(sCar, "VDoor_BackRight", iDoorStart, iDoorMid, 4);
+                PlayAnimWait(aEnter4);
+            }
+            case 5: {
+                ApproachDoor(sCar, "Pos_Enter_Car_RightBack", bRun);
+                CloseDoor(sCar, "VDoor_BackRight", iDoorMid, iDoorEnd, 5);
+                PlayAnimWait(aEnter5);
+            }
+            case 8: {
+                ApproachDoor(sCar, "Pos_Open_Door_RightFront", bRun);
+                CloseDoor(sCar, "VDoor_FrontRight", iDoorStart, iDoorEnd, 8);
+                PlayAnimWait(aEnter8);
+            }
+            default: {
+            }
+        }
+    }
+
+    state FollowPath()
+    {
+        PlayAnimWait(aStandRelaxedMan);
+    }
+
+    state StandAround()
+    {
+        PlayAnimWait(aStandRelaxedMan);
+    }
+
+    state WaitInLimo()
+    {
+        PlayAnimWait(aEnter1);
+        while (1) {
+            Sleep(1000.0);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            LimoArrivedAtMeeting:
+            {
+                PopGoal();
+                PushGoalNow(iExitPriority, 101, rNoTarget);
+            }
+            AlarmRaised:
+            {
+                PushGoalNow(iAbortPriority, 100, rNoTarget);
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state LeaveLimo()
+    {
+        String sCar;
+        Scene.UnhideRecursive(iRefThis);
+        Geom.SendCommand_i(iRefThis, "ShowMapIcon", 1);
+        sCar = Scene.FullNameForObject(rLimo);
+        LeaveSeat(sCar, iExitSeat);
+        PopGoal();
+        PushGoalNow(iWalkPriority, 114, rNoTarget);
+    }
+
+    state WalkToMeeting()
+    {
+        FollowMeetingPath(1);
+        Geom.SendCommand(rCounterpart, "CounterpartHasArrived");
+        FinishGoal();
+    }
+
+    state WalkToGreetCounterPart()
+    {
+        WalkToRefLocationWait(rPosGreeting);
+        Geom.SendCommand(rCounterpart, "CounterpartReadyToGreet");
+        FinishGoal();
+    }
+
+    state GreetCounterpart()
+    {
+        String sGreeting;
+        PopGoal();
+        Scene.CopyObjectPosDir(iRefThis, rPosGreeting);
+        sGreeting = Scene.NameForObject(rPosGreeting);
+        if (sGreeting == "Greeting_Russian01") {
+            PlayAnimWait(aGreetOne);
+        } else {
+            PlayAnimWait(aGreetTwo);
+        }
+        Geom.SendCommand(rLimo, "BossStartedMeeting");
+        if ((rPosGreeting != rPosTalk)) {
+            Geom.SendCommand(rCounterpart, "CounterpartFinishedListening");
+            PushGoalNow(iWalkPriority, 109, rNoTarget);
+        }
+        ProcessGoal();
+    }
+
+    state WalkToTalk()
+    {
+        Sleep(0.6);
+        FollowMeetingPath(2);
+        PopGoal();
+        Geom.SendCommand(rCounterpart, "CounterpartReadyToTalk");
+        ProcessGoal();
+    }
+
+    state Talk()
+    {
+        TurnToObject(rCounterpart, 0);
+        Talk(3);
+        PopGoal();
+        Geom.SendCommand(rCounterpart, "CounterpartFinishedTalking");
+        ProcessGoal();
+    }
+
+    state WalkToListen()
+    {
+        FollowMeetingPath(3);
+        PopGoal();
+        Geom.SendCommand(rCounterpart, "CounterpartReadyToListen");
+        ProcessGoal();
+    }
+
+    state Listen()
+    {
+        TurnToObject(rCounterpart, 0);
+        PopGoal();
+        while (1) {
+            Listen(1);
+        }
+    }
+
+    state LeaveMeeting()
+    {
+        FollowMeetingPath(4);
+        PopGoal();
+        PushGoalNow(iActionPriority, 115, rNoTarget);
+    }
+
+    state EnterLimo()
+    {
+        String sCar;
+        sCar = Scene.FullNameForObject(rLimo);
+        EnterSeat(sCar, iEnterSeat, bAlarm);
+        PopGoal();
+        PushGoalNow(iAbortPriority, 104, rNoTarget);
+    }
+
+    state EnteredLimo()
+    {
+        Geom.SendCommand(rLimo, "BossInLimo");
+        if (bAlarm) {
+            Geom.SendCommand(rLevel, "AbortMeeting");
+        }
+        while (1) {
+            Sleep(1000.0);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            TeleportFromLimo:
+            {
+                Scene.HideRecursive(iRefThis);
+                Geom.SetPosition(0.0, 0.0, 0.0);
+            }
+            UnknownEvent:
+            {
+                ParentHandler();
+            }
+        }
+    }
+
+    state RunToLimo()
+    {
+        ResetPath();
+        StopPath();
+        bAlarm = 1;
+        SwitchState(EnterLimo);
+    }
+
+    state ReactToBomb()
+    {
+        ResetPath();
+        TurnToObject(rBomb, 1);
+        PlayAnimWait(aScared);
+        RaiseAlarm();
+    }
+
+    state Alarmed()
+    {
+        if (LevelControl.isDeadBody(iRefThis)) {
+            Terminate();
+        }
+        Sleep((3.0 + (3.0 * Engine.random())));
+        Geom.SendCommand_r(rLevel, "AlarmRaised", iRefThis);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Msg_Sound_Impact:
+        {
+            RaiseAlarm();
+        }
+        Msg_Sound_Shot:
+        {
+            RaiseAlarm();
+        }
+        Msg_Sound_SilentShot:
+        {
+            RaiseAlarm();
+        }
+        Msg_Sound_Die:
+        {
+            RaiseAlarm();
+        }
+        Msg_Sound_Empty:
+        {
+            RaiseAlarm();
+        }
+        Msg_Sound_Pain:
+        {
+            RaiseAlarm();
+        }
+        CounterpartHasArrived:
+        {
+            PushGoalNow(iMeetPriority, 106, rNoTarget);
+        }
+        CounterpartReadyToGreet:
+        {
+            PushGoalNow(iGreetPriority, 107, rNoTarget);
+        }
+        CounterpartReadyToTalk:
+        {
+            PushGoalNow(iActionPriority, 111, rNoTarget);
+        }
+        CounterpartReadyToListen:
+        {
+            PushGoalNow(iActionPriority, 110, rNoTarget);
+        }
+        CounterpartFinishedTalking:
+        {
+            Geom.SendCommand(rCounterpart, "CounterpartFinishedListening");
+            if (bFinished) {
+                PushGoalNow(iActionPriority, 112, rNoTarget);
+            } else {
+                PushGoalNow(iWalkPriority, 109, rNoTarget);
+            }
+        }
+        CounterpartFinishedListening:
+        {
+            if (bFinished) {
+                PushGoalNow(iActionPriority, 112, rNoTarget);
+            } else {
+                PushGoalNow(iWalkPriority, 108, rNoTarget);
+            }
+        }
+        LimoBombed:
+        {
+            if ((rLimo != ev.rTarget)) {
+                PushGoalNow(iBombPriority, 113, ev.rTarget);
+            } else {
+                Actor.Die(iRefHitman);
+            }
+        }
+        FinishMeeting:
+        {
+            bFinished = 1;
+        }
+        PATHCANCELED:
+        {
+            if ((rCurrent != rNoTarget)) {
+                WalkToRefLocation(rCurrent);
+            }
+            InheritedHandler();
+        }
+        ObjectVisible:
+        {
+            bCorpse = LevelControl.isDeadBody(ev.rObject);
+            if ((bCorpse == 1)) {
+                RaiseAlarm();
+            } else {
+                InheritedHandler();
+            }
+        }
+        AttackSniper:
+        {
+            if (Bool(!(bAlarm))) {
+                fDistance = TrackLinkObj.GetDistanceToObject(ev.rTarget);
+                if ((fDistance < 5000.0)) {
+                    RaiseAlarm();
+                }
+            }
+        }
+        AlarmRaised:
+        {
+            if (Bool(!(bAlarm))) {
+                fDistance = TrackLinkObj.GetDistanceToObject(ev.rTarget);
+                if ((fDistance < 5000.0)) {
+                    RaiseAlarm();
+                }
+            }
+        }
+        PATHERROR:
+        {
+            Engine.print("PATHERROR");
+            InheritedHandler();
+        }
+        PATHFINISHED:
+        {
+            Engine.print("PATHFINISHED");
+            InheritedHandler();
+        }
+        PATHCANCELED:
+        {
+            Engine.print("PATHCANCELED");
+            InheritedHandler();
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

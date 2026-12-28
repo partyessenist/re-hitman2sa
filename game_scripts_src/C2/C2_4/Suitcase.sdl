@@ -1,0 +1,53 @@
+Script Suitcase
+{
+    NativeImport
+    {
+        SceneRef rHitman;
+        SceneRef rSpetsnaz;
+        SceneRef rLevelControl;
+        SceneRef rThis;
+    }
+
+    Geom_If Geom;
+    Item_If Item;
+    int iReserved;
+    int iValue0024;
+
+    constructor()
+    {
+        iValue0024 = 0;
+        SetStartState(checkOwner);
+    }
+
+    state checkOwner()
+    {
+        SceneRef rOwner = Item.GetOwner(rThis);
+
+        while (rOwner != rHitman)
+        {
+            rOwner = Item.GetOwner(rThis);
+            Sleep(1.0);
+        }
+
+        Geom.sendScriptCommand(rSpetsnaz, "StartSuitCaseCut");
+        Geom.sendScriptCommand(rLevelControl, "StartSuitCaseCut");
+
+        while (rOwner == rHitman)
+        {
+            rOwner = Item.GetOwner(rThis);
+            Sleep(1.0);
+        }
+
+        Geom.sendScriptCommand(rLevelControl, "SuitCaseDropped");
+    }
+
+    state idle()
+    {
+        Sleep(1000.0);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent: {}
+    }
+}

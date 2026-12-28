@@ -1,0 +1,126 @@
+Script LateWaiter extends Waiter2
+{
+    NativeImport
+    {
+        SceneRef rSideGate, rGate, rKitchenEntrance, rClosePos, rGateKey;
+    }
+
+    int aCheckWatch, aKeepWarm, aFreezing;
+    bool bGateClosed;
+    float fIdleChoice;
+    int iIdleCount;
+
+    constructor()
+    {
+        aCheckWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        aKeepWarm = TrackLinkObj.getAnimHandle("RoadBlock Ambient_KeepWarm");
+        aFreezing = TrackLinkObj.getAnimHandle("Stand_Freezing");
+        bGateClosed = 0;
+        EnableBreathing(1);
+        EnableHumming();
+        stResume = StateRef(smokingIdle);
+    }
+
+    function WarmUp()
+    {
+        if (Engine.random() < 0.5)
+        {
+            PlayAnimSegmentWait(aKeepWarm, 1, 0.0, 40.0, 1.0);
+            TrackLinkObj.Breathe();
+            TrackLinkObj.Breathe();
+            PlayAnimSegmentWait(aKeepWarm, 1, 41.0, 200.0, 1.0);
+            TrackLinkObj.Breathe();
+            TrackLinkObj.Breathe();
+            PlayAnimSegmentWait(aKeepWarm, 1, 201.0, 215.0, 1.0);
+        }
+        else
+        {
+            PlayAnimSegmentWait(aFreezing, 1, 0.0, 40.0, 1.0);
+            TrackLinkObj.Breathe();
+            TrackLinkObj.Breathe();
+            PlayAnimSegmentWait(aFreezing, 1, 41.0, 300.0, 1.0);
+        }
+    }
+
+    function WaitOutside()
+    {
+        iIdleCount = Int(Engine.random() * 5.0 + 1.0);
+        while (iIdleCount)
+        {
+            fIdleChoice = Engine.random();
+            switchDist (fIdleChoice)
+            {
+                upto 0.1: { WarmUp(); }
+                upto 0.7: { SmokeOnce(); }
+                upto 1.0: { PlayAnimWait(aCough); }
+            }
+            iIdleCount--;
+        }
+    }
+
+    function CheckTime()
+    {
+        PlayAnim(aCheckWatch);
+        Sleep(2.0);
+        PlayAnimWait(aCheckWatch);
+        PlayAnimWait(aPanic);
+    }
+
+    state smokingIdle()
+    {
+        int iRounds;
+        stResume = CurrentState();
+        iRounds = Int(Engine.random() * 5.0 + 3.0);
+        while (iRounds)
+        {
+            WaitOutside();
+            iRounds--;
+        }
+        CheckTime();
+        SwitchState(runToEmbassy);
+    }
+
+    state runToEmbassy()
+    {
+        DisableHumming();
+        stResume = CurrentState();
+        RunToRefLocationWait(rSideGate);
+        TrackLinkObj.SendCommand_r(rGate, "MSG_UNLOCKDOOR", iRefThis);
+        TrackLinkObj.SendCommand_r(rGate, "DoorOpen", iRefThis);
+        Sleep(2.0);
+        RunToRefLocationWait(rKitchenEntrance);
+        SwitchState(WaitAtEntrance);
+    }
+
+    state WaitAtEntrance()
+    {
+        stResume = CurrentState();
+        if (!bGateClosed)
+        {
+            WaitOutside();
+            SwitchState(closeGate);
+        }
+        else
+        {
+            EnableBreathing(0);
+            WalkToRefLocationWait(rKitchen);
+            SwitchState(initialize);
+        }
+    }
+
+    state closeGate()
+    {
+        stResume = CurrentState();
+        RunToRefLocationWait(rClosePos);
+        TrackLinkObj.SendCommand_r(rGate, "DoorClose", iRefThis);
+        TrackLinkObj.SendCommand_r(rGate, "MSG_LOCKDOOR", iRefThis);
+        bGateClosed = 1;
+        RunToRefLocationWait(rKitchenEntrance);
+        SwitchState(WaitAtEntrance);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

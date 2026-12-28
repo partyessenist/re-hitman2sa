@@ -1,0 +1,133 @@
+InEvent AtHomePoint {}
+InEvent Patrolling {}
+
+Script PatrolBodyGuards extends BodyGuards
+{
+    NativeImport
+    {
+        List_If m_rPatrolPositionList;
+        SceneRef m_rPal;
+    }
+
+    int aCheckWatch;
+    SceneRef rDestination;
+    bool bAtHome, bPalAtHome;
+    float fTenseChance;
+    SceneRef rNextPoint;
+    int iPatrolPoint;
+
+    constructor()
+    {
+        aCheckWatch = TrackLinkObj.getAnimHandle("UB_Look_Watch");
+        rDestination = rNoTarget;
+        bAtHome = 1;
+        bPalAtHome = 1;
+        fTenseChance = 0.0;
+        PushGoal(10, 2, rNoTarget);
+    }
+
+    function DispatchPatrolGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 1: { SwitchState(Patrol); }
+            case 2: { SwitchState(Hangout); }
+            default: { DispatchBodyguardGoal(goal, target); }
+        }
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        DispatchPatrolGoal(goal, target);
+    }
+
+    function SceneRef NextPatrolPoint()
+    {
+        if (bAtHome)
+        {
+            iPatrolPoint = Int(Float(m_rPatrolPositionList.GetCount()) * Engine.random());
+            if (iPatrolPoint == m_rPatrolPositionList.GetCount())
+                iPatrolPoint = 0;
+            rNextPoint = m_rPatrolPositionList.getRefNr(iPatrolPoint);
+        }
+        else
+            rNextPoint = m_rStartPos;
+        bAtHome = !bAtHome;
+        return rNextPoint;
+    }
+
+    function TellPal(String command)
+    {
+        if (m_rPal)
+            Geom.sendScriptCommand(m_rPal, command);
+    }
+
+    function TryPatrol()
+    {
+        if (m_rPatrolPositionList.GetCount() == 0)
+            return;
+        if (eagerAnd(m_rPal, !bPalAtHome))
+            return;
+        TellPal("Patrolling");
+        PushGoalNow(200, 1, rNoTarget);
+    }
+
+    function WaitAtPoint(bool tense)
+    {
+        if (tense)
+            PlayAnim(aLookAround);
+        else
+        {
+            switchDist (Engine.random())
+            {
+                upto 0.1: { PlayAnim(aGrumble); }
+                upto 0.2: { PlayAnim(aCough); }
+                upto 0.3: { PlayAnim(aCheckWatch); }
+                upto 1.0: {}
+            }
+        }
+        Sleep(Engine.random() * 2.0 + 2.0);
+    }
+
+    state Hangout()
+    {
+        bool bTense;
+        if (bAtHome)
+            TellPal("AtHomePoint");
+        if (Engine.random() < fTenseChance)
+        {
+            PlayAnimLoop(aStandTenseArmed);
+            bTense = 1;
+        }
+        else
+        {
+            PlayAnimLoop(aStandRelaxedMan);
+            bTense = 0;
+        }
+        while (1)
+        {
+            WaitAtPoint(bTense);
+            if (Engine.random() < 0.3)
+                break;
+        }
+        TryPatrol();
+    }
+
+    state Patrol()
+    {
+        if (rDestination == rNoTarget)
+            rDestination = NextPatrolPoint();
+        else if (Geom.GetDistanceToObject(rDestination) < 100.0)
+            rDestination = NextPatrolPoint();
+        WalkToRefLocationWait(rDestination);
+        FinishGoal();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Mr17Killed: { fTenseChance = 0.5; }
+        Patrolling: { bPalAtHome = 0; }
+        AtHomePoint: { bPalAtHome = 1; }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

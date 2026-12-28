@@ -1,0 +1,109 @@
+Script ScareCrow extends Being2
+{
+    int aPose;
+    SceneRef rStart;
+    Position pos;
+    String sAnimation;
+
+    constructor()
+    {
+        aPose = TrackLinkObj.getAnimHandle("Std_Pose");
+        rStart = Actor.GetInitialRefPos();
+        pos = Scene.GetObjectPos(rStart);
+        pos.fy = pos.fy - 45.0;
+        TrackLinkObj.SetBloodAmount(0.0);
+    }
+
+    function InitAnimHandles()
+    {
+    }
+
+    function ApplyDamage(int damage)
+    {
+        PlayAnim(TrackLinkObj.getAnimHandle(tLastHit.sAnimation));
+    }
+
+    function Die()
+    {
+        Actor.EnableMovePool();
+        SwitchState(normal);
+    }
+
+    state normal()
+    {
+        Actor.EnableMovePool();
+        PlayAnim(aPose);
+        while (1)
+        {
+            Sleep(100.0);
+        }
+    }
+
+    state playExternalAnimation()
+    {
+        if (iPlayAnimIdWait)
+        {
+            WaitForCondition(bPlayAnimWaitFinished);
+        }
+        Actor.EnableMovePool();
+        Sleep(10000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            LNKANIMEND:
+            {
+                ParentHandler();
+            }
+            Thread_TurnAround:
+            {
+            }
+            ObjectVisible:
+            {
+            }
+            HM2_ProjectileHit:
+            {
+                if (ev.Type != 2)
+                {
+                    SwitchAbsDerivedState(Dead);
+                }
+            }
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    state Dead()
+    {
+        SwitchState(normal);
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        Msg_StartAnimation:
+        {
+            sAnimation = ev.Animation;
+            bPlayAnimWaitFinished = 0;
+            iPlayAnimIdWait = 0;
+            BeforeExternalAnimation();
+            if (Bool(sAnimation.contains("Die_Throat_Cut")))
+            {
+                tLastHit.sAnimation = "*Hit*Back*";
+                ApplyDamage(0);
+            } else {
+                iPlayAnimIdWait = Actor.PlayAnim(TrackLinkObj.getAnimHandle(sAnimation));
+                SwitchAbsDerivedState(playExternalAnimation);
+            }
+        }
+        LNKANIMEND:
+        {
+            Scene.copyObjectPosDir(iRefThis, rStart);
+            TrackLinkObj.setPosition(pos.fx, pos.fy, pos.fz);
+            InheritedHandler();
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

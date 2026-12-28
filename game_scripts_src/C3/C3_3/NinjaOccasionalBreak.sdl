@@ -1,0 +1,88 @@
+Script NinjaOccasionalBreak extends NinjaGuard
+{
+    NativeImport
+    {
+        SceneRef rMeditateLocation;
+        float fTimeMeditate;
+        float fTimeLocation;
+    }
+
+    int aSitLoop;
+    int iUnused;
+    int bHasLocation;
+    float fNextBreak;
+
+    constructor()
+    {
+        aSitLoop = TrackLinkObj.getAnimHandle("Ninja_SitLoop");
+        iUnused = 0;
+        fNextBreak = Engine.getTime() + Engine.random() * 201.0;
+
+        if (rMeditateLocation == rNoTarget)
+            bHasLocation = 0;
+        else
+            bHasLocation = 1;
+
+        SetStartState(Startup);
+    }
+
+    function StartBreakGoal(int iGoal, int iTarget)
+    {
+        switch (iGoal)
+        {
+            case 10: { SwitchState(Meditate); }
+            case 11: { SwitchAbsDerivedState(turnAndGuard); }
+            default: { StartNinjaGoal(iGoal, iTarget); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef iTarget)
+    {
+        StartBreakGoal(iGoal, iTarget);
+    }
+
+    state Startup()
+    {
+        PushGoalNow(300, 4, rNoTarget);
+        ProcessGoal();
+    }
+
+    state StandGuard()
+    {
+        float fNow;
+        float fPause;
+
+        ChooseGuardAnim();
+        fNow = Engine.getTime();
+        if (fNow > fNextBreak)
+            SwitchState(DoGoMeditate);
+
+        fPause = Engine.random() * 3.0;
+        Sleep(fPause);
+    }
+
+    state DoGoMeditate()
+    {
+        PushGoal(550, 402, rMeditateLocation);
+        PushGoal(540, 3, rNoTarget);
+        PushGoal(530, 10, rNoTarget);
+        PushGoal(520, 2, rNoTarget);
+        PushGoal(510, 402, GuardPoint);
+        ProcessGoal();
+    }
+
+    state Meditate()
+    {
+        PopGoal();
+        PlayAnimLoop(aSitLoop);
+        Sleep(fTimeMeditate);
+        fNextBreak = Engine.getTime() + fTimeLocation;
+        ProcessGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            Thread_TurnAround: {}
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+}

@@ -1,0 +1,567 @@
+InEvent Msg_ButtonPressed { int Button; }
+InEvent LevelCompletedEnter {}
+InEvent LevelCompletedLeave {}
+InEvent HitmanAtHelicopter {}
+InEvent HayamotoEliminated {}
+InEvent HayamotoReachedHelicopter {}
+InEvent HayamotoEscaped {}
+InEvent PowerButton { int Button; }
+InEvent ExplodeBomb {}
+InEvent SurveilanceCameraAreaEnter {}
+InEvent DoorProtectOpen {}
+InEvent MSG_BombPlacedAndActivated {}
+InEvent CreakyFloorEnter { SceneRef Source; }
+InEvent LaserBeamEnter { SceneRef Source; }
+InEvent LevelControl_MissionFailed {}
+InEvent CutSequence_LastFrame {}
+
+Script LevelControl extends LevelControlBase
+{
+    NativeImport
+    {
+        SceneRef rHayamoto;
+        SceneRef rCutHayamotoEscape;
+        SceneRef rCutHitmanEscape;
+        SceneRef rCutHayamotoBlownUp;
+        SceneRef rHelicopter;
+        SceneRef rGuidanceSystem;
+        SoundSetRef rSoundSet;
+        GuardArbiter_if ArbiterInside;
+        GuardArbiter_if ArbiterOutside;
+        List_If m_HayamotoPersonalGuard;
+        List_If m_AllCharacters;
+        SceneRef rMeiLing;
+        SceneRef rMeiLingAtHelicopterBox;
+        SceneRef rEscapeByHelicopterAction;
+    }
+
+    SceneRef rActorA, rActorB;
+    bool bEnterDialog, bLeaveDialog;
+    String sPrefix, sPartA, sPartB;
+    StateRef stAfterDialog;
+    bool bDialogDone;
+    bool bHayamotoDead, bGuidance, bUnused68C, bBomb, bExplode, bAtHelicopter, bWreck;
+    int iCreaks;
+    bool bUnused6A4, bEscape;
+    SceneRef rThis, rHitman, rSender, rKey, rSpecial;
+    String sDoor;
+    float fLine;
+    bool bExit, bFly;
+    String sLaser;
+    SceneRef rIntruder;
+
+    constructor()
+    {
+        stAfterDialog = StateRef(Normal);
+        iCreaks = 0;
+        bEscape = 0;
+        bHayamotoDead = 0;
+        bUnused6A4 = 1;
+        bGuidance = 0;
+        bBomb = 0;
+        bAtHelicopter = 0;
+        bWreck = 0;
+        bExplode = 0;
+        bUnused68C = 0;
+        rThis = Geom.GetSceneRef();
+        rHitman = Scene.GetSceneRef("HitmanGround");
+        Scene.SetSceneInt("HayamotoEliminated", 0);
+        Scene.SetSceneInt("AlarmState", 0);
+        Fork(DetonateBomb);
+        Fork(IntroDialog);
+        Fork(PickingUpGuidanceSystem);
+        ChangeMode(0);
+        SetLocaleFolder("C3-3");
+        SetObjective(1, "C3-3/Laptop/1");
+        SetObjective(2, "C3-3/Laptop/2");
+        SetObjective(3, "C3-3/Laptop/3");
+        SetStartState(RunLevel);
+    }
+
+    function int CanLeave()
+    {
+        if (eagerAnd(bHayamotoDead, bGuidance))
+        {
+            return 1;
+        }
+        return 0;
+    }
+
+    function int HasKeyCard()
+    {
+        rKey = Item.GetRef(rHitman, "KeyCard");
+        if (rKey)
+        {
+            return 1;
+        } else {
+            return 0;
+        }
+    }
+
+    function int HasSpecialKey()
+    {
+        rSpecial = Item.GetRef(rHitman, "KeyCardSpecial");
+        if (rSpecial)
+        {
+            return 1;
+        } else {
+            return 0;
+        }
+    }
+
+    function HideHelicopter()
+    {
+        Scene.MakeInactive(rHelicopter);
+    }
+
+    function EnterWreck()
+    {
+        Geom.SendCommand(rThis, "EnterWreck");
+    }
+
+    function AlarmDoor(SceneRef door)
+    {
+        sDoor = Scene.FullNameForObject(door);
+        ArbiterInside.BroadcastMessageRef(rSender, "LaserDoorAlarm", door);
+        ArbiterOutside.BroadcastMessageRef(rSender, "LaserDoorAlarm", door);
+    }
+
+    function ScheduleAlarm()
+    {
+        Fork(AlarmGuardsHayamotoDead);
+    }
+
+    function PlayLine(String text, float delay)
+    {
+        fLine = Dialog.ShowText(text);
+        while (Bool(Dialog.IsShowingText()))
+        {
+            Sleep(0.01);
+        }
+        Sleep(delay);
+        Dialog.RemoveText();
+    }
+
+    function CancelDialog()
+    {
+        Dialog.Leave();
+        SwitchVarState(stAfterDialog);
+        return;
+    }
+
+    function BeginDialog(String prefix, String partA, String partB, StateRef after)
+    {
+        rActorA = rThis;
+        rActorB = rHitman;
+        bEnterDialog = 1;
+        bLeaveDialog = 1;
+        sPrefix = String.fromValue(prefix);
+        sPartA = String.fromValue(partA);
+        sPartB = String.fromValue(partB);
+        stAfterDialog = after;
+        Dialog.DisableMapAndDrag();
+        Sleep(0.01);
+        SwitchState(DialogRun);
+    }
+
+    function WaitForText()
+    {
+        while (Bool(Dialog.IsShowingText()))
+        {
+            Sleep(0.01);
+        }
+    }
+
+    state DialogRun()
+    {
+        bool bNext;
+        bool bCameraA;
+        int iLines;
+        SceneRef rController;
+        String sLine;
+        int iNumber;
+        float fDuration;
+        bool bEntered;
+        SceneRef rOSD;
+        bool bOK;
+        bDialogDone = 0;
+        rController = Scene.GetSceneRef("LevelControl");
+        Geom.SendCommand_i(rController, "dialog_playing", 1);
+        Dialog.SetActorA(rActorA);
+        Dialog.SetActorB(rActorB);
+        Dialog.SetDlgController(rThis);
+        iNumber = 1;
+        bNext = 1;
+        bCameraA = 1;
+        sLine = sPrefix # iNumber # sPartA;
+        if (Bool(!Dialog.ResourceExists(sLine)))
+        {
+            sLine = sPrefix # iNumber # sPartA;
+            if (Bool(Dialog.ResourceExists(sLine)))
+            {
+                bCameraA = 0;
+            }
+        }
+        if (bEnterDialog)
+        {
+            bEntered = 0;
+            Dialog.RequestEnter();
+            waitForCondition(bEntered);
+            if (bCameraA)
+            {
+                Dialog.Enter();
+            } else {
+                Dialog.EnterToggle();
+            }
+        } else {
+            rOSD = Scene.GetSceneRef("rOSD");
+            Geom.SendCommand_r(rOSD, "MSG_OSDADDOWNER", rThis);
+        }
+        bOK = 0;
+        if (Bool(Dialog.ResourceExists(sPrefix)))
+        {
+            iLines++;
+            fDuration = Dialog.ShowText(sPrefix);
+            WaitForText();
+        } else {
+            while (bNext)
+            {
+                bNext = 0;
+                sLine = sPrefix # iNumber # sPartA;
+                if (Bool(Dialog.ResourceExists(sLine)))
+                {
+                    bNext = 1;
+                    if (!bCameraA)
+                    {
+                        Dialog.ToggleCamera();
+                        bCameraA = 1;
+                    }
+                    iLines++;
+                    fDuration = Dialog.ShowText(sLine);
+                    bOK = 0;
+                    WaitForText();
+                    Sleep(1.0);
+                }
+                sLine = sPrefix # iNumber # sPartB;
+                if (Bool(Dialog.ResourceExists(sLine)))
+                {
+                    bNext = 1;
+                    if (bCameraA)
+                    {
+                        Dialog.ToggleCamera();
+                        bCameraA = 0;
+                    }
+                    iLines++;
+                    fDuration = Dialog.ShowText(sLine);
+                    bOK = 0;
+                    WaitForText();
+                    Sleep(1.0);
+                }
+                iNumber++;
+            }
+        }
+        if (bLeaveDialog)
+        {
+            Dialog.Leave();
+        }
+        bDialogDone = 1;
+        if (Bool(!iLines)) {}
+        Geom.SendCommand_i(rController, "dialog_playing", 0);
+        SwitchVarState(stAfterDialog);
+
+        HandleEvent(InEvent ev)
+        {
+            CutSequence_End:
+            {
+                ParentHandler();
+            }
+            MSG_OSDCANCEL:
+            {
+                Geom.SendCommand_i(rController, "dialog_playing", 0);
+                if (bLeaveDialog)
+                {
+                    Dialog.Leave();
+                }
+                SwitchVarState(stAfterDialog);
+            }
+            MSG_OSDOK:
+            {
+                bOK = 1;
+            }
+            DLG_ENTER:
+            {
+                bEntered = 1;
+            }
+            Msg_InstantDeath:
+            {
+                CancelDialog();
+                ParentHandler();
+            }
+            HM2_ProjectileHit:
+            {
+                CancelDialog();
+                ParentHandler();
+            }
+            ReportNewTarget:
+            {
+                CancelDialog();
+                ParentHandler();
+            }
+            LNKANIMEND:
+            {
+                ParentHandler();
+            }
+            CheckInsideEnter:
+            {
+                ParentHandler(HANDLED);
+            }
+            CheckInsideLeave:
+            {
+                ParentHandler(HANDLED);
+            }
+        }
+    }
+
+    state CutHayamotoEscapes()
+    {
+        Geom.SendCommand_r(rCutHayamotoEscape, "CutSequence_start", rThis);
+        bEscape = 1;
+        Geom.SendCommand(rEscapeByHelicopterAction, "ActionHide");
+        QueueStop();
+        SwitchState(RunLevel);
+    }
+
+    state CutHitmanEscapesHelicopter()
+    {
+        if (Bool(Geom.CheckPointInsideBox(rMeiLingAtHelicopterBox, rMeiLing)))
+        {
+            Scene.HideObject(rMeiLing);
+        }
+        Geom.SendCommand_r(rCutHitmanEscape, "CutSequence_start", rThis);
+        WaitForEvent(CutSequence_LastFrame);
+        LevelControl.MissionCompleted();
+        QueueStop();
+        SwitchState(RunLevel);
+    }
+
+    state CutHayamotoTakesOffInHelicopter()
+    {
+        Geom.SendCommand_r(rCutHayamotoBlownUp, "CutSequence_start", rThis);
+        bEscape = 1;
+        Geom.SendCommand(rEscapeByHelicopterAction, "ActionHide");
+        QueueStop();
+        SwitchState(RunLevel);
+    }
+
+    state MissionBriefing()
+    {
+        rActorA = Geom.GetSceneRef();
+        bEnterDialog = 0;
+        bLeaveDialog = 0;
+        sPrefix = "C3-3/MissionBriefing/";
+        sPartA = "a";
+        stAfterDialog = StateRef(EndDialog);
+        SwitchState(DialogRun);
+    }
+
+    state MissionBriefingHack()
+    {
+        PlayLine("C3-3/MissionBriefing/1a", 1.0);
+        PlayLine("C3-3/MissionBriefing/2a", 1.0);
+        PlayLine("C3-3/MissionBriefing/3a", 1.0);
+        PlayLine("C3-3/MissionBriefing/4a", 1.0);
+        PlayLine("C3-3/MissionBriefing/5a", 1.0);
+        PlayLine("C3-3/MissionBriefing/6a", 1.0);
+        PlayLine("C3-3/Arrival_HM/Monologue", 3.0);
+        Terminate();
+    }
+
+    state EndDialog()
+    {
+        Sleep(5.0);
+        SwitchState(IntroDialog);
+    }
+
+    state Normal()
+    {
+    }
+
+    state RunLevel()
+    {
+        Sleep(1.0);
+    }
+
+    state IntroDialog()
+    {
+        PlayLine("C3-3/Arrival_HM/Monologue", 3.0);
+        Terminate();
+    }
+
+    state DetonateBomb()
+    {
+        SceneRef rOwner;
+        while (!bExplode)
+        {
+            Sleep(1.0);
+        }
+        if (bBomb)
+        {
+            bWreck = 1;
+            if (!bAtHelicopter)
+            {
+            } else {
+                rOwner = Item.GetOwner(rGuidanceSystem);
+                if (rOwner == rHayamoto)
+                {
+                    Geom.SendCommand(rThis, "LevelControl_MissionFailed");
+                } else {
+                    bHayamotoDead = 1;
+                    bEscape = 0;
+                    Geom.SendCommand(rHayamoto, "DieSucker");
+                    Geom.SendCommand(rThis, "HayamotoEliminated");
+                }
+                Scene.MakeInactive(rHayamoto);
+            }
+            EnterWreck();
+            Geom.SendCommand(rCutHayamotoBlownUp, "CutSequence_End");
+        }
+        Geom.SendCommand(rEscapeByHelicopterAction, "ActionHide");
+        Terminate();
+    }
+
+    state PickingUpGuidanceSystem()
+    {
+        SceneRef rOwner;
+        while (!bGuidance)
+        {
+            rOwner = Item.GetOwner(rGuidanceSystem);
+            if (rOwner == rHitman)
+            {
+                bGuidance = 1;
+                CompleteObjective(2);
+                GUI.DisplayInfo("C3-3/Info/GuidanceSystemSecured");
+                Geom.SendCommand(rHayamoto, "GuidanceRemoved");
+                Sleep(1.0);
+                LevelControl.AddSaveGame();
+                GUI.DisplayInfo("AllLevels/Info/BonusSave");
+            }
+            Sleep(1.0);
+        }
+        Terminate();
+    }
+
+    state AlarmGuardsHayamotoDead()
+    {
+        Sleep(5.0);
+        m_AllCharacters.SendCommandList_i("EnterAlarmState", 10);
+        Terminate();
+    }
+
+    state MissionFailed()
+    {
+        LevelControl.MissionFailed();
+        Sleep(1000.0);
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        HayamotoEliminated:
+        {
+            bHayamotoDead = 1;
+            Scene.SetSceneInt("HayamotoEliminated", 1);
+            CompleteObjective(1);
+            m_HayamotoPersonalGuard.SendCommandList("HayamotoKilled");
+            ScheduleAlarm();
+            Geom.SendCommand(rMeiLing, "RemoveActor");
+        }
+        LevelCompletedEnter:
+        {
+            bExit = CanLeave();
+            if (bExit)
+            {
+                LevelControl.MissionCompleted();
+            }
+        }
+        HitmanAtHelicopter:
+        {
+            bFly = CanLeave();
+            if (eagerAnd(bFly, !bWreck))
+            {
+                SwitchState(CutHitmanEscapesHelicopter);
+            } else {
+                GUI.DisplayInfo("AllLevels/Info/ObjectiveNotComplete");
+            }
+        }
+        MSG_BombPlacedAndActivated:
+        {
+            bBomb = 1;
+            GUI.DisplayInfo("C3-3/Info/BombPlanted");
+            Geom.SendCommandRecursive_i(rHelicopter, "ActionHide", 0);
+        }
+        HayamotoReachedHelicopter:
+        {
+            if (bWreck)
+            {
+            } else {
+                bAtHelicopter = 1;
+                if (bBomb)
+                {
+                    SwitchState(CutHayamotoTakesOffInHelicopter);
+                } else {
+                    SwitchState(CutHayamotoEscapes);
+                }
+            }
+        }
+        HayamotoEscaped:
+        {
+            SwitchState(MissionFailed);
+        }
+        ExplodeBomb:
+        {
+            if (bBomb)
+            {
+                Geom.SendScriptCommand(rHayamoto, "HelicopterExploded");
+                Geom.SendScriptCommand(rMeiLing, "HelicopterExploded");
+            }
+            bExplode = 1;
+            m_AllCharacters.SendCommandList_i("EnterAlarmState", 10);
+        }
+        CreakyFloorEnter:
+        {
+            Scene.PlaySoundAtObject(rSoundSet, String(), rHitman);
+            iCreaks++;
+            if (iCreaks == 1)
+            {
+                GUI.DisplayInfo("C3-3/Info/FloorBoardsNoise");
+            }
+        }
+        LaserBeamEnter:
+        {
+            sLaser = Scene.FullNameForObject(ev.Source);
+            rIntruder = ev.Source;
+            ArbiterInside.BroadcastMessageClosestNToRef(rIntruder, rIntruder, "LaserDoorAlarm", 15);
+        }
+        CutSequence_End:
+        {
+            if (bEscape)
+            {
+                SwitchState(MissionFailed);
+            }
+        }
+        LevelControl_MissionFailed:
+        {
+            SwitchState(MissionFailed);
+        }
+        UnknownEvent:
+        {
+            InheritedHandler();
+        }
+    }
+}

@@ -1,0 +1,71 @@
+InEvent CheckInsideEnter
+{
+    String name;
+}
+InEvent CheckInsideLeave
+{
+    String name;
+}
+
+Script EscapeTunnelTrap
+{
+    NativeImport
+    {
+        SceneRef m_rDoor;
+        SceneRef m_rBomb1, m_rBomb2, m_rBomb3, m_rBomb4;
+    }
+
+    Geom_If GeomObj;
+    Engine_If Engine;
+    Item_If Item;
+    SceneRef rTrap;
+    int bInside;
+
+    constructor()
+    {
+        bInside = 0;
+        rTrap = GeomObj.GetSceneRef();
+        GeomObj.SendCommand_r(m_rDoor, "DoorProtect", rTrap);
+        SetStartState(RunTrap);
+    }
+
+    function StartCountdown()
+    {
+        Fork(ActivateBombsThread);
+    }
+
+    state RunTrap()
+    {
+        Item.EnablePickup(m_rBomb1, 0);
+        Item.EnablePickup(m_rBomb2, 0);
+        Item.EnablePickup(m_rBomb3, 0);
+        Item.EnablePickup(m_rBomb4, 0);
+        Sleep(100000.0);
+    }
+
+    state ActivateBombsThread()
+    {
+        GeomObj.SendCommandRecursive_i(m_rBomb4, "MSG_ACTIVATEEXPLOSIVE", 0);
+        Sleep(3.0);
+        GeomObj.SendCommandRecursive_i(m_rBomb1, "MSG_ACTIVATEEXPLOSIVE", 0);
+        Sleep(3.0);
+        GeomObj.SendCommandRecursive_i(m_rBomb2, "MSG_ACTIVATEEXPLOSIVE", 0);
+        Sleep(3.0);
+        GeomObj.SendCommandRecursive_i(m_rBomb3, "MSG_ACTIVATEEXPLOSIVE", 0);
+        Terminate();
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        CheckInsideEnter:
+        {
+            StartCountdown();
+        }
+
+        CheckInsideLeave:
+        {
+            bInside = 0;
+        }
+        UnknownEvent: {}
+    }
+}

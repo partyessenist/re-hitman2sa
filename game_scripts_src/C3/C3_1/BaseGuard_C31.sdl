@@ -1,0 +1,119 @@
+InEvent MafiaAlarm {}
+
+Script BaseGuard_C31 extends Guard2
+{
+    NativeImport
+    {
+        float RunAnnoyance = 1.0;
+        int KitchenGuard = 0;
+        SceneRef AlarmPoint;
+    }
+
+    int bUnderAttack;
+    int bOutsideKitchen;
+
+    constructor()
+    {
+        bUnderAttack = 0;
+        fRunAnnoyance = 1.0;
+        fSneakAnnoyance = 1.0;
+        fTrespassAnnoyance = 1.0;
+        fXenophobia = 1.0;
+    }
+
+    function StartMafiaGoal(int iGoal, int iTarget)
+    {
+        switch (iGoal)
+        {
+            case 1: { SwitchState(UnderAttack); }
+        }
+    }
+
+    function DispatchGoal(int iGoal, SceneRef iTarget)
+    {
+        StartMafiaGoal(iGoal, iTarget);
+    }
+
+    function int AcceptSuit(String sSuit)
+    {
+        if (sSuit == "ChefJapanese_HMas")
+        {
+            fRecognitionRadius = 400.0;
+            bOutsideKitchen = !KitchenGuard;
+            fTrespassAnnoyance = Float(bOutsideKitchen) * 0.5;
+            fSuitFamiliarity = 1.0;
+            return 0;
+        }
+
+        if (sSuit == "BodyguardMafiaJapanese_01_HMas")
+        {
+            fRecognitionRadius = Float(iValue320);
+            fTrespassAnnoyance = Float(KitchenGuard);
+            fSuitFamiliarity = 0.0;
+            return 1;
+        }
+
+        fSuitFamiliarity = 0.0;
+        return 0;
+    }
+
+    state UnderAttack()
+    {
+        if (!bUnderAttack)
+        {
+            PushGoal(200, 1, rNoTarget);
+            fXenophobia = 1.0;
+            bUnderAttack = 1;
+            IsSentry = 1;
+            bSentry = 1;
+            GuardPoint = AlarmPoint;
+        }
+
+        if (Geom.GetDistanceToObject(GuardPoint) > 50.0)
+            RunToRefLocationWait(GuardPoint);
+
+        while (1)
+        {
+            PlayAnimLoop(aDefaultTense);
+            Sleep(10.0);
+            PlayAnimWait(aTurn180QuickLeft);
+        }
+    }
+
+    state Guard()
+    {
+        bLookAtObject = 1;
+        PlayAnimLoop(aGuardRelaxed);
+        ReturnToGuardPoint();
+        if (Geom.GetDistanceToObject(GuardPoint) < 60.0)
+            TrackLinkObj.AllowDisable(1);
+
+        iAlertMode = 0;
+        HolsterWeapon();
+        fGuardStart = Engine.getTime();
+        Sleep(5.0);
+
+        if (tFuzzyOut.fAlert > 0.2)
+            AlertLookout();
+        else
+            RelaxedLookout();
+
+        ProcessGoal();
+
+        HandleEvent(InEvent ev)
+        {
+            UnknownEvent: { ParentHandler(); }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        MafiaAlarm:
+        {
+            MessageHook("MafiaAlarm");
+            if (!bUnderAttack)
+                PushGoalNow(100, 1, rNoTarget);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}

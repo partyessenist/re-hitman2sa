@@ -1,0 +1,166 @@
+Script NinjaBeamWatcher extends NinjaGuardCloseCombat
+{
+    int aJumpLedgeLeft, aSitLedge;
+    bool bOnBeam;
+    float fStopLooking;
+
+    constructor()
+    {
+        aJumpLedgeLeft = TrackLinkObj.getAnimHandle("Jump_Ledge_Left");
+        aSitLedge = TrackLinkObj.getAnimHandle("Sit_Ledge");
+        bOnBeam = 1;
+        fStopLooking = 1e+12;
+        Actor.shootIntoGround(0);
+        SetStartState(Startup);
+    }
+
+    function StartBeamGoal(int goal, SceneRef target)
+    {
+        switch (goal)
+        {
+            case 10:
+            {
+                SwitchAbsDerivedState(JumpDownBeam);
+            }
+            default:
+            {
+                StartNinjaGoal(goal, target);
+            }
+        }
+    }
+
+    function DispatchGoal(int goal, SceneRef target)
+    {
+        StartBeamGoal(goal, target);
+    }
+
+    function UnknownHook18B2()
+    {
+        if (bOnBeam)
+        {
+            FinishGoal();
+        }
+    }
+
+    function JumpLeft()
+    {
+        PlayAnimWait(aJumpLedgeLeft);
+    }
+
+    state Startup()
+    {
+        PopGoal();
+        PushGoal(2999, 10, rNoTarget);
+        SwitchState(SitOnBeam);
+    }
+
+    state SitOnBeam()
+    {
+        String suit;
+        PlayAnimLoop(aSitLedge);
+        while (1)
+        {
+            if (fStopLooking < Engine.getTime())
+            {
+                LookAt(rNoTarget);
+                fStopLooking = 1e+12;
+            }
+            Sleep(0.5);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            ObjectVisible:
+            {
+                if (ValidateAttackForGuard(ev.rObject))
+                {
+                    ProcessGoal();
+                }
+                ParentHandler(HANDLED);
+            }
+
+            ObjectNotVisible:
+            {
+                ParentHandler(HANDLED);
+            }
+
+            Msg_Sound_Shot:
+            {
+                LookAt(ev.rSource);
+                ParentHandler(HANDLED);
+            }
+
+            Msg_Sound_FootStep:
+            {
+                if (Bool(LevelControl.isRunning(ev.rSource)))
+                {
+                    suit = LevelControl.getSuitName(iRefHitman);
+                    if (!AcceptSuit(suit))
+                    {
+                        ProcessGoal();
+                    }
+                }
+                fStopLooking = Engine.getTime() + 10.0;
+                LookAt(ev.rSource);
+            }
+
+            HM2_ProjectileHit:
+            {
+                ProcessGoal();
+                ParentHandler(HANDLED);
+            }
+
+            Thread_Angry:
+            {
+                ProcessGoal();
+            }
+
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    state JumpDownBeam()
+    {
+        if (bOnBeam)
+        {
+            bOnBeam = 0;
+            JumpLeft();
+            Actor.shootIntoGround(1);
+            Actor.FaceObject(iRefHitman);
+            PopGoal();
+            NewTarget(iRefHitman);
+            SwitchAbsDerivedState(NinjaGuardCloseCombat.AttackTarget);
+        }
+
+        HandleEvent(InEvent ev)
+        {
+            HM2_ProjectileHit:
+            {
+                ParentHandler(HANDLED);
+            }
+
+            LNKANIMEND:
+            {
+                ParentHandler();
+            }
+
+            UnknownEvent:
+            {
+            }
+        }
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        EnterAlarmState:
+        {
+        }
+
+        UnknownEvent:
+        {
+            ParentHandler();
+        }
+    }
+}

@@ -1,0 +1,34 @@
+Script TunnelNinja extends Guard32
+{
+    float fDistance1;
+    float fDistance2;
+
+    constructor()
+    {
+        fXenophobia = 1.0;
+    }
+
+    HandleEvent(InEvent ev)
+    {
+        VehicleHit: { Die(); }
+
+        VehicleNear:
+        {
+            Geom.SendCommand(ev.rVehicle, "SlowDownTheCar");
+
+            // Run to the nearer of the two positions supplied by the vehicle.
+            fDistance1 = Actor.GetDistanceToPos(ev.x1, ev.y1, ev.z1);
+            fDistance2 = Actor.GetDistanceToPos(ev.x2, ev.y2, ev.z2);
+            if (fDistance1 > fDistance2)
+                RunToAbsLocation(ev.x2, ev.y2, ev.z2);
+            else
+                RunToAbsLocation(ev.x1, ev.y1, ev.z1);
+        }
+
+        VehicleLastCall:
+        {
+            Geom.SendCommand_rff(ev.rVehicle, "VehicleTempStop", iRefThis, ev.Distance, 3.0);
+        }
+        UnknownEvent: { InheritedHandler(); }
+    }
+}
